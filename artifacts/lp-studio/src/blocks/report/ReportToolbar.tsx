@@ -4,6 +4,8 @@ import { Link2, List, Lock, Maximize2, Minimize2 } from "lucide-react";
 /** What the report frame tells the page about where the reader is. */
 export interface ReportFrameState {
   mode: "mag" | "scroll";
+  /** Text size the frame is showing, in percent (100 = as designed). */
+  ts?: number;
   locked: boolean;
   total: number;
   /** Current page number (cover letter not counted). */
@@ -29,8 +31,15 @@ interface Props {
   onShare: () => void;
   onFullscreen: () => void;
   onView: (mode: "mag" | "scroll") => void;
+  /** Text size step (index into REPORT_TEXT_SIZES); omit to hide the control. */
+  textLevel?: number;
+  onTextLevel?: (level: number) => void;
   onDownload: (e: React.MouseEvent<HTMLAnchorElement>) => void;
 }
+
+/** Reader text sizes. The magazine shows pages as designed, so anything above
+ *  100% reads in the scroll view. */
+export const REPORT_TEXT_SIZES = [1, 1.15, 1.3, 1.5, 1.75] as const;
 
 const btn =
   "inline-flex items-center gap-1.5 rounded-full border border-[#FAF8F3]/30 px-3 py-2 text-[13px] font-medium leading-none text-[#FAF8F3] transition-colors hover:border-[#FAF8F3] hover:bg-[#FAF8F3]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C7E738]";
@@ -107,6 +116,34 @@ export const ReportToolbar = forwardRef<HTMLDivElement, Props>(function ReportTo
           {p.fullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
           <span className="hidden sm:inline">{p.fullscreen ? "Exit" : "Full screen"}</span>
         </button>
+      )}
+
+      {p.onTextLevel && p.state && (
+        <div className="inline-flex items-center rounded-full border border-[#FAF8F3]/30 p-[3px]" role="group" aria-label="Text size">
+          <button
+            type="button"
+            aria-label="Smaller text"
+            title="Smaller text"
+            disabled={(p.textLevel ?? 0) <= 0}
+            onClick={() => p.onTextLevel?.((p.textLevel ?? 0) - 1)}
+            className="flex h-7 w-8 items-center justify-center rounded-full text-[13px] font-semibold leading-none text-[#FAF8F3] transition-colors hover:bg-[#FAF8F3]/10 disabled:pointer-events-none disabled:opacity-30"
+          >
+            A<span className="text-[10px]">&minus;</span>
+          </button>
+          <span className="min-w-[42px] text-center text-[12px] tabular-nums text-[#FAF8F3]/75" aria-live="polite">
+            {Math.round(REPORT_TEXT_SIZES[p.textLevel ?? 0] * 100)}%
+          </span>
+          <button
+            type="button"
+            aria-label="Larger text"
+            title="Larger text"
+            disabled={(p.textLevel ?? 0) >= REPORT_TEXT_SIZES.length - 1}
+            onClick={() => p.onTextLevel?.((p.textLevel ?? 0) + 1)}
+            className="flex h-7 w-8 items-center justify-center rounded-full text-[16px] font-semibold leading-none text-[#FAF8F3] transition-colors hover:bg-[#FAF8F3]/10 disabled:pointer-events-none disabled:opacity-30"
+          >
+            A<span className="text-[11px]">+</span>
+          </button>
+        </div>
       )}
 
       {p.allowViewToggle && p.state && (
