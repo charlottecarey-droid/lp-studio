@@ -19,6 +19,7 @@ import {
   looksLikePdfSrc,
   parseReportPageHash,
   REPORT_HEIGHT_KEY,
+  REPORT_BACK_COVER_DEFAULTS,
   REPORT_GATE_DEFAULTS,
   REPORT_MAX_HEIGHT,
   type ReportTocEntry,
@@ -129,6 +130,8 @@ export function BlockReportReader({ props, brand, blockId }: Props) {
   const unlockRef = useRef<() => void>(() => {});
 
   const letter = props.coverLetter;
+  const back = props.backCover;
+  const backOn = back?.enabled !== false;
   const srcDoc = useMemo(
     () =>
       buildReportSrcDoc(doc.html, {
@@ -155,11 +158,26 @@ export function BlockReportReader({ props, brand, blockId }: Props) {
               showUnresolved: suppressed,
             }
           : null,
+        backCover: backOn
+          ? {
+              brand: back?.brand,
+              eyebrow: back?.eyebrow || REPORT_BACK_COVER_DEFAULTS.eyebrow,
+              headline: back?.headline || REPORT_BACK_COVER_DEFAULTS.headline,
+              body: back?.body || REPORT_BACK_COVER_DEFAULTS.body,
+              buttonLabel: back?.buttonLabel || REPORT_BACK_COVER_DEFAULTS.buttonLabel,
+              ctaAction: back?.ctaAction || REPORT_BACK_COVER_DEFAULTS.ctaAction,
+              ctaUrl: back?.ctaUrl,
+              linkLabel: back?.linkLabel,
+              linkUrl: back?.linkUrl,
+              note: back?.note,
+              showUnresolved: suppressed,
+            }
+          : null,
         gate: lockedNow
           ? { locked: true, previewPages: gate.previewPages ?? 4, eyebrow: gate.eyebrow, title: gate.title, body: gate.body, button: gate.buttonLabel }
           : null,
       }),
-    [doc, props.title, props.pdfUrl, props.view, props.allowViewToggle, props.allowFullscreen, props.showContents, letter, isPdf, src, startPage, suppressed, gate, gateOn],
+    [doc, props.title, props.pdfUrl, props.view, props.allowViewToggle, props.allowFullscreen, props.showContents, letter, back, backOn, isPdf, src, startPage, suppressed, gate, gateOn],
   );
 
   // ── Tracking context (latest values for the long-lived listeners) ─────────
