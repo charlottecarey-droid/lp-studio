@@ -10,7 +10,7 @@ import { resolveHubPalette } from "@/lib/hub-theme";
 import { HubAssetViewer } from "./hub/HubAssetViewer";
 import { HubGateModal } from "./hub/HubGate";
 import { readHubUnlock } from "./hub/hub-gate";
-import { ReportToolbar, type ReportFrameState } from "./report/ReportToolbar";
+import { REPORT_TEXT_SIZES, ReportToolbar, type ReportFrameState } from "./report/ReportToolbar";
 import { isTrackingSuppressed, type HubAsset } from "./hub/hub-assets";
 import {
   buildPdfReportHtml,
@@ -41,6 +41,8 @@ interface DocState {
   toc?: ReportTocEntry[];
 }
 
+/** Readers' text-size choice, shared by every report on this site. */
+const TEXT_SIZE_KEY = "lp-report-text-size";
 const SANDBOX = "allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation";
 
 function msg<T>(data: unknown, key: string): T | null {
@@ -210,6 +212,38 @@ export function BlockReportReader({ props, brand, blockId }: Props) {
   const pdfHref = props.pdfUrl || (isPdf ? src : "");
   const stateRef = useRef(frameState);
   stateRef.current = frameState;
+
+  // ── Reader text size: remembered per browser, pushed to the frame whenever
+  // it reports a different size (also after a reload rebuilds the frame).
+  const [textLevel, setTextLevel] = useState(() => {
+    try {
+      if (typeof window === "undefined") return 0;
+      const n = Number(window.localStorage.getItem(TEXT_SIZE_KEY));
+      return Number.isInteger(n) && n > 0 && n < REPORT_TEXT_SIZES.length ? n : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const saveTextLevel = (n: number) => {
+    const lvl = Math.max(0, Math.min(REPORT_TEXT_SIZES.length - 1, n));
+    setTextLevel(lvl);
+    try {
+      window.localStorage.setItem(TEXT_SIZE_KEY, String(lvl));
+    } catch {
+      /* storage blocked: the size still applies for this visit */
+    }
+    return lvl;
+  };
+  const onTextLevel = (n: number) => {
+    const lvl = saveTextLevel(n);
+    cmd({ c: "text", z: REPORT_TEXT_SIZES[lvl], manual: true });
+  };
+  useEffect(() => {
+    if (!frameState) return;
+    const want = REPORT_TEXT_SIZES[textLevel];
+    if ((frameState.ts ?? 100) !== Math.round(want * 100)) cmd({ c: "text", z: want });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [frameState, textLevel]);
 
   useEffect(() => {
     const onFs = () => {
@@ -444,7 +478,16 @@ export function BlockReportReader({ props, brand, blockId }: Props) {
         onContents={onContents}
         onShare={onShare}
         onFullscreen={onFullscreen}
-        onView={(m) => cmd({ c: "view", v: m })}
+        onView={(m) => {
+          // The magazine shows pages at their designed size.
+          if (m === "mag" && textLevel > 0) {
+            saveTextLevel(0);
+            cmd({ c: "text", z: 1 });
+          }
+          cmd({ c: "view", v: m });
+        }}
+        textLevel={textLevel}
+        onTextLevel={onTextLevel}
         onDownload={onDownload}
       />
       <iframe

@@ -93,7 +93,8 @@ html.rr-fs .rr-bar{position:sticky;top:0;transform:none!important}
 .rr-pg b{font-size:20px;letter-spacing:0;color:#FAF8F3;font-weight:400}
 .rr-hint{text-align:center;font:12px Inter,system-ui,sans-serif;color:rgba(250,248,243,.5);margin:10px 0 0}
 .rr-mode-scroll .rr-fit{margin:0 auto;overflow:hidden}
-.rr-mode-scroll .rr-fit>section.page{transform-origin:0 0}
+.rr-mode-scroll .rr-fit>section.page,.rr-mode-scroll .rr-zin>section.page{transform-origin:0 0}
+.rr-mode-scroll .rr-fit.rr-pan{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
 section.page.rr-pdfp{position:relative;width:var(--rr-w);height:var(--rr-h);background:#fff;overflow:hidden;box-sizing:border-box}
 .rr-pdfp img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain}
 .rr-pdfp:not(.rr-ready):before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,#f3f1ec 30%,#ffffff 50%,#f3f1ec 70%) 0 0/300% 100%;animation:rrShim 1.4s linear infinite}
@@ -177,6 +178,10 @@ function clean(s){return String(s==null?'':s).replace(/\s+/g,' ').trim()}
 /* EXT: the parent page renders the toolbar (sticky, native) and drives the
    frame with { __lpReportCmd }; the frame reports { __lpReportState }. */
 var EXT=!!C.externalToolbar,FS=false,vh=0,vpBar=0;
+/* Reader text size (1 = designed size). Applies in the scroll view: reflowed
+   pages are zoomed so lines rewrap; fixed pages (PDFs) are magnified and pan
+   sideways. Asking for larger text in the magazine switches to scroll. */
+var TS=1;
 function fsEl(){return FS||D.fullscreenElement||D.webkitFullscreenElement||null}
 var uid=0;
 
@@ -310,7 +315,7 @@ function legacyCopy(t){try{var x=el('textarea');x.value=t;x.style.position='fixe
 function copy(t,cb){try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){cb(true)},function(){cb(legacyCopy(t))});return}}catch(_){}cb(legacyCopy(t))}
 function share(){var i=cur.length?cur[0]:0,n=nums[i]>0?nums[i]:1,u=C.shareUrl+'#report-p'+n;copy(u,function(ok){if(ok)say('Link to page '+n+' copied');else say('Copy this link to page '+n+':',u)});ev('share',undefined,pid(idxOfNum(n)>=0?idxOfNum(n):i))}
 function fullscreen(){if(fsEl()){var x=D.exitFullscreen||D.webkitExitFullscreen;if(x)x.call(D)}else{var r=H.requestFullscreen||H.webkitRequestFullscreen;if(r){try{var p=r.call(H);if(p&&p.catch)p.catch(function(){})}catch(_){}}}}
-function fsChange(){var on=!!fsEl();H.classList.toggle('rr-fs',on);if(on){ev('fullscreen');if(mode!=='mag'&&W.innerWidth>=700)show('mag')}if(view)view.resize();post()}
+function fsChange(){var on=!!fsEl();H.classList.toggle('rr-fs',on);if(on){ev('fullscreen');if(mode!=='mag'&&W.innerWidth>=700&&TS<=1)show('mag')}if(view)view.resize();post()}
 D.addEventListener('fullscreenchange',fsChange);D.addEventListener('webkitfullscreenchange',fsChange);
 function markToc(){if(!tocPanel)return;var at=allIdx(cur.length?cur[cur.length-1]:0),on=-1;toc.forEach(function(t,k){if(numIdxAll(t.n)<=at)on=k});[].forEach.call(tocPanel.querySelectorAll('button'),function(b,k){b.classList.toggle('rr-on',k===on)})}
 function closeToc(){if(tocPanel&&tocPanel.parentNode)tocPanel.parentNode.removeChild(tocPanel);tocPanel=null;if(tocBtn)tocBtn.setAttribute('aria-expanded','false')}
@@ -327,11 +332,12 @@ function clear(){pages.forEach(function(p){p.style.transform='';if(p.parentNode)
 
 /* ---------- scroll view ---------- */
 function scrollView(){var wrap=el('div','rr-mode-scroll');root.appendChild(wrap);var fits=[];
- pages.forEach(function(p){var f=el('div','rr-fit');f.appendChild(p);wrap.appendChild(f);fits.push(f)});
+ pages.forEach(function(p){var f=el('div','rr-fit'),z=el('div','rr-zin');z.appendChild(p);f.appendChild(z);wrap.appendChild(f);fits.push(f)});
  function topOf(n){return n.getBoundingClientRect().top+(W.pageYOffset||0)}
- function size(){fits.forEach(function(f){var p=f.firstChild;p.style.transform='';var fixed=Math.abs(parseFloat(getComputedStyle(p).width)-PW)<1;
-  if(!fixed){f.style.width='';f.style.height='';f.style.marginTop='';return}
-  var w=Math.min(H.clientWidth-24,PW*1.35),s=w/PW;p.style.transform='scale('+s+')';f.style.width=w+'px';f.style.height=(PH*s)+'px';f.style.marginTop='12px'});post();vp()}
+ function size(){fits.forEach(function(f){var z=f.firstChild,p=z.firstChild;p.style.transform='';p.style.zoom='';var fixed=Math.abs(parseFloat(getComputedStyle(p).width)-PW)<1;
+  if(!fixed){f.style.width='';f.style.height='';f.style.marginTop='';z.style.width='';z.style.height='';f.classList.remove('rr-pan');if(TS!==1)p.style.zoom=String(TS);return}
+  var w=Math.min(H.clientWidth-24,PW*1.35),s=w/PW*TS,big=PW*s>w+1;p.style.transform='scale('+s+')';z.style.width=(PW*s)+'px';z.style.height=(PH*s)+'px';
+  f.classList.toggle('rr-pan',big);f.style.width=w+'px';f.style.height='';f.style.marginTop='12px'});post();vp()}
  function vp(){var top=vpTop,bot=vpBot;if(fsEl()){top=W.pageYOffset||0;bot=top+W.innerHeight}var mid=top+Math.max(0,bot-top)*0.4,best=-1;
   for(var i=0;i<fits.length;i++){var t=topOf(fits[i]),h=fits[i].offsetHeight;if(mid>=t&&mid<t+h){best=i;break}}
   track(best>=0?[best]:[]);floatBar()}
@@ -394,7 +400,7 @@ function magView(){var wrap=el('div','rr-mode-mag');root.appendChild(wrap);
  return{resize:fit,goTo:goTo,key:function(k){if(k==='ArrowRight')go(1);if(k==='ArrowLeft')go(-1)}}}
 
 /* ---------- mode switching ---------- */
-function pick(){if(fsEl())return'mag';return C.view==='magazine'?'mag':C.view==='scroll'?'scroll':(H.clientWidth>=900?'mag':'scroll')}
+function pick(){if(TS>1)return'scroll';if(fsEl())return'mag';return C.view==='magazine'?'mag':C.view==='scroll'?'scroll':(H.clientWidth>=900?'mag':'scroll')}
 function show(m){if(m===mode)return;var keep=cur.length?cur[0]:-1;mode=m;clear();setPages();H.classList.toggle('rr-mag',m==='mag');H.classList.toggle('rr-scroll',m==='scroll');
  view=m==='mag'?magView():scrollView();pressed();post();if(keep>0&&view.goTo)view.goTo(keep,false);state()}
 D.addEventListener('keydown',function(e){if(e.key==='Escape')closeToc();var t=e.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;if(view&&view.key)view.key(e.key)});
@@ -414,13 +420,17 @@ D.addEventListener('click',function(e){var t=e.target;if(!t||!t.closest)return;
 var lastState='';
 function state(){if(!EXT||!view)return;var i=cur.length?cur[0]:0,j=cur.length?cur[cur.length-1]:i,at=allIdx(j),on=-1;
  toc.forEach(function(t,k){if(numIdxAll(t.n)<=at)on=k});
- var st={mode:mode,locked:locked,total:k0,page:nums[i]>0?nums[i]:(nums[j]>0?nums[j]:1),pid:pid(i)||pid(j)||'',on:on,
+ var st={mode:mode,ts:Math.round(TS*100),locked:locked,total:k0,page:nums[i]>0?nums[i]:(nums[j]>0?nums[j]:1),pid:pid(i)||pid(j)||'',on:on,
   toc:toc.map(function(t){return{t:t.t,n:t.n,lk:locked&&numIdxAll(t.n)>=cut}})};
  var key=JSON.stringify(st);if(key===lastState)return;lastState=key;send({__lpReportState:st})}
 function command(c){if(c.c==='view'&&(c.v==='mag'||c.v==='scroll')){manual=true;show(c.v)}
+ else if(c.c==='text'){var z=+c.z;if(!isFinite(z))return;z=Math.max(1,Math.min(2,Math.round(z*100)/100));if(z===TS)return;TS=z;
+  if(TS>1&&mode==='mag'){manual=true;show('scroll');if(c.manual)send({__lpReportToast:{msg:'Larger text uses the scroll view.'}})}
+  else if(view&&mode==='scroll'){var k=cur.length?cur[0]:-1;view.resize();if(k>0)view.goTo(k,false)}
+  state()}
  else if(c.c==='goto'){var i=idxOfNum(+c.n);if(i>=0&&view)view.goTo(i,true)}
  else if(c.c==='key'&&view&&view.key)view.key(String(c.k));
- else if(c.c==='fs'){FS=!!c.on;H.classList.toggle('rr-fs',FS);if(FS){vh=+c.vh||vh;if(mode!=='mag'&&W.innerWidth>=700)show('mag')}if(view)view.resize();post()}}
+ else if(c.c==='fs'){FS=!!c.on;H.classList.toggle('rr-fs',FS);if(FS){vh=+c.vh||vh;if(mode!=='mag'&&W.innerWidth>=700&&TS<=1)show('mag')}if(view)view.resize();post()}}
 
 /* ---------- parent → frame ---------- */
 function pc(v){v=+v;return(isFinite(v)?Math.max(0,Math.min(1,v))*100:0)+'%'}
