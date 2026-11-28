@@ -1153,6 +1153,7 @@ export const BLOCK_REGISTRY: BlockDefinition[] = [
       allowFullscreen: true,
       trackingKey: "",
       coverLetter: { enabled: false, eyebrow: "", greeting: "", body: "", signName: "", signTitle: "", signImage: "" },
+      backCover: { enabled: true },
       gate: { enabled: false, previewPages: 4 },
     }),
     thumbnail: () => (

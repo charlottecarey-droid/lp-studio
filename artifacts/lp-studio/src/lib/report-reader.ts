@@ -48,6 +48,27 @@ export interface ReportCoverLetter {
   showUnresolved?: boolean;
 }
 
+/** Closing page added after the report's last page. In the magazine it always
+ *  lands on the closed book's back (a blank inside-back page is added when the
+ *  page count would otherwise put it on the right). */
+export interface ReportBackCover {
+  /** Small label top-left. Blank = the report title. */
+  brand?: string;
+  eyebrow?: string;
+  headline?: string;
+  body?: string;
+  buttonLabel?: string;
+  /** chilipiper = the page's Chili Piper modal, form = the lead form modal, url = open ctaUrl. */
+  ctaAction?: "chilipiper" | "form" | "url";
+  ctaUrl?: string;
+  linkLabel?: string;
+  linkUrl?: string;
+  /** Small print at the foot (credits, copyright). */
+  note?: string;
+  /** Editor preview: keep fields with unresolved {{variables}} instead of dropping them. */
+  showUnresolved?: boolean;
+}
+
 export interface ReportTocEntry {
   title: string;
   /** 1-based page number (cover letter not counted). */
@@ -81,6 +102,7 @@ export interface ReportViewerConfig {
   /** Explicit contents (PDF outline). HTML reports use `data-toc` on pages instead. */
   toc?: ReportTocEntry[];
   coverLetter?: ReportCoverLetter | null;
+  backCover?: ReportBackCover | null;
   /** Pages are `section.page.rr-pdfp[data-rr-pdf]` placeholders filled by postMessage. */
   pdfMode?: boolean;
   gate?: ReportViewerGate | null;
@@ -156,6 +178,24 @@ function sanitizeLetter(l: ReportCoverLetter): ReportCoverLetter {
   };
 }
 
+function sanitizeBackCover(b: ReportBackCover): ReportBackCover {
+  const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
+  const action = b.ctaAction === "form" || b.ctaAction === "url" ? b.ctaAction : "chilipiper";
+  return {
+    brand: str(b.brand, 80),
+    eyebrow: str(b.eyebrow, 80),
+    headline: str(b.headline, 160),
+    body: str(b.body, 600),
+    buttonLabel: str(b.buttonLabel, 60),
+    ctaAction: action,
+    ctaUrl: safeHref(str(b.ctaUrl, 2000)),
+    linkLabel: str(b.linkLabel, 80),
+    linkUrl: safeHref(str(b.linkUrl, 2000)),
+    note: str(b.note, 300),
+    showUnresolved: !!b.showUnresolved,
+  };
+}
+
 function escapeScriptJson(value: unknown): string {
   return JSON.stringify(value).replace(/</g, "\\u003c");
 }
@@ -183,6 +223,7 @@ export function buildReportSrcDoc(reportHtml: string, config: ReportViewerConfig
       .slice(0, 200)
       .map((t) => ({ title: t.title.trim().slice(0, 160), page: Math.floor(t.page) })),
     coverLetter: config.coverLetter ? sanitizeLetter(config.coverLetter) : null,
+    backCover: config.backCover ? sanitizeBackCover(config.backCover) : null,
     pdfMode: !!config.pdfMode,
     gate: config.gate?.locked ? sanitizeGate(config.gate) : null,
     externalToolbar: !!config.externalToolbar,
@@ -214,6 +255,16 @@ export function buildPdfReportHtml(numPages: number): string {
 export function looksLikePdfSrc(src: string): boolean {
   return /\.pdf(\?|#|$)/i.test(src.trim());
 }
+
+/** Back-cover copy used when a field is left blank. The back cover is on unless
+ *  a block turns it off (`backCover.enabled === false`). */
+export const REPORT_BACK_COVER_DEFAULTS = {
+  eyebrow: "What's next",
+  headline: "Put this report to work.",
+  body: "Talk with our team about what these findings mean for your organization, and what a measured first step could look like.",
+  buttonLabel: "Book a conversation",
+  ctaAction: "chilipiper" as const,
+};
 
 /** Form + gate-page defaults for a report's email gate (merged under the block's `gate` props). */
 export const REPORT_GATE_DEFAULTS = {

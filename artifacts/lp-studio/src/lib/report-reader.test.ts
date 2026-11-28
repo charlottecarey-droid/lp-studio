@@ -74,6 +74,18 @@ describe("report reader extras", () => {
     expect(out).toContain("Hi {{company}}");
   });
 
+  it("passes a sanitised back cover through, and none when it is off", () => {
+    const out = buildReportSrcDoc("<p>x</p>", {
+      ...cfg,
+      backCover: { headline: "Ready?", buttonLabel: "Book", ctaAction: "weird" as never, linkUrl: "javascript:alert(1)", ctaUrl: "https://ok.example/x" },
+    });
+    expect(out).toContain('"headline":"Ready?"');
+    expect(out).toContain('"ctaAction":"chilipiper"');
+    expect(out).toContain('"ctaUrl":"https://ok.example/x"');
+    expect(out).not.toContain("javascript:alert(1)");
+    expect(buildReportSrcDoc("<p>x</p>", cfg)).toContain('"backCover":null');
+  });
+
   it("strips the hash from share URLs", () => {
     const out = buildReportSrcDoc("<p>x</p>", { ...cfg, shareUrl: "https://example.com/r?a=1#report-p3" });
     expect(out).toContain('"shareUrl":"https://example.com/r?a=1"');

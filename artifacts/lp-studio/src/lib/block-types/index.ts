@@ -67,6 +67,7 @@ export type {
   CustomHtmlBlockProps,
   ReportReaderBlockProps,
   ReportReaderCoverLetter,
+  ReportReaderBackCover,
   ReportReaderGate,
   SpacerBlockProps,
   FormBlockProps,

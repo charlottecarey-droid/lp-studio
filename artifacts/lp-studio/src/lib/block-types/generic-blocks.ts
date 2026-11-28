@@ -638,6 +638,21 @@ export interface ReportReaderCoverLetter {
   signImage?: string;
 }
 
+/** Closing page after the report's last page (on unless `enabled` is false). */
+export interface ReportReaderBackCover {
+  enabled: boolean;
+  brand?: string;
+  eyebrow?: string;
+  headline?: string;
+  body?: string;
+  buttonLabel?: string;
+  ctaAction?: "chilipiper" | "form" | "url";
+  ctaUrl?: string;
+  linkLabel?: string;
+  linkUrl?: string;
+  note?: string;
+}
+
 /** Email gate for a report: the first `previewPages` pages are free, then a
  *  gate page asks for the form below (the shared modal-form config). The unlock
  *  is the Content Hub unlock, remembered per browser across the site. */
@@ -671,6 +686,8 @@ export interface ReportReaderBlockProps {
   /** Stable analytics key (Analytics → Resources). Blank = slug of the title. */
   trackingKey?: string;
   coverLetter?: ReportReaderCoverLetter;
+  /** Closing page. Missing = on with default copy; set enabled:false to hide it. */
+  backCover?: ReportReaderBackCover;
   gate?: ReportReaderGate;
 }
 
