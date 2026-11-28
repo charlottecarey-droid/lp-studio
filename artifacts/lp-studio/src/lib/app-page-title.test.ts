@@ -7,8 +7,8 @@ describe("resolveAppPageName", () => {
     expect(resolveAppPageName("/sales")).toBe("Sales Console");
   });
 
-  it("maps the dashboard root", () => {
-    expect(resolveAppPageName("/")).toBe("Dashboard");
+  it("maps the workspace root to Home", () => {
+    expect(resolveAppPageName("/")).toBe("Home");
   });
 
   it("prefers the most specific sales sub-page over the console fallback", () => {
@@ -36,18 +36,19 @@ describe("resolveAppPageName", () => {
 });
 
 describe("buildAppDocumentTitle", () => {
-  it("formats LP Studio - {tenant} - {page}", () => {
+  it("formats {tenant} - {page} | LP Studio", () => {
     expect(buildAppDocumentTitle("Dandy", "Brand Settings")).toBe(
-      "LP Studio - Dandy - Brand Settings",
+      "Dandy - Brand Settings | LP Studio",
     );
+    expect(buildAppDocumentTitle("Dandy", "Home")).toBe("Dandy - Home | LP Studio");
   });
 
   it("drops the tenant segment when the brand name is empty", () => {
     expect(buildAppDocumentTitle("", "Sales Console")).toBe(
-      "LP Studio - Sales Console",
+      "Sales Console | LP Studio",
     );
     expect(buildAppDocumentTitle("   ", "Sales Console")).toBe(
-      "LP Studio - Sales Console",
+      "Sales Console | LP Studio",
     );
   });
 });

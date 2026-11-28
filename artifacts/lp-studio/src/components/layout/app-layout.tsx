@@ -532,8 +532,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   // Tenant app-shell browser-tab / share-card metadata. Every authenticated
   // page maps to a human page name (resolveAppPageName) and the tab reads
-  // "LP Studio - {Tenant Name} - {Page Name}" (e.g. "LP Studio - Dandy - Brand
-  // Settings"). Unmapped app routes fall back to the tenant's brand-settings
+  // "{Tenant Name} - {Page Name} | LP Studio" (e.g. "Dandy - Brand Settings |
+  // LP Studio"). Unmapped app routes fall back to the tenant's brand-settings
   // default title. Tenant app pages carry NO share-card image or description,
   // so we strip the marketing/static OG fallbacks (og:image, og:description,
   // meta description) here and keep og:title coherent with the tab title.

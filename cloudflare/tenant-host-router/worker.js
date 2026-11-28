@@ -392,10 +392,13 @@ async function fetchOgPreview(slug, originalHost, proto, secret) {
 // app-shell route with no published slug). The api-server resolves the tenant
 // from X-Original-Host and emits the default_og_* card; on a host that maps to
 // no tenant it 404s and we fall through to the tenant shell / origin.
-async function fetchHostOgPreview(originalHost, proto, secret) {
+async function fetchHostOgPreview(originalHost, proto, secret, path) {
   const previewUrl = `${REPLIT_TARGET}/api/lp/og-host-preview`;
   const headers = {
     "X-Original-Host": originalHost,
+    // The visitor's path, so the api-server can title app-domain links by
+    // page ("Dandy - Sales Console | LP Studio").
+    "X-Original-Path": path || "/",
     "X-Forwarded-Host": originalHost,
     "X-Forwarded-Proto": proto,
     "X-Bot-Router": "1",
@@ -580,7 +583,7 @@ export default {
       !pathNeedsOriginInsteadOfShell(url.pathname)
     ) {
       try {
-        const response = await fetchHostOgPreview(originalHost, proto, env.WORKER_HOST_SECRET);
+        const response = await fetchHostOgPreview(originalHost, proto, env.WORKER_HOST_SECRET, url.pathname);
         if (response.ok) {
           const html = await response.text();
           return new Response(html, {
