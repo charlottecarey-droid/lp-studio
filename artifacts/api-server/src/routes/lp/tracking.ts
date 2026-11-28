@@ -6,6 +6,7 @@ import { lpEventsTable, lpSessionsTable, lpVariantsTable, lpTestsTable, lpPagesT
 import { resolveRobotsContentForPage } from "../../lib/resolveRobots";
 import { resolvePageOG, resolveOGFields, substitutePageTitleToken, deriveOgCardCopy, deriveHeroImage, toPlainCardText, OG_IMAGE_WIDTH, OG_IMAGE_HEIGHT } from "../../lib/resolvePageOG";
 import { isProtectedEnterpriseSlug } from "@workspace/plan-config";
+import { resolveAppPageName, buildAppDocumentTitle } from "@workspace/lp-template-engine";
 import { TrackEventBody, GetPageConfigParams, GetPageConfigQueryParams } from "@workspace/api-zod";
 import { eq, and, sql } from "drizzle-orm";
 import type { LpVariant } from "@workspace/db";
@@ -615,6 +616,13 @@ router.get("/lp/og-preview/:slug", async (req, res): Promise<void> => {
  * Cascade: tenant default_og_* ({{page_title}} → tenant name) → tenant name.
  * Robots: the host root is not a page, so we resolve the tenant's inherit
  * default (noindex for non-Dandy, fail-closed) via the shared resolver.
+ *
+ * App domains (the tenant's admin host, e.g. ent.meetdandy.com — mode
+ * "tenant-locked"): the title names the workspace page the link points at,
+ * matching the browser tab: "Dandy - Home | LP Studio", "Dandy - Sales Console
+ * | LP Studio". The edge worker passes the visitor's path in X-Original-Path
+ * (or ?path=). Visitor-facing microsite hosts (partners.meetdandy.com) keep the
+ * tenant's default share title — those links are for customers, not the team.
  */
 router.get("/lp/og-host-preview", async (req, res): Promise<void> => {
   try {
@@ -624,6 +632,11 @@ router.get("/lp/og-host-preview", async (req, res): Promise<void> => {
     if (!tenantMatch) { res.status(404).send("Not found"); return; }
     const tenantId = tenantMatch.tenantId;
     const tenantName = tenantMatch.tenantName;
+    const rawPath =
+      (typeof req.query.path === "string" ? req.query.path : "") ||
+      (typeof req.headers["x-original-path"] === "string" ? (req.headers["x-original-path"] as string) : "") ||
+      "/";
+    const appPath = rawPath.startsWith("/") ? rawPath.slice(0, 500) : "/";
 
     const [tenantRow] = await db.select({
       defaultOgTitle: tenantsTable.defaultOgTitle,
@@ -636,14 +649,31 @@ router.get("/lp/og-host-preview", async (req, res): Promise<void> => {
     const rawTitle = (tenantRow?.defaultOgTitle ?? "").trim();
     // {{page_title}} has no page at host level — substitute the tenant name so a
     // template like "{{page_title}} | Brand" still reads sensibly.
-    const title =
+    let title =
       (rawTitle ? substitutePageTitleToken(rawTitle, tenantName).trim() : "") ||
       tenantName;
     const desc = (tenantRow?.defaultOgDescription ?? "").trim() || tenantName;
 
+    // App domain → "{Brand} - {Page} | LP Studio", same as the browser tab.
+    // The brand name is the editable one from Brand Settings ("Dandy"), not
+    // the internal tenant name.
+    const appPageName = tenantMatch.mode === "tenant-locked" ? resolveAppPageName(appPath) : null;
+    if (appPageName) {
+      const [brandRow] = await db
+        .select({ config: lpBrandSettingsTable.config })
+        .from(lpBrandSettingsTable)
+        .where(eq(lpBrandSettingsTable.tenantId, tenantId))
+        .limit(1);
+      const brandNamed = (brandRow?.config as { brandName?: unknown } | null | undefined)?.brandName;
+      const brandName = (typeof brandNamed === "string" && brandNamed.trim()) || tenantName;
+      title = buildAppDocumentTitle(brandName, appPageName);
+    }
+
     const proto = (req.headers["x-forwarded-proto"] as string | undefined)?.split(",")[0]?.trim() || "https";
     const image = absolutiseOgImage((tenantRow?.defaultOgImageUrl ?? "").trim(), proto, host);
-    const canonicalUrl = `${proto}://${host}/`;
+    const canonicalUrl = appPageName
+      ? `${proto}://${host}${appPath.split(/[?#]/)[0] || "/"}`
+      : `${proto}://${host}/`;
 
     // Host root is not a page → resolve the tenant's inherit robots default.
     const robots = await resolveRobotsContentForPage({

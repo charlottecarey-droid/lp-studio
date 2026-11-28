@@ -28,6 +28,7 @@ export * from "./block-tags";
 export * from "./robots";
 export * from "./block-governance";
 export * from "./page-outline";
+export * from "./app-page-title";
 
 export type Scalar = string | number | boolean;
 /**
