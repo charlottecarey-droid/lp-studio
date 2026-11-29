@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Copy, Highlighter, Trash2 } from "lucide-react";
+import { REPORT_ICON_BTN } from "./ReportToolbar";
 import { isEmail, liveNotes, type ReaderIdentity, type ReportNote } from "@/lib/report-notes";
 
 const SWATCH: Record<ReportNote["c"], string> = { lime: "#C7E738", sky: "#78C4FF", rose: "#FF8FBE" };
@@ -14,9 +15,6 @@ interface Props {
   onCopy: () => void;
   onIdentify: (email: string) => void;
 }
-
-const btn =
-  "inline-flex items-center gap-1.5 rounded-full border border-[#FAF8F3]/30 px-3 py-2 text-[13px] font-medium leading-none text-[#FAF8F3] transition-colors hover:border-[#FAF8F3] hover:bg-[#FAF8F3]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C7E738]";
 
 /** "My notes": the reader's highlights and notes for this report, by page. */
 export function ReportNotesPanel(p: Props) {
@@ -40,13 +38,12 @@ export function ReportNotesPanel(p: Props) {
 
   return (
     <div className="relative" ref={ref}>
-      <button type="button" className={btn} aria-expanded={open} aria-haspopup="true" onClick={() => setOpen((o) => !o)} title="My highlights and notes">
-        <Highlighter className="h-4 w-4" />
-        <span className="hidden sm:inline">My notes</span>
-        {list.length > 0 && <span className="rounded-full bg-[#C7E738] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[#040C09] tabular-nums">{list.length}</span>}
+      <button type="button" className={REPORT_ICON_BTN} aria-expanded={open} aria-haspopup="true" aria-label="My highlights and notes" title="My highlights and notes" onClick={() => setOpen((o) => !o)}>
+        <Highlighter className="h-[18px] w-[18px]" />
+        {list.length > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-[16px] rounded-full bg-[#C7E738] px-1 py-[3px] text-center text-[10px] font-semibold leading-none text-[#040C09] tabular-nums">{list.length}</span>}
       </button>
       {open && (
-        <div className="absolute left-0 top-[calc(100%+8px)] z-40 flex max-h-[min(72vh,600px)] w-[min(400px,calc(100vw-28px))] flex-col overflow-hidden rounded-md bg-[#FAF8F3] text-[#040C09] shadow-2xl sm:left-auto sm:right-0">
+        <div className="absolute right-0 top-[calc(100%+8px)] z-40 flex max-h-[min(72vh,600px)] w-[min(400px,calc(100vw-28px))] flex-col overflow-hidden rounded-md bg-[#FAF8F3] text-[#040C09] shadow-2xl">
           <div className="border-b border-[#040C09]/10 px-4 pb-3 pt-3.5">
             <p className="text-[11px] font-semibold uppercase tracking-[.14em] text-[#040C09]/55">My highlights &amp; notes</p>
             <p className="mt-1 text-[12.5px] leading-snug text-[#040C09]/65">
