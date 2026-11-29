@@ -12,6 +12,8 @@ import { pushMarketoSubmissionToDataLayer, type GtmDataLayerConfig } from "@/lib
 import { BRAND_BODY_FONT, BRAND_DISPLAY_FONT } from "@/lib/brand-fonts";
 import { type FormStyling, mergeFormStyling } from "@/lib/form-styling";
 import { buildAttributionBody, buildGlobalFormSubmissionFields, evalCondition } from "@/lib/global-form-submission";
+import { writeHubUnlock } from "@/blocks/hub/hub-gate";
+import { emailFromFields } from "@/lib/lead-email";
 
 const DISPLAY = BRAND_DISPLAY_FONT;
 const BODY = BRAND_BODY_FONT;
@@ -569,7 +571,12 @@ export function BlockForm({ props, brand, pageId, testId, variantId, sessionId, 
         if (!resp.ok) throw new Error("Submission failed");
         try {
           const created = (await resp.clone().json().catch(() => ({}))) as { leadId?: number };
-          onSubmitted?.({ leadId: typeof created.leadId === "number" ? created.leadId : undefined });
+          const leadId = typeof created.leadId === "number" ? created.leadId : undefined;
+          // A visitor who just gave us their email shouldn't meet another
+          // email gate (report reader, Briefing Room) on the page they land on.
+          const email = emailFromFields(allFields);
+          if (email) writeHubUnlock({ leadId, email });
+          onSubmitted?.({ leadId });
         } catch {
           /* a host callback must never break the submit path */
         }

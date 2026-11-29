@@ -9,6 +9,7 @@ import { buildChiliPiperHandoffUrl } from "@/lib/chili-piper-handoff";
 import { ChiliPiperIframe, useChiliPiperBookingTracking } from "@/blocks/ChiliPiperModal";
 import { safeNavigate } from "@/lib/safe-url";
 import { useLinkedFormStyle } from "@/components/LinkedFormStyleContext";
+import { writeHubUnlock } from "@/blocks/hub/hub-gate";
 
 export type EmailCaptureModalMode = "form" | "chilipiper";
 export type EmailCaptureFormSource = "simple" | "linked" | "marketo";
@@ -218,6 +219,7 @@ export function EmailCaptureModal({
       // continue silently
     }
     setState("success");
+    if (createdLeadId != null && data.email) writeHubUnlock({ leadId: createdLeadId, email: data.email.trim().toLowerCase() });
     onSubmitted?.({ leadId: createdLeadId, email: data.email });
   };
 
