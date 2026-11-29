@@ -49,18 +49,18 @@ interface Props {
   onFieldChange?: (updated: BriefingRoomBlockProps) => void;
 }
 
-const BRIEFING_FORMAT_PLURAL: Record<BriefingFormat, string> = { video: "Videos", podcast: "Episodes", report: "Reports", article: "Stories", guide: "Guides", event: "Events" };
+/** Equal-width columns for n cards: 2 for 2 or 4, 3 otherwise, 1 for a single card. */
+export function gridCols(n: number): number {
+  if (n <= 1) return 1;
+  if (n === 2 || n === 4) return 2;
+  return 3;
+}
 
-/** Column spans for an editorial grid of n cards in 3 columns: no gaps, a lead card where the count allows. */
-function gridSpans(n: number): number[] {
-  if (n === 1) return [3];
-  const spans = Array.from({ length: n }, () => 1);
-  if (n % 3 === 2) spans[0] = 2;
-  if (n % 3 === 1) {
-    spans[0] = 2;
-    spans[n - 1] = 2;
-  }
-  return spans;
+/** Collections mostly without photography read better as a list than as image cards. */
+export function collectionLayout(items: BriefingItem[]): "cards" | "list" {
+  if (!items.length) return "list";
+  const withThumb = items.filter((i) => !!i.thumbnailUrl).length;
+  return withThumb / items.length >= 0.75 ? "cards" : "list";
 }
 
 const FORMAT_ICON: Record<BriefingFormat, typeof Play> = {
@@ -176,7 +176,6 @@ export function BlockBriefingRoom({ props, brand, blockId, onFieldChange }: Prop
     .filter((g) => g.items.length > 0);
   const counts = useMemo(() => Object.fromEntries(itemsByCollection(collections, items).map((g) => [g.collection.id, g.items.length])), [collections, items]);
   const freeCount = items.filter((i) => i.free).length;
-  const formatsPresent = Array.from(new Set(items.map((i) => i.format)));
   const locked = !!gate?.enabled && !unlocked && !isEditor;
 
   const cta = (label: string, className: string, children?: ReactNode) =>
@@ -212,24 +211,30 @@ export function BlockBriefingRoom({ props, brand, blockId, onFieldChange }: Prop
               ))}
             </h1>
             {props.intro ? <p className="brm-intro">{props.intro}</p> : null}
-            <ul className="brm-ledger" aria-label="What's inside">
-              {formatsPresent.map((f) => (
-                <li key={f}>
-                  <b>{items.filter((i) => i.format === f).length}</b>
-                  {items.filter((i) => i.format === f).length === 1 ? BRIEFING_FORMAT_LABEL[f] : BRIEFING_FORMAT_PLURAL[f]}
-                </li>
-              ))}
-            </ul>
+            {collections.length ? (
+              <ul className="brm-ledger" aria-label="What's inside">
+                {collections.map((c) => (
+                  <li key={c.id}>
+                    <b>{String(counts[c.id] ?? 0).padStart(2, "0")}</b>
+                    {c.label}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </div>
           {featured ? (
             <button type="button" className="brm-feature" onClick={() => open(featured)} aria-label={`${briefingVerb(featured)}: ${featured.title}`}>
-              <div className="brm-feature-media">
-                <Thumb item={featured} large />
-              </div>
               <div className="brm-feature-body">
-                <span className="brm-kicker">
-                  <FormatChip item={featured} dark /> {featured.free && locked ? <span className="brm-free">Free</span> : null}
+                <span className="brm-feature-top">
+                  <span className="brm-feature-label">Featured {BRIEFING_FORMAT_LABEL[featured.format].toLowerCase()}</span>
+                  {featured.meta ? <span className="brm-feature-meta">{featured.meta}</span> : null}
                 </span>
+                {featured.stat ? (
+                  <span className="brm-feature-stat">
+                    <b>{featured.stat.value}</b>
+                    <span>{featured.stat.label}</span>
+                  </span>
+                ) : null}
                 <span className="brm-feature-title">{featured.title}</span>
                 {featured.summary ? <span className="brm-feature-sum">{featured.summary}</span> : null}
                 <span className="brm-btn brm-btn--accent">
@@ -281,23 +286,30 @@ export function BlockBriefingRoom({ props, brand, blockId, onFieldChange }: Prop
           {grouped.map((g, gi) => (
             <section key={g.collection.id} className="brm-coll" aria-labelledby={`brm-c-${g.collection.id}`}>
               <div className="brm-coll-head">
-                <span className="brm-num">{String(collections.findIndex((c) => c.id === g.collection.id) + 1).padStart(2, "0")}</span>
                 <div>
-                  <p className="brm-coll-label">{g.collection.label}</p>
+                  <p className="brm-coll-label">
+                    <span className="brm-num">{String(collections.findIndex((c) => c.id === g.collection.id) + 1).padStart(2, "0")}</span>
+                    {g.collection.label}
+                  </p>
                   <h2 id={`brm-c-${g.collection.id}`} className="brm-h2">
                     {g.collection.title || g.collection.label}
                   </h2>
                 </div>
                 {g.collection.description ? <p className="brm-coll-desc">{g.collection.description}</p> : null}
               </div>
-              <div className="brm-grid">
-                {(() => {
-                  const spans = gridSpans(g.items.length);
-                  return g.items.map((it, i) => (
-                    <Card key={it.key || `${gi}-${i}`} item={it} span={spans[i]} locked={locked && !it.free} free={locked && !!it.free} onOpen={() => open(it)} />
-                  ));
-                })()}
-              </div>
+              {collectionLayout(g.items) === "cards" ? (
+                <div className={`brm-grid brm-grid--${gridCols(g.items.length)}`}>
+                  {g.items.map((it, i) => (
+                    <Card key={it.key || `${gi}-${i}`} item={it} wide={g.items.length === 1} locked={locked && !it.free} free={locked && !!it.free} onOpen={() => open(it)} />
+                  ))}
+                </div>
+              ) : (
+                <ol className="brm-list">
+                  {g.items.map((it, i) => (
+                    <Row key={it.key || `${gi}-${i}`} item={it} n={i + 1} locked={locked && !it.free} free={locked && !!it.free} onOpen={() => open(it)} />
+                  ))}
+                </ol>
+              )}
             </section>
           ))}
         </div>
@@ -364,8 +376,7 @@ function FormatChip({ item, dark }: { item: BriefingItem; dark?: boolean }) {
   );
 }
 
-function Thumb({ item, large }: { item: BriefingItem; large?: boolean }) {
-  const Icon = FORMAT_ICON[item.format];
+function Thumb({ item }: { item: BriefingItem; large?: boolean }) {
   const playable = item.format === "video" || item.format === "podcast";
   return (
     <div className={`brm-thumb brm-thumb--${item.format}${item.thumbnailUrl ? "" : " brm-thumb--art"}`}>
@@ -373,14 +384,13 @@ function Thumb({ item, large }: { item: BriefingItem; large?: boolean }) {
         <img src={item.thumbnailUrl} alt="" loading="lazy" />
       ) : (
         <div className="brm-art" aria-hidden>
-          <Icon className="brm-art-icon" size={large ? 120 : 88} strokeWidth={1} />
           {item.stat ? (
             <span className="brm-art-stat">
               <b>{item.stat.value}</b>
               <span>{item.stat.label}</span>
             </span>
           ) : (
-            <span className="brm-art-word">{item.format === "guide" || item.format === "report" ? item.title : item.org || BRIEFING_FORMAT_LABEL[item.format]}</span>
+            <span className="brm-art-word">{item.org || BRIEFING_FORMAT_LABEL[item.format]}</span>
           )}
         </div>
       )}
@@ -393,12 +403,46 @@ function Thumb({ item, large }: { item: BriefingItem; large?: boolean }) {
   );
 }
 
-function Card({ item, span, locked, free, onOpen }: { item: BriefingItem; span: number; locked: boolean; free: boolean; onOpen: () => void }) {
-  const lead = span > 1;
+function Row({ item, n, locked, free, onOpen }: { item: BriefingItem; n: number; locked: boolean; free: boolean; onOpen: () => void }) {
+  const Icon = FORMAT_ICON[item.format];
   return (
-    <button type="button" className={`brm-card${lead ? " brm-card--lead" : ""}${span === 3 ? " brm-card--full" : ""}`} onClick={onOpen} data-briefing-item={item.key}>
+    <li>
+      <button type="button" className="brm-row" onClick={onOpen} data-briefing-item={item.key}>
+        <span className="brm-row-n">{String(n).padStart(2, "0")}</span>
+        <span className="brm-row-media" aria-hidden>
+          {item.thumbnailUrl ? <img src={item.thumbnailUrl} alt="" loading="lazy" /> : <Icon size={22} strokeWidth={1.5} />}
+        </span>
+        <span className="brm-row-main">
+          <span className="brm-row-kicker">
+            <span>{BRIEFING_FORMAT_LABEL[item.format]}</span>
+            {item.org ? <span>{item.org}</span> : null}
+            {item.meta ? <span>{item.meta}</span> : null}
+          </span>
+          <span className="brm-row-title">{item.title}</span>
+          {item.summary ? <span className="brm-row-sum">{item.summary}</span> : null}
+        </span>
+        <span className="brm-row-side">
+          {item.stat ? (
+            <span className="brm-row-stat">
+              <b>{item.stat.value}</b>
+              <span>{item.stat.label}</span>
+            </span>
+          ) : null}
+        </span>
+        <span className="brm-row-go">
+          {free ? <span className="brm-free">Free</span> : locked ? <Lock size={14} aria-label="Unlock to open" /> : null}
+          {briefingVerb(item)} <ArrowUpRight size={15} aria-hidden />
+        </span>
+      </button>
+    </li>
+  );
+}
+
+function Card({ item, wide, locked, free, onOpen }: { item: BriefingItem; wide?: boolean; locked: boolean; free: boolean; onOpen: () => void }) {
+  return (
+    <button type="button" className={`brm-card${wide ? " brm-card--wide" : ""}`} onClick={onOpen} data-briefing-item={item.key}>
       <div className="brm-card-media">
-        <Thumb item={item} large={lead} />
+        <Thumb item={item} />
         <span className="brm-card-chips">
           <FormatChip item={item} />
         </span>
@@ -819,4 +863,90 @@ const BRM_CSS = `
 @media (max-width:900px){.brm-hero,.brm-close-in{grid-template-columns:minmax(0,1fr)}.brm-v-rel-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.brm-v-audio{grid-template-columns:minmax(0,1fr)}.brm-v-audio-art{max-width:220px}}
 @media (max-width:700px){.brm-grid{grid-template-columns:minmax(0,1fr)}.brm-card--lead,.brm-card--full{grid-column:auto;flex-direction:column}.brm-card--lead .brm-card-media .brm-thumb{min-height:0;aspect-ratio:16/9}.brm-toolbar{flex-wrap:wrap;padding-bottom:10px}.brm-tools{width:100%}.brm-search{flex:1}.brm-search input{width:100%}.brm-brandline{display:none}.brm-v-rel-grid{grid-template-columns:minmax(0,1fr)}.brm-v-title>span:last-child{display:none}}
 @media (prefers-reduced-motion:reduce){.brm *{transition:none!important;animation:none!important}}
+
+/* ---- executive refinement ---- */
+.brm-wrap{width:min(1240px,100% - 2*max(4vw,20px))}
+.brm-btn{border-radius:4px;height:48px;font-size:14.5px;letter-spacing:.01em}
+.brm-btn--sm{height:40px}
+.brm-hero{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);align-items:end;padding:clamp(64px,8vw,128px) 0 clamp(56px,6vw,96px)}
+.brm-h1{font-size:clamp(44px,5.2vw,84px);line-height:.96}
+.brm-intro{color:rgba(250,248,243,.72)}
+.brm-ledger{gap:0;margin-top:44px;padding-top:0;border-top:1px solid var(--brm-line);display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+.brm-ledger li{padding:18px 18px 0 0;font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:rgba(250,248,243,.6)}
+.brm-ledger li+li{padding-left:18px;border-left:1px solid var(--brm-line)}
+.brm-ledger b{font-size:34px;margin-bottom:10px;letter-spacing:-.04em;text-transform:none}
+.brm-feature{border-radius:6px;background:linear-gradient(160deg,color-mix(in srgb,var(--brm-deep) 70%,transparent),rgba(255,255,255,.02));box-shadow:inset 0 0 0 1px var(--brm-line)}
+.brm-feature:hover{transform:none;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brm-accent) 55%,transparent)}
+.brm-feature-body{gap:14px;padding:34px 34px 36px}
+.brm-feature-top{display:flex;justify-content:space-between;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--brm-line);font-size:11.5px;font-weight:700;letter-spacing:.18em;text-transform:uppercase}
+.brm-feature-label{color:var(--brm-accent)}
+.brm-feature-meta{color:rgba(250,248,243,.55);letter-spacing:.1em}
+.brm-feature-stat{display:block;margin-top:10px}
+.brm-feature-stat b{display:block;font-family:var(--brm-display);font-weight:400;font-size:clamp(52px,5vw,84px);line-height:.9;letter-spacing:-.05em;color:#FAF8F3}
+.brm-feature-stat span{display:block;margin-top:10px;font-size:13.5px;color:rgba(250,248,243,.62)}
+.brm-feature-title{font-size:clamp(21px,1.7vw,27px);margin-top:12px}
+.brm-feature-sum{font-size:14.5px;color:rgba(250,248,243,.66)}
+.brm-feature .brm-btn{margin-top:14px}
+.brm-sticky{background:color-mix(in srgb,var(--brm-paper) 94%,transparent)}
+.brm-toolbar{min-height:64px}
+.brm-tab{height:64px;padding:0 4px;margin-right:24px;border-radius:0;font-size:14px;color:color-mix(in srgb,var(--brm-ink) 70%,transparent);box-shadow:inset 0 -2px 0 transparent}
+.brm-tabs{padding:0;gap:0}
+.brm-tab:hover{background:none;color:var(--brm-ink)}
+.brm-tab[aria-selected="true"]{background:none;color:var(--brm-ink);box-shadow:inset 0 -2px 0 var(--brm-deep)}
+.brm-tab[aria-selected="true"] span{color:var(--brm-deep);opacity:.6}
+.brm-search,.brm-access{border-radius:4px}
+.brm-lib{padding-top:clamp(24px,3vw,48px)}
+.brm-coll{padding-top:clamp(56px,5vw,88px)}
+.brm-coll-head{grid-template-columns:minmax(0,1fr) minmax(0,.75fr);padding-bottom:20px;margin-bottom:0;border-bottom:1.5px solid var(--brm-ink)}
+.brm-num{font-size:inherit;font-family:var(--brm-body);font-weight:700;letter-spacing:.12em;color:var(--brm-deep);line-height:1;padding-right:12px;margin-right:12px;border-right:1px solid var(--brm-lineD)}
+.brm-coll-label{display:flex;align-items:center;color:color-mix(in srgb,var(--brm-ink) 60%,transparent)}
+.brm-h2{margin:12px 0 0;font-size:clamp(26px,2.4vw,38px)}
+.brm-coll-desc{font-size:14.5px}
+.brm-grid{margin-top:28px;gap:clamp(20px,2vw,32px)}
+.brm-grid--1{grid-template-columns:minmax(0,1fr)}
+.brm-grid--2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.brm-grid--3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.brm-card{border-radius:4px;box-shadow:none;background:none}
+.brm-card:hover{transform:none;box-shadow:none}
+.brm-card-media{border-radius:4px;overflow:hidden}
+.brm-thumb{aspect-ratio:16/10}
+.brm-card-body{padding:18px 0 0;gap:8px}
+.brm-card-title{font-size:clamp(20px,1.6vw,25px)}
+.brm-card-foot{border-top:1px solid var(--brm-lineD);margin-top:auto;padding-top:14px}
+.brm-card--wide{flex-direction:row;gap:48px;align-items:center}
+.brm-card--wide .brm-thumb{aspect-ratio:16/9}
+.brm-card--wide .brm-card-title{font-size:clamp(26px,2.2vw,36px)}
+.brm-card--wide .brm-card-sum{font-size:16px;-webkit-line-clamp:4}
+.brm-card--wide .brm-card-foot{margin-top:22px}
+.brm-card--wide .brm-card-media{flex:1.2}
+.brm-card--wide .brm-card-body{flex:1;padding:8px 0 0}
+.brm-chip{border-radius:3px;height:24px;font-size:10.5px}
+.brm-free{border-radius:3px}
+.brm-thumb--art,.brm-thumb--guide.brm-thumb--art,.brm-thumb--report.brm-thumb--art{background:linear-gradient(160deg,var(--brm-deep),var(--brm-night));color:var(--brm-accent)}
+.brm-art{padding:22px}
+.brm-art-word,.brm-thumb--guide .brm-art-word,.brm-thumb--report .brm-art-word{font-size:clamp(18px,1.5vw,22px);color:rgba(250,248,243,.9)}
+.brm-list{list-style:none;margin:0;padding:0}
+.brm-row{display:grid;grid-template-columns:44px 72px minmax(0,1fr) minmax(0,190px) 128px;gap:24px;align-items:center;width:100%;padding:24px 0;border-bottom:1px solid var(--brm-lineD);transition:background .25s}
+.brm-row:hover{background:color-mix(in srgb,var(--brm-stone) 70%,transparent)}
+.brm-row-n{font-size:12.5px;font-weight:700;letter-spacing:.1em;color:color-mix(in srgb,var(--brm-ink) 45%,transparent);font-variant-numeric:tabular-nums}
+.brm-row-media{display:grid;place-items:center;width:72px;height:72px;border-radius:4px;overflow:hidden;background:var(--brm-deep);color:var(--brm-accent)}
+.brm-row-media img{width:100%;height:100%;object-fit:cover}
+.brm-row-main{display:flex;flex-direction:column;gap:6px;min-width:0}
+.brm-row-kicker{display:flex;flex-wrap:wrap;gap:0;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--brm-deep)}
+.brm-row-kicker span+span:before{content:"·";margin:0 8px;opacity:.5}
+.brm-row-kicker span:not(:first-child){font-weight:600;color:color-mix(in srgb,var(--brm-ink) 60%,transparent);letter-spacing:.08em}
+.brm-row-title{font-family:var(--brm-display);font-size:clamp(19px,1.5vw,23px);line-height:1.18;letter-spacing:-.022em;color:var(--brm-ink);text-wrap:balance}
+.brm-row-sum{font-size:14px;line-height:1.5;color:color-mix(in srgb,var(--brm-ink) 66%,transparent);max-width:70ch;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.brm-row-stat b{display:block;font-family:var(--brm-display);font-weight:400;font-size:26px;letter-spacing:-.03em;line-height:1;color:var(--brm-deep)}
+.brm-row-stat span{display:block;margin-top:6px;font-size:12.5px;line-height:1.35;color:color-mix(in srgb,var(--brm-ink) 62%,transparent)}
+.brm-row-go{display:inline-flex;align-items:center;justify-content:flex-end;gap:8px;font-size:14px;font-weight:700;color:var(--brm-deep)}
+.brm-row-go svg:last-child{transition:transform .3s}
+.brm-row:hover .brm-row-go svg:last-child{transform:translate(2px,-2px)}
+.brm-close{background:var(--brm-night);color:#FAF8F3;border-top:3px solid var(--brm-accent)}
+.brm-close-h{font-size:clamp(36px,4vw,64px)}
+.brm-close p{color:rgba(250,248,243,.72)}
+.brm-close .brm-btn--deep{background:var(--brm-accent);color:var(--brm-deep)}
+@media (max-width:1100px){.brm-grid--3{grid-template-columns:repeat(2,minmax(0,1fr))}.brm-row{grid-template-columns:36px 64px minmax(0,1fr) 110px}.brm-row-side{display:none}.brm-coll-head{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){.brm-hero{grid-template-columns:minmax(0,1fr);align-items:start}.brm-ledger{grid-template-columns:repeat(2,minmax(0,1fr))}.brm-ledger li,.brm-ledger li+li{padding:16px 12px 16px 0;border-left:0;border-bottom:1px solid var(--brm-line)}.brm-feature-body{padding:26px 22px 28px}}
+@media (max-width:700px){.brm-grid--2,.brm-grid--3{grid-template-columns:minmax(0,1fr)}.brm-card--wide{flex-direction:column;gap:0}.brm-row{grid-template-columns:56px minmax(0,1fr);gap:14px}.brm-row-n{display:none}.brm-row-media{width:56px;height:56px}.brm-row-go{grid-column:2;justify-content:flex-start}.brm-tab{margin-right:18px}}
 `;
