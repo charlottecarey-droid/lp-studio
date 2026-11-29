@@ -1,8 +1,11 @@
-import { useMemo } from "react";
+import { useMemo, useState, type MouseEvent } from "react";
 import type { CustomSchemaBlockProps, SchemaFieldDef, SchemaFieldValue } from "@/lib/block-types";
 import type { BrandConfig } from "@/lib/brand-config";
 import { useCustomBlock } from "@/lib/custom-blocks-context";
 import { sanitizeBlockTemplateHtml } from "@/lib/sanitize";
+import { EmailCaptureModal } from "@/components/EmailCaptureModal";
+import { usePageContext } from "@/lib/page-context";
+import { isChiliPiperUrl } from "@/lib/custom-html-cta";
 import {
   parseTemplate,
   renderAst,
@@ -49,8 +52,27 @@ interface Props {
   brand: BrandConfig;
 }
 
-export function BlockCustomSchema({ props }: Props) {
+/** A booking link in a template: a plain left click on an https *.chilipiper.com link. */
+export function chiliPiperLinkFromClick(e: { target: EventTarget | null; button: number; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean; defaultPrevented: boolean }): string | null {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return null;
+  const t = e.target as Element | null;
+  const a = t && typeof t.closest === "function" ? (t.closest("a[href]") as HTMLAnchorElement | null) : null;
+  const href = a?.getAttribute("href") ?? "";
+  return isChiliPiperUrl(href) ? href : null;
+}
+
+export function BlockCustomSchema({ props, brand }: Props) {
   const source = useCustomBlock(props.customBlockId);
+  const ctx = usePageContext();
+  // Booking links in a template open the Chili Piper scheduler in a modal,
+  // like every other CTA on the page, instead of leaving the page.
+  const [booking, setBooking] = useState<string | null>(null);
+  const onClick = (e: MouseEvent<HTMLDivElement>) => {
+    const url = chiliPiperLinkFromClick(e);
+    if (!url) return;
+    e.preventDefault();
+    setBooking(url);
+  };
 
   // Live schema/template come from the source custom block when available;
   // fall back to anything snapshotted on the instance for resilience.
@@ -83,9 +105,26 @@ export function BlockCustomSchema({ props }: Props) {
   }
 
   return (
-    <div
-      className="lp-custom-schema-block w-full"
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
+    <>
+      <div
+        className="lp-custom-schema-block w-full"
+        onClick={onClick}
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+      {booking && (
+        <EmailCaptureModal
+          open
+          onClose={() => setBooking(null)}
+          email=""
+          mode="chilipiper"
+          chilipiperUrl={booking}
+          brand={brand}
+          pageId={ctx.pageId ?? undefined}
+          variantId={ctx.variantId ?? undefined}
+          source="custom-schema"
+          theme={brand?.modalTheme ?? undefined}
+        />
+      )}
+    </>
   );
 }
