@@ -1,9 +1,13 @@
-import { forwardRef, useEffect, useRef, useState } from "react";
+import { forwardRef, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link2, List, Lock, Maximize2, Minimize2 } from "lucide-react";
 
 /** What the report frame tells the page about where the reader is. */
 export interface ReportFrameState {
   mode: "mag" | "scroll";
+  /** False on phones and narrow windows: the magazine is desktop-only. */
+  canMag?: boolean;
+  /** True when highlights and notes are on for this report. */
+  notes?: boolean;
   /** Text size the frame is showing, in percent (100 = as designed). */
   ts?: number;
   locked: boolean;
@@ -35,6 +39,8 @@ interface Props {
   textLevel?: number;
   onTextLevel?: (level: number) => void;
   onDownload: (e: React.MouseEvent<HTMLAnchorElement>) => void;
+  /** The "My notes" control (button + panel), when highlights are on. */
+  notesControl?: ReactNode;
 }
 
 /** Reader text sizes. The magazine shows pages as designed, so anything above
@@ -146,7 +152,9 @@ export const ReportToolbar = forwardRef<HTMLDivElement, Props>(function ReportTo
         </div>
       )}
 
-      {p.allowViewToggle && p.state && (
+      {p.notesControl}
+
+      {p.allowViewToggle && p.state && p.state.canMag !== false && (
         <div className="inline-flex rounded-full border border-[#FAF8F3]/30 p-[3px]" role="group" aria-label="View">
           {(["mag", "scroll"] as const).map((m) => (
             <button
