@@ -26,6 +26,7 @@ import type {
   RichTextBlockProps,
   CustomHtmlBlockProps,
   ReportReaderBlockProps,
+  BriefingRoomBlockProps,
   GridImageBlockProps,
   GridHeadlineSubBlockProps,
   GridParagraphBulletsBlockProps,
@@ -342,6 +343,7 @@ export type BlockVariant =
   | { type: "rich-text"; props: RichTextBlockProps }
   | { type: "custom-html"; props: CustomHtmlBlockProps }
   | { type: "report-reader"; props: ReportReaderBlockProps }
+  | { type: "briefing-room"; props: BriefingRoomBlockProps }
   | { type: "grid-image"; props: GridImageBlockProps }
   | { type: "grid-headline-sub"; props: GridHeadlineSubBlockProps }
   | { type: "grid-paragraph-bullets"; props: GridParagraphBulletsBlockProps }

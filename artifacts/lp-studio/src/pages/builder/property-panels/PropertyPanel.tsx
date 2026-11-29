@@ -31,6 +31,7 @@ import ResourceLinkListPanel from "./ResourceLinkListPanel";
 import { RichTextPanel } from "./RichTextPanel";
 import { CustomHtmlPanel } from "./CustomHtmlPanel";
 import { ReportReaderPanel } from "./ReportReaderPanel";
+import { BriefingRoomPanel } from "./BriefingRoomPanel";
 // --- Graduated section blocks (auto-batched routing) ---
 import { BenefitsAlternatingRowsPanel } from "./BenefitsAlternatingRowsPanel";
 import { BenefitsBentoPanel } from "./BenefitsBentoPanel";
@@ -2310,6 +2311,8 @@ export function PropertyPanel({ block, onChange, onDelete, hideBlockSettings = f
             onChange={props => onChange({ ...block, props })}
           />
         );
+      case "briefing-room":
+        return <BriefingRoomPanel props={block.props} onChange={props => onChange({ ...block, props })} />;
       case "grid-image":
         return <GridImagePanel props={block.props} onChange={p => onChange({ ...block, props: p })} />;
       case "grid-headline-sub":

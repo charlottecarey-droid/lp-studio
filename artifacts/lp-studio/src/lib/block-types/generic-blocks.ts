@@ -627,6 +627,69 @@ export interface CustomHtmlBlockProps {
   html: string;
 }
 
+/* ── Briefing Room ("briefing-room") ─────────────────────────────────────── */
+export type BriefingFormat = "video" | "podcast" | "report" | "article" | "guide" | "event";
+export interface BriefingStat { value: string; label: string }
+export interface BriefingSection { heading?: string; /** Blank line between paragraphs; lines starting "- " become a list. */ body: string }
+/** One piece of content. Which fields matter depends on `format` (see the MCP prop doc). */
+export interface BriefingItem {
+  /** Stable analytics key. */
+  key: string;
+  format: BriefingFormat;
+  /** Collection id. */
+  collection: string;
+  title: string;
+  org?: string;
+  byline?: string;
+  summary?: string;
+  /** Short meta on the chip ("4 min", "26 pages"). */
+  meta?: string;
+  thumbnailUrl?: string;
+  /** Headline number on the card. */
+  stat?: BriefingStat;
+  /** YouTube / Vimeo / Wistia / Loom link or a video file (video, podcast). */
+  videoUrl?: string;
+  /** Audio file (podcast without video). */
+  audioUrl?: string;
+  /** PDF (report, guide) — opens in the document viewer. */
+  fileUrl?: string;
+  /** Optional link to an interactive version (e.g. a Report Reader page). */
+  readerUrl?: string;
+  /** Outbound link: an event's registration page, a full version. */
+  externalUrl?: string;
+  ctaLabel?: string;
+  /** Long-form article (story, guide brief, event sheet). */
+  dek?: string;
+  stats?: BriefingStat[];
+  quote?: { text: string; name: string; role?: string };
+  sections?: BriefingSection[];
+  /** Part of the free sampler: opens without the gate. */
+  free?: boolean;
+}
+export interface BriefingCollection { id: string; label: string; title?: string; description?: string }
+export interface BriefingRoomGate extends CtaModalConfig {
+  enabled?: boolean;
+  alertSlack?: boolean;
+}
+/** Executive content library: collections of stories, episodes, reports, guides and events, all viewed on the page. */
+export interface BriefingRoomBlockProps {
+  brandLine?: string;
+  logoUrl?: string;
+  eyebrow?: string;
+  /** New line = new line; the last line takes the accent colour. */
+  headline: string;
+  intro?: string;
+  navCtaLabel?: string;
+  chilipiperUrl?: string;
+  featuredKey?: string;
+  collections: BriefingCollection[];
+  items: BriefingItem[];
+  gate?: BriefingRoomGate;
+  closingHeadline?: string;
+  closingBody?: string;
+  closingCtaLabel?: string;
+}
+
 /** Personal note shown as page 2 of a report (page variables like {{company}} allowed). */
 export interface ReportReaderCoverLetter {
   enabled: boolean;
