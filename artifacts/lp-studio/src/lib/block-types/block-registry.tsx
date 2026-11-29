@@ -1,3 +1,4 @@
+import { BRIEFING_ROOM_DEFAULT_PROPS } from "@/lib/briefing-room";
 import type React from "react";
 import type { BlockCategory, BlockSettings, CtaMode } from "./common";
 import { DEFAULT_GUEST_FORM_STEPS } from "./common";
@@ -33,6 +34,7 @@ import type {
   RichTextBlockProps,
   CustomHtmlBlockProps,
   ReportReaderBlockProps,
+  BriefingRoomBlockProps,
   GridImageBlockProps,
   GridHeadlineSubBlockProps,
   GridParagraphBulletsBlockProps,
@@ -1134,6 +1136,24 @@ export const BLOCK_REGISTRY: BlockDefinition[] = [
         <rect x="14" y="27" width="60" height="3" rx="1" fill="#cdd6f4" opacity="0.4" />
         <rect x="14" y="34" width="80" height="3" rx="1" fill="#cdd6f4" opacity="0.3" />
         <text x="8" y="48" fontSize="9" fontFamily="monospace" fill="#89b4fa">&lt;/div&gt;</text>
+      </svg>
+    ),
+  },
+  {
+    type: "briefing-room",
+    label: "Briefing Room",
+    category: "Content",
+    defaultProps: (): BriefingRoomBlockProps => structuredClone(BRIEFING_ROOM_DEFAULT_PROPS),
+    thumbnail: () => (
+      <svg viewBox="0 0 120 70" xmlns="http://www.w3.org/2000/svg" className="w-full h-full">
+        <rect width="120" height="70" fill="#FAF8F3" rx="4" />
+        <rect width="120" height="26" fill="#040C09" rx="4" />
+        <rect x="8" y="8" width="34" height="4" fill="#FAF8F3" />
+        <rect x="8" y="15" width="22" height="4" fill="#C7E738" />
+        <rect x="70" y="5" width="42" height="17" fill="#003A30" rx="2" />
+        <rect x="8" y="32" width="66" height="30" fill="#003A30" rx="2" />
+        <rect x="78" y="32" width="34" height="30" fill="#FFFFFF" stroke="#E5E2DA" rx="2" />
+        <circle cx="16" cy="54" r="4" fill="#C7E738" />
       </svg>
     ),
   },
@@ -10567,6 +10587,7 @@ export function createBlock(type: "resource-link-list"): Extract<PageBlock, { ty
 export function createBlock(type: "rich-text"): Extract<PageBlock, { type: "rich-text" }>;
 export function createBlock(type: "custom-html"): Extract<PageBlock, { type: "custom-html" }>;
 export function createBlock(type: "report-reader"): Extract<PageBlock, { type: "report-reader" }>;
+export function createBlock(type: "briefing-room"): Extract<PageBlock, { type: "briefing-room" }>;
 export function createBlock(type: "grid-image"): Extract<PageBlock, { type: "grid-image" }>;
 export function createBlock(type: "grid-headline-sub"): Extract<PageBlock, { type: "grid-headline-sub" }>;
 export function createBlock(type: "grid-paragraph-bullets"): Extract<PageBlock, { type: "grid-paragraph-bullets" }>;
@@ -10710,6 +10731,7 @@ export function createBlock(type: BlockType): PageBlock {
     case "rich-text": return { id, type: "rich-text", props: props as RichTextBlockProps };
     case "custom-html": return { id, type: "custom-html", props: props as CustomHtmlBlockProps };
     case "report-reader": return { id, type: "report-reader", props: props as ReportReaderBlockProps };
+    case "briefing-room": return { id, type: "briefing-room", props: props as BriefingRoomBlockProps };
     case "grid-image": return { id, type: "grid-image", props: props as GridImageBlockProps };
     case "grid-headline-sub": return { id, type: "grid-headline-sub", props: props as GridHeadlineSubBlockProps };
     case "grid-paragraph-bullets": return { id, type: "grid-paragraph-bullets", props: props as GridParagraphBulletsBlockProps };

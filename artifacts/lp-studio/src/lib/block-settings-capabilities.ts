@@ -136,6 +136,7 @@ const OVERRIDES: Record<string, BlockSettingsCapabilities> = {
   "spacer": SPACER_CAPS,
   "custom-html": { ...ANCHOR_ONLY, spacing: true, paddingX: true, bgColor: true },
   "report-reader": { ...ANCHOR_ONLY, spacing: true, bgColor: true },
+  "briefing-room": ANCHOR_ONLY,
 
   // Hero-ish ---------------------------------------------------------------
   "hero": HERO_LIKE,
