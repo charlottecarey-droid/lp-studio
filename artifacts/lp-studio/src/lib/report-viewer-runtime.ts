@@ -211,6 +211,9 @@ var EXT=!!C.externalToolbar,FS=false,vh=0,vpBar=0;
    pages are zoomed so lines rewrap; fixed pages (PDFs) are magnified and pan
    sideways. Asking for larger text in the magazine switches to scroll. */
 var TS=1;
+/* The magazine keeps its designed layout, so the first larger step enlarges the
+   spread (MAGZ) instead of reflowing; bigger steps read in the scroll view. */
+var MAGMAX=1.15,MAGZ=1.25;
 function fsEl(){return FS||D.fullscreenElement||D.webkitFullscreenElement||null}
 var uid=0;
 
@@ -344,7 +347,7 @@ function legacyCopy(t){try{var x=el('textarea');x.value=t;x.style.position='fixe
 function copy(t,cb){try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){cb(true)},function(){cb(legacyCopy(t))});return}}catch(_){}cb(legacyCopy(t))}
 function share(){var i=cur.length?cur[0]:0,n=nums[i]>0?nums[i]:1,u=C.shareUrl+'#report-p'+n;copy(u,function(ok){if(ok)say('Link to page '+n+' copied');else say('Copy this link to page '+n+':',u)});ev('share',undefined,pid(idxOfNum(n)>=0?idxOfNum(n):i))}
 function fullscreen(){if(fsEl()){var x=D.exitFullscreen||D.webkitExitFullscreen;if(x)x.call(D)}else{var r=H.requestFullscreen||H.webkitRequestFullscreen;if(r){try{var p=r.call(H);if(p&&p.catch)p.catch(function(){})}catch(_){}}}}
-function fsChange(){var on=!!fsEl();H.classList.toggle('rr-fs',on);if(on){ev('fullscreen');if(mode!=='mag'&&W.innerWidth>=700&&TS<=1)show('mag')}if(view)view.resize();post()}
+function fsChange(){var on=!!fsEl();H.classList.toggle('rr-fs',on);if(on){ev('fullscreen');if(mode!=='mag'&&W.innerWidth>=700&&TS<=MAGMAX)show('mag')}if(view)view.resize();post()}
 D.addEventListener('fullscreenchange',fsChange);D.addEventListener('webkitfullscreenchange',fsChange);
 function markToc(){if(!tocPanel)return;var at=allIdx(cur.length?cur[cur.length-1]:0),on=-1;toc.forEach(function(t,k){if(numIdxAll(t.n)<=at)on=k});[].forEach.call(tocPanel.querySelectorAll('button'),function(b,k){b.classList.toggle('rr-on',k===on)})}
 function closeToc(){if(tocPanel&&tocPanel.parentNode)tocPanel.parentNode.removeChild(tocPanel);tocPanel=null;if(tocBtn)tocBtn.setAttribute('aria-expanded','false')}
@@ -387,7 +390,7 @@ function magView(){var wrap=el('div','rr-mode-mag');root.appendChild(wrap);
  /* The book is laid out at its design size and scaled with CSS zoom, not a
     transform, so text is rasterized at the size it's shown (crisp, not blurry). */
  function fit(){var fs=!!fsEl(),avail=(vh||(fs?W.innerHeight:0)||Math.min((screen.availHeight||900)-120,1000))-(hasBar?bar.offsetHeight:0)-vpBar-150,w=Math.min(H.clientWidth-48,fs?4000:1800),h=Math.max(360,Math.min(avail,fs?3000:1150));
-  s=Math.min(w/(PW*2),h/PH);stage.style.width=(PW*2*s)+'px';stage.style.height=(PH*s)+'px';book.style.zoom=String(s);place();post()}
+  var zf=TS>1?MAGZ:1;s=Math.min(w/(PW*2),h*zf/PH);stage.style.width=(PW*2*s)+'px';stage.style.height=(PH*s)+'px';book.style.zoom=String(s);place();post()}
  function place(){var x=at===0?-PW/2:(at===L?PW/2:0);book.style.transform=x?'translateX('+x+'px)':'';book.classList.toggle('rr-open',at>0&&at<L)}
  function lab(i){var n=nums[i];return n>0?String(n):n===0?'Note':n===-2?'Back':'More'}
  function lastAt(){return locked?Math.ceil((N-1)/2):L}
@@ -426,7 +429,7 @@ function magView(){var wrap=el('div','rr-mode-mag');root.appendChild(wrap);
  var sx=null,sy=null;stage.addEventListener('touchstart',function(e){sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
  stage.addEventListener('touchend',function(e){if(sx===null)return;var dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy))go(dx<0?1:-1);sx=null});
  rest();fit();label();track(visible());
- return{resize:fit,goTo:goTo,key:function(k){if(k==='ArrowRight')go(1);if(k==='ArrowLeft')go(-1)}}}
+ return{resize:fit,goTo:goTo,canGrow:function(){var fs=!!fsEl(),avail=(vh||(fs?W.innerHeight:0)||Math.min((screen.availHeight||900)-120,1000))-(hasBar?bar.offsetHeight:0)-vpBar-150,w=Math.min(H.clientWidth-48,fs?4000:1800),h=Math.max(360,Math.min(avail,fs?3000:1150));return w/(PW*2)>h/PH*1.05},key:function(k){if(k==='ArrowRight')go(1);if(k==='ArrowLeft')go(-1)}}}
 
 /* ---------- highlights and notes ----------
    Select text on a report page to highlight it (three colors) or attach a
@@ -498,7 +501,7 @@ if(NOTES_ON){
 /* ---------- mode switching ---------- */
 /* Phones and narrow windows always read in scroll view: a two-page spread is unreadable there. */
 function narrow(){var sw=(W.screen&&W.screen.width)||9999;return H.clientWidth<760||sw<760}
-function pick(){if(TS>1||narrow())return'scroll';if(fsEl())return'mag';return C.view==='magazine'?'mag':C.view==='scroll'?'scroll':(H.clientWidth>=900?'mag':'scroll')}
+function pick(){if(TS>MAGMAX||narrow())return'scroll';if(fsEl())return'mag';return C.view==='magazine'?'mag':C.view==='scroll'?'scroll':(H.clientWidth>=900?'mag':'scroll')}
 function show(m){if(m==='mag'&&narrow())m='scroll';if(m===mode)return;hidePop();closeNote();var keep=cur.length?cur[0]:-1;mode=m;clear();setPages();H.classList.toggle('rr-mag',m==='mag');H.classList.toggle('rr-scroll',m==='scroll');
  view=m==='mag'?magView():scrollView();pressed();post();if(keep>0&&view.goTo)view.goTo(keep,false);state()}
 D.addEventListener('keydown',function(e){if(e.key==='Escape')closeToc();var t=e.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;if(view&&view.key)view.key(e.key)});
@@ -524,12 +527,13 @@ function state(){if(!EXT||!view)return;var i=cur.length?cur[0]:0,j=cur.length?cu
 function command(c){if(c.c==='view'&&(c.v==='mag'||c.v==='scroll')){if(c.v==='mag'&&narrow()){send({__lpReportToast:{msg:'Magazine view is available on larger screens.'}});return}manual=true;show(c.v)}
  else if(c.c==='note'&&typeof c.id==='string'){var nn=noteById(c.id);if(nn){var ni=idxOfNum(nn.p);if(ni>=0&&view)view.goTo(ni,true);setTimeout(function(){openNote(c.id,true)},mode==='mag'?950:450)}}
  else if(c.c==='text'){var z=+c.z;if(!isFinite(z))return;z=Math.max(1,Math.min(2,Math.round(z*100)/100));if(z===TS)return;TS=z;
-  if(TS>1&&mode==='mag'){manual=true;show('scroll');if(c.manual)send({__lpReportToast:{msg:'Larger text uses the scroll view.'}})}
+  if(mode==='mag'&&(TS>MAGMAX||(TS>1&&view&&view.canGrow&&!view.canGrow()))){manual=true;show('scroll');if(c.manual)send({__lpReportToast:{msg:'Larger text uses the scroll view.'}})}
+  else if(mode==='mag'&&view){view.resize()}
   else if(view&&mode==='scroll'){var k=cur.length?cur[0]:-1;view.resize();if(k>0)view.goTo(k,false)}
   state()}
  else if(c.c==='goto'){var i=idxOfNum(+c.n);if(i>=0&&view)view.goTo(i,true)}
  else if(c.c==='key'&&view&&view.key)view.key(String(c.k));
- else if(c.c==='fs'){FS=!!c.on;H.classList.toggle('rr-fs',FS);if(FS){vh=+c.vh||vh;if(mode!=='mag'&&W.innerWidth>=700&&TS<=1)show('mag')}if(view)view.resize();post()}}
+ else if(c.c==='fs'){FS=!!c.on;H.classList.toggle('rr-fs',FS);if(FS){vh=+c.vh||vh;if(mode!=='mag'&&W.innerWidth>=700&&TS<=MAGMAX)show('mag')}if(view)view.resize();post()}}
 
 /* ---------- parent → frame ---------- */
 function pc(v){v=+v;return(isFinite(v)?Math.max(0,Math.min(1,v))*100:0)+'%'}
