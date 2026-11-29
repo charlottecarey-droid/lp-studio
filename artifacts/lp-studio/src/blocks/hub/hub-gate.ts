@@ -70,7 +70,10 @@ export function readHubUnlock(): HubUnlock | null {
 }
 
 export function writeHubUnlock(u: Omit<HubUnlock, "at">): HubUnlock {
-  const next: HubUnlock = { ...u, at: Date.now() };
+  // Don't lose a known email when a caller only has the lead id.
+  const prev = u.email ? null : readHubUnlock();
+  const email = u.email ?? (prev && (u.leadId == null || prev.leadId == null || prev.leadId === u.leadId) ? prev.email : undefined);
+  const next: HubUnlock = { ...u, ...(email ? { email } : {}), at: Date.now() };
   if (typeof window !== "undefined") {
     try {
       window.localStorage.setItem(UNLOCK_KEY, JSON.stringify(next));

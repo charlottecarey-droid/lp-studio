@@ -454,7 +454,7 @@ export function EmailCaptureModal({
                 variantId={variantId}
                 sessionId={sessionId}
                 prefill={email ? { email } : undefined}
-                onSubmitted={(r) => onSubmitted?.({ leadId: r.leadId })}
+                onSubmitted={(r) => onSubmitted?.({ leadId: r.leadId, email: r.email })}
               />
             ) : (
               <p className="p-6 text-sm text-slate-500">

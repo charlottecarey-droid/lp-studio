@@ -101,7 +101,7 @@ interface Props {
   sessionId?: string;
   /** Called once the lead row is created (native submit path). Hosts that
    *  gate content on a submission (Content Hub resource gate) unlock here. */
-  onSubmitted?: (result: { leadId?: number }) => void;
+  onSubmitted?: (result: { leadId?: number; email?: string }) => void;
   /** Pre-fill values for matching fields. Email maps to the first email-type field, etc. */
   prefill?: {
     email?: string;
@@ -576,7 +576,7 @@ export function BlockForm({ props, brand, pageId, testId, variantId, sessionId, 
           // email gate (report reader, Briefing Room) on the page they land on.
           const email = emailFromFields(allFields);
           if (email) writeHubUnlock({ leadId, email });
-          onSubmitted?.({ leadId });
+          onSubmitted?.({ leadId, email: email ?? undefined });
         } catch {
           /* a host callback must never break the submit path */
         }
