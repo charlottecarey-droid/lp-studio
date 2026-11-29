@@ -575,10 +575,11 @@ export function BlockReportReader({ props, brand, blockId }: Props) {
         onShare={onShare}
         onFullscreen={onFullscreen}
         onView={(m) => {
-          // The magazine shows pages at their designed size.
-          if (m === "mag" && textLevel > 0) {
-            saveTextLevel(0);
-            cmd({ c: "text", z: 1 });
+          // The magazine keeps the designed layout: it can show one step larger
+          // (an enlarged spread); anything bigger reads in the scroll view.
+          if (m === "mag" && textLevel > 1) {
+            saveTextLevel(1);
+            cmd({ c: "text", z: REPORT_TEXT_SIZES[1] });
           }
           cmd({ c: "view", v: m });
         }}
