@@ -11,6 +11,20 @@ import { HubAssetViewer } from "./hub/HubAssetViewer";
 import { HubGateModal } from "./hub/HubGate";
 import { readHubUnlock } from "./hub/hub-gate";
 import { REPORT_TEXT_SIZES, ReportToolbar, type ReportFrameState } from "./report/ReportToolbar";
+import { ReportNotesPanel } from "./report/ReportNotesPanel";
+import {
+  fetchServerNotes,
+  loadLocalNotes,
+  mergeNotes,
+  notesAsText,
+  pushServerNotes,
+  readReaderIdentity,
+  sanitizeNotes,
+  saveLocalNotes,
+  writeReaderIdentity,
+  type ReaderIdentity,
+  type ReportNote,
+} from "@/lib/report-notes";
 import { isTrackingSuppressed, type HubAsset } from "./hub/hub-assets";
 import {
   buildPdfReportHtml,
@@ -203,6 +217,73 @@ export function BlockReportReader({ props, brand, blockId }: Props) {
   const [fullscreen, setFullscreen] = useState(false);
   const [toast, setToast] = useState<{ msg: string; url?: string } | null>(null);
   const toastTimer = useRef<number>(0);
+
+  // ── Highlights & notes (kept per reader email) ───────────────────────────
+  // Keyed by the report file, so the gated reader and the open web version of
+  // the same report share one set of notes.
+  const notesKey = useMemo(() => (src.split(/[?#]/)[0] || "report").slice(0, 200), [src]);
+  const notesOn = !isPdf;
+  const [notes, setNotes] = useState<ReportNote[]>([]);
+  const [identity, setIdentity] = useState<ReaderIdentity | null>(() => (typeof window === "undefined" ? null : readReaderIdentity()));
+  const [sync, setSync] = useState<"local" | "synced" | "saving">("local");
+  const notesRef = useRef(notes);
+  notesRef.current = notes;
+  const identityRef = useRef(identity);
+  identityRef.current = identity;
+  const pushTimer = useRef<number>(0);
+  const sendNotesToFrame = (list: ReportNote[]) => iframeRef.current?.contentWindow?.postMessage({ __lpReportNotesLoad: { notes: list } }, "*");
+  const persistNotes = (list: ReportNote[]) => {
+    const id = identityRef.current;
+    saveLocalNotes(notesKey, id?.email ?? null, list);
+    if (!id?.leadId || ctx.pageId == null) return;
+    const pageId = ctx.pageId;
+    setSync("saving");
+    window.clearTimeout(pushTimer.current);
+    pushTimer.current = window.setTimeout(() => {
+      void pushServerNotes(pageId, notesKey, id, notesRef.current).then((ok) => setSync(ok ? "synced" : "local"));
+    }, 900);
+  };
+  const applyNotes = (list: ReportNote[], toFrame: boolean) => {
+    setNotes(list);
+    notesRef.current = list;
+    persistNotes(list);
+    if (toFrame) sendNotesToFrame(list);
+  };
+  // Load: this device's copy (anonymous + this email), then the account copy.
+  useEffect(() => {
+    if (!notesOn) return;
+    let live = true;
+    const email = identity?.email ?? null;
+    let list = loadLocalNotes(notesKey, email);
+    if (email) list = mergeNotes(list, loadLocalNotes(notesKey, null));
+    setNotes(list);
+    notesRef.current = list;
+    sendNotesToFrame(list);
+    if (identity?.leadId && ctx.pageId != null) {
+      void fetchServerNotes(ctx.pageId, notesKey, identity).then((server) => {
+        if (!live || !server) return;
+        const merged = mergeNotes(notesRef.current, server);
+        setSync("synced");
+        applyNotes(merged, true);
+      });
+    }
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notesOn, notesKey, identity?.email, identity?.leadId, ctx.pageId]);
+  const applyNotesRef = useRef((list: ReportNote[]) => applyNotes(list, false));
+  applyNotesRef.current = (list: ReportNote[]) => applyNotes(mergeNotes(notesRef.current, list), false);
+  const identify = (id: ReaderIdentity) => {
+    writeReaderIdentity(id);
+    const next = readReaderIdentity();
+    if (next) {
+      // Carry anything highlighted before we knew who this is.
+      saveLocalNotes(notesKey, next.email, mergeNotes(loadLocalNotes(notesKey, next.email), notesRef.current));
+      if (next.email !== identityRef.current?.email) saveLocalNotes(notesKey, null, []);
+      setIdentity(next);
+    }
+  };
   const showToast = (t: { msg: string; url?: string }) => {
     setToast(t);
     window.clearTimeout(toastTimer.current);
@@ -312,6 +393,7 @@ export function BlockReportReader({ props, brand, blockId }: Props) {
     let raf = 0;
     let renderToken = 0;
     let scrolledByFrame = false;
+    let notesSent = false;
     const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
 
     const sendViewport = () => {
@@ -401,7 +483,17 @@ export function BlockReportReader({ props, brand, blockId }: Props) {
       }
       const st = msg<ReportFrameState>(e.data, "__lpReportState");
       if (st && typeof st === "object" && (st.mode === "mag" || st.mode === "scroll") && Array.isArray(st.toc)) {
+        // First word from a fresh frame: hand it this reader's highlights.
+        if (!notesSent) {
+          notesSent = true;
+          if (notesRef.current.length) sendNotesToFrame(notesRef.current);
+        }
         setFrameState(st);
+        return;
+      }
+      const nt = msg<{ notes?: unknown }>(e.data, "__lpReportNotes");
+      if (nt && typeof nt === "object") {
+        applyNotesRef.current(sanitizeNotes(nt.notes));
         return;
       }
       const tst = msg<{ msg?: unknown }>(e.data, "__lpReportToast");
@@ -419,12 +511,16 @@ export function BlockReportReader({ props, brand, blockId }: Props) {
     unlockRef.current = () => {
       if (unlockedRef.current) return;
       unlockedRef.current = true;
+      // The gate just told us who this is: their notes follow them now.
+      const who = readReaderIdentity();
+      if (who && (who.email !== identityRef.current?.email || who.leadId !== identityRef.current?.leadId)) identify(who);
       iframe.contentWindow?.postMessage({ __lpReportUnlock: 1 }, "*");
       trackReportEvent(latest.current.track, latest.current.report, { action: "unlock" });
       if (pdfRef.current) void streamPdfPages();
     };
 
     const onLoad = () => {
+      notesSent = false;
       queueViewport();
       // A deep link in magazine view flips the book but can't scroll the page.
       if (startPage) setTimeout(() => !scrolledByFrame && iframe.scrollIntoView({ block: "start", behavior: reduced ? "auto" : "smooth" }), 350);
@@ -489,6 +585,24 @@ export function BlockReportReader({ props, brand, blockId }: Props) {
         textLevel={textLevel}
         onTextLevel={onTextLevel}
         onDownload={onDownload}
+        notesControl={
+          notesOn && frameState?.notes ? (
+            <ReportNotesPanel
+              notes={notes}
+              identity={identity}
+              sync={sync}
+              onOpen={(n) => cmd({ c: "note", id: n.id, n: n.p })}
+              onDelete={(n) => applyNotes(notes.map((x) => (x.id === n.id ? { ...x, del: true, at: Date.now() } : x)), true)}
+              onCopy={() => {
+                void navigator.clipboard?.writeText(notesAsText(props.title ?? "", notes)).then(
+                  () => showToast({ msg: "Your highlights are copied." }),
+                  () => showToast({ msg: "Couldn't copy. Try again." }),
+                );
+              }}
+              onIdentify={(email) => identify({ email })}
+            />
+          ) : null
+        }
       />
       <iframe
         ref={iframeRef}

@@ -2,6 +2,7 @@ import { Router } from "express";
 import testsRouter from "./tests";
 import variantsRouter from "./variants";
 import trackingRouter from "./tracking";
+import reportNotesRouter from "./report-notes";
 import resultsRouter from "./results";
 import brandRouter from "./brand";
 import pagesRouter from "./pages";
@@ -87,6 +88,7 @@ const router = Router();
 router.use(testsRouter);
 router.use(variantsRouter);
 router.use(trackingRouter);
+router.use(reportNotesRouter);
 // Partner rooms: public visitor actions (/lp/room/*, in LP_PUBLIC) + the
 // tenant-side routes (/lp/partner-rooms/*, auth-gated like everything else).
 router.use(roomsRouter);

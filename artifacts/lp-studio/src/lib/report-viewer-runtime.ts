@@ -16,10 +16,12 @@
  *     { __lpReportScroll: { y } }                   scroll the page to y px inside the frame
  *     { __lpReportReady: 1 }                        PDF mode: ready for page images
  *     { __lpReportGate: 1 }                         open the email gate form
+ *     { __lpReportNotes: { notes } }                the reader's highlights and notes changed
  *   parent → frame
  *     { __lpReportViewport: { top, bottom } }       the part of the frame on screen (frame px)
  *     { __lpReportPdfPage: { i, blob, links } }     PDF mode: one rendered page
  *     { __lpReportUnlock: 1 }                       email gate passed: show every page
+ *     { __lpReportNotesLoad: { notes } }            the reader's saved highlights and notes
  *
  * Keep it free of backticks and "${" — it lives in a template literal.
  */
@@ -163,7 +165,34 @@ html.rr.rr-scroll .rr-bk-h{font-size:clamp(34px,5.4vw,64px)}
 @media (max-width:640px){html.rr.rr-scroll .rr-g-l{grid-template-columns:1fr}}
 .rr-tocp button.rr-lk span{opacity:.6}
 .rr-tocp button i{margin-left:auto;font-style:normal;font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:rgba(4,12,9,.45)}
-@media (prefers-reduced-motion:reduce){.rr-book{transition:none!important}.rr-curl,.rr-pdfp:before{animation:none!important;transition:none!important}}
+/* highlights and notes */
+mark.rr-hl{background:rgba(199,231,56,.55);color:inherit;border-radius:2px;padding:0 1px;margin:0 -1px;cursor:pointer;-webkit-box-decoration-break:clone;box-decoration-break:clone;transition:background .2s}
+mark.rr-hl[data-c="sky"]{background:rgba(120,196,255,.5)}
+mark.rr-hl[data-c="rose"]{background:rgba(255,143,190,.5)}
+mark.rr-hl.rr-hn{box-shadow:inset 0 -2px 0 rgba(4,12,9,.65)}
+mark.rr-hl.rr-hot{background:rgba(199,231,56,.9)}
+mark.rr-hl[data-c="sky"].rr-hot{background:rgba(120,196,255,.85)}mark.rr-hl[data-c="rose"].rr-hot{background:rgba(255,143,190,.85)}
+.rr-pop{position:absolute;z-index:80;display:flex;align-items:center;gap:2px;padding:5px;border-radius:999px;background:#040C09;color:#FAF8F3;box-shadow:0 14px 34px -12px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.08);font:600 13px/1 Inter,system-ui,sans-serif;white-space:nowrap;animation:rrPop .16s ease-out}
+@keyframes rrPop{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.rr-pop button{appearance:none;border:0;background:none;color:inherit;font:inherit;cursor:pointer;border-radius:999px;padding:8px 11px;display:inline-flex;align-items:center;gap:6px}
+.rr-pop button:hover,.rr-pop button:focus-visible{background:rgba(255,255,255,.12);outline:0}
+.rr-pop .rr-sw{width:30px;height:30px;padding:0;justify-content:center}
+.rr-pop .rr-sw i{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(255,255,255,.25)}
+.rr-pop .rr-div{width:1px;height:18px;background:rgba(255,255,255,.18);margin:0 3px}
+.rr-note{position:absolute;z-index:81;width:300px;max-width:calc(100vw - 24px);box-sizing:border-box;padding:16px;border-radius:14px;background:#FDFCFA;color:#0B1F1A;box-shadow:0 24px 60px -22px rgba(0,0,0,.55),0 0 0 1px rgba(11,31,26,.12);font:14px/1.5 Inter,system-ui,sans-serif;animation:rrPop .16s ease-out}
+.rr-note .rr-nk{display:flex;justify-content:space-between;align-items:center;margin:0 0 10px;font-size:11px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#003A30}
+.rr-note .rr-nq{margin:0 0 12px;padding-left:10px;border-left:3px solid #C7E738;font-size:13px;color:#44524C;max-height:4.6em;overflow:hidden}
+.rr-note textarea{display:block;width:100%;box-sizing:border-box;min-height:96px;resize:vertical;border:1px solid rgba(11,31,26,.2);border-radius:9px;padding:10px;font:inherit;color:inherit;background:#fff}
+.rr-note textarea:focus{outline:2px solid #C7E738;outline-offset:1px;border-color:transparent}
+.rr-note .rr-nr{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
+.rr-note .rr-ncol{display:flex;gap:6px}
+.rr-note .rr-ncol button{width:22px;height:22px;border-radius:50%;border:0;cursor:pointer;box-shadow:inset 0 0 0 2px rgba(11,31,26,.15)}
+.rr-note .rr-ncol button[aria-pressed="true"]{box-shadow:0 0 0 2px #FDFCFA,0 0 0 4px #0B1F1A}
+.rr-note .rr-nb{appearance:none;border:0;cursor:pointer;font:600 13px Inter,system-ui,sans-serif;border-radius:8px;padding:8px 12px}
+.rr-note .rr-ndel{background:none;color:#8F184B}.rr-note .rr-ndel:hover{background:rgba(143,24,75,.08)}
+.rr-note .rr-nok{background:#003A30;color:#FAF8F3}.rr-note .rr-nok:hover{background:#0B4A3D}
+.rr-note .rr-nx{appearance:none;border:0;background:none;cursor:pointer;font-size:18px;line-height:1;color:#6B7772;padding:2px 4px}
+@media (prefers-reduced-motion:reduce){.rr-book{transition:none!important}.rr-curl,.rr-pdfp:before,.rr-pop,.rr-note{animation:none!important;transition:none!important}}
 `;
 
 export const VIEWER_JS = String.raw`(function(){
@@ -280,7 +309,7 @@ function labelOf(i){var p=pages[i];if(p===gatePage)return'Email gate';var t=clea
 function pid(i){if(pages[i]&&pages[i]===backPg)return'back|Back cover';var n=nums[i];if(n==null||n<0)return'';return(n<10?'0':'')+n+'|'+labelOf(i)}
 var pdfMap={};ALL.forEach(function(p){var k=p.getAttribute('data-rr-pdf');if(k!=null)pdfMap[+k]=p});
 function openGate(why){if(!locked)return;send({__lpReportGate:1});ev('gate',undefined,why||'clicked')}
-function unlock(){if(!locked)return;flush();locked=false;setPages();cur=[];var m=mode;mode=null;show(m||pick());if(view)view.goTo(cut,true);say('Unlocked. The full report is yours.')}
+function unlock(){if(!locked)return;flush();locked=false;setPages();cur=[];var m=mode;mode=null;show(m||pick());if(view)view.goTo(cut,true);paintNotes();say('Unlocked. The full report is yours.')}
 
 /* ---------- reading telemetry ---------- */
 var cur=[],since=0,shown=!D.hidden,inView=true,maxPct=0,vpTop=0,vpBot=900;
@@ -391,20 +420,89 @@ function magView(){var wrap=el('div','rr-mode-mag');root.appendChild(wrap);
  function goTo(i,bring){var t=Math.max(0,Math.min(lastAt(),Math.ceil(i/2)));if(t!==at){if(Math.abs(t-at)===1)go(t-at);else{clearTimeout(endT);busy=false;at=t;place();label();rest();track(visible())}}
   if(bring!==false&&!fsEl()){var r=wrap.getBoundingClientRect(),top=r.top+(W.pageYOffset||0);if(vpTop>top+40||vpBot<top+stage.offsetHeight*0.6)send({__lpReportScroll:{y:hasBar?0:top}})}}
  prev.onclick=function(){go(-1)};next.onclick=function(){go(1)};
- var NOTURN='a,button,input,label,select,textarea,summary,[data-noturn],[data-rr-assessment],.rra';
- F.forEach(function(f,i){f.addEventListener('click',function(e){if(e.target.closest(NOTURN))return;if(at===i)go(1)})});
- B.forEach(function(b,i){b.addEventListener('click',function(e){if(e.target.closest(NOTURN))return;if(at===i+1)go(-1)})});
+ var NOTURN='a,button,input,label,select,textarea,summary,[data-noturn],[data-rr-assessment],.rra,mark.rr-hl,.rr-pop,.rr-note';
+ F.forEach(function(f,i){f.addEventListener('click',function(e){if(e.target.closest(NOTURN)||selecting())return;if(at===i)go(1)})});
+ B.forEach(function(b,i){b.addEventListener('click',function(e){if(e.target.closest(NOTURN)||selecting())return;if(at===i+1)go(-1)})});
  var sx=null,sy=null;stage.addEventListener('touchstart',function(e){sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
  stage.addEventListener('touchend',function(e){if(sx===null)return;var dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy))go(dx<0?1:-1);sx=null});
  rest();fit();label();track(visible());
  return{resize:fit,goTo:goTo,key:function(k){if(k==='ArrowRight')go(1);if(k==='ArrowLeft')go(-1)}}}
 
+/* ---------- highlights and notes ----------
+   Select text on a report page to highlight it (three colors) or attach a
+   note. A note anchors to its exact passage plus the characters before it, so
+   it survives view switches and re-renders. The parent block owns storage
+   (per reader email): it sends { __lpReportNotesLoad } and receives
+   { __lpReportNotes } on every change. */
+var NOTES_ON=!C.pdfMode&&C.notes!==false,NOTES=[],pop=null,noteBox=null,selT=0;
+/* Phones put their own copy menu above a selection, so ours goes below. */
+var TOUCH=!!(W.matchMedia&&W.matchMedia('(pointer:coarse)').matches);
+var NCOL={lime:'#C7E738',sky:'#78C4FF',rose:'#FF8FBE'};
+function selecting(){try{var s=W.getSelection&&W.getSelection();return!!(s&&!s.isCollapsed&&String(s).trim())}catch(_){return false}}
+function noteById(id){for(var i=0;i<NOTES.length;i++)if(NOTES[i].id===id&&!NOTES[i].del)return NOTES[i];return null}
+function secOfNum(n){var i=allNums.indexOf(n);return i>=0?ALL[i]:null}
+function notable(sec){if(!sec||sec===gatePage||sec===backPg||sec===blankPg)return false;if(sec.hasAttribute('data-rr-letter')||sec.hasAttribute('data-rr-pdf'))return false;var i=ALL.indexOf(sec);return i>=0&&!(locked&&i>=cut)}
+function texts(sec){var out=[],w=D.createTreeWalker(sec,NodeFilter.SHOW_TEXT,{acceptNode:function(n){var p=n.parentNode;if(!p||/^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA)$/.test(p.nodeName))return NodeFilter.FILTER_REJECT;if(p.closest&&p.closest('.rr-pop,.rr-note,svg'))return NodeFilter.FILTER_REJECT;return NodeFilter.FILTER_ACCEPT}}),n;while((n=w.nextNode()))out.push(n);return out}
+function wrapNote(n){var sec=secOfNum(n.p);if(!sec||!notable(sec))return false;var list=texts(sec),full='',map=[];
+ list.forEach(function(t){map.push([t,full.length]);full+=t.nodeValue});
+ var at=-1;if(n.pre){var k=full.indexOf(n.pre+n.text);if(k>=0)at=k+n.pre.length}if(at<0)at=full.indexOf(n.text);if(at<0)return false;var end=at+n.text.length;
+ map.forEach(function(m){var t=m[0],o=m[1],a=Math.max(at,o),b=Math.min(end,o+t.nodeValue.length);if(a>=b)return;if(!t.nodeValue.slice(a-o,b-o).trim()&&b-a<3)return;
+  try{var r=D.createRange();r.setStart(t,a-o);r.setEnd(t,b-o);var mk=el('mark','rr-hl');mk.setAttribute('data-id',n.id);mk.setAttribute('data-c',n.c||'lime');if(n.note)mk.classList.add('rr-hn');mk.title=n.note?n.note.slice(0,140):'Highlight';r.surroundContents(mk)}catch(_){}});
+ return true}
+function marksOf(id){return[].slice.call(D.querySelectorAll('mark.rr-hl[data-id="'+String(id).replace(/"/g,'')+'"]'))}
+function unwrapNote(id){marksOf(id).forEach(function(m){var p=m.parentNode;if(!p)return;while(m.firstChild)p.insertBefore(m.firstChild,m);p.removeChild(m);p.normalize()})}
+function paintNotes(){if(!NOTES_ON)return;NOTES.forEach(function(n){if(n.del||marksOf(n.id).length)return;wrapNote(n)})}
+function loadNotes(list){if(!NOTES_ON||!list||!list.length&&!NOTES.length)return;[].forEach.call(D.querySelectorAll('mark.rr-hl'),function(m){unwrapNote(m.getAttribute('data-id'))});
+ NOTES=[];(list||[]).forEach(function(x){if(x&&typeof x.id==='string'&&typeof x.p==='number')NOTES.push({id:x.id,p:x.p,text:String(x.text||''),pre:String(x.pre||''),c:NCOL[x.c]?x.c:'lime',note:String(x.note||''),at:+x.at||0,del:x.del===true?true:undefined})});paintNotes();post()}
+function saveNotes(){send({__lpReportNotes:{notes:NOTES}})}
+function hidePop(){if(pop&&pop.parentNode)pop.parentNode.removeChild(pop);pop=null}
+function closeNote(){if(noteBox&&noteBox.parentNode)noteBox.parentNode.removeChild(noteBox);noteBox=null;[].forEach.call(D.querySelectorAll('mark.rr-hot'),function(m){m.classList.remove('rr-hot')})}
+function place(box,rect,below){var sx=W.pageXOffset||0,sy=W.pageYOffset||0,bw=box.offsetWidth,bh=box.offsetHeight,vw=H.clientWidth;
+ var x=rect.left+sx+rect.width/2-bw/2;x=Math.max(sx+8,Math.min(x,sx+vw-bw-8));var y=below?rect.bottom+sy+10:rect.top+sy-bh-10;if(!below&&y<sy+vpTop+4)y=rect.bottom+sy+10;box.style.left=x+'px';box.style.top=Math.max(4,y)+'px'}
+function readSel(){var s;try{s=W.getSelection()}catch(_){return null}if(!s||s.isCollapsed||!s.rangeCount)return null;var r=s.getRangeAt(0),raw=r.toString();if(!raw.trim()||raw.length>1500)return null;
+ var a=r.startContainer.nodeType===1?r.startContainer:r.startContainer.parentNode,b=r.endContainer.nodeType===1?r.endContainer:r.endContainer.parentNode;if(!a||!b||!a.closest)return null;
+ if(a.closest('mark.rr-hl')&&a.closest('mark.rr-hl')===b.closest('mark.rr-hl'))return null;
+ var sec=a.closest('section.page');if(!sec||!sec.contains(b)||!notable(sec))return null;
+ var list=texts(sec),full='',start=-1;list.forEach(function(t){if(t===r.startContainer)start=full.length+r.startOffset;full+=t.nodeValue});if(start<0)start=full.indexOf(raw);if(start<0)return null;
+ var lead=raw.length-raw.replace(/^\s+/,'').length,text=raw.trim();start+=lead;
+ return{sec:sec,text:text,pre:full.slice(Math.max(0,start-48),start),rect:r.getBoundingClientRect()}}
+function showPop(info){hidePop();closeNote();pop=el('div','rr-pop');pop.setAttribute('data-noturn','');pop.setAttribute('role','toolbar');pop.setAttribute('aria-label','Highlight');
+ pop.addEventListener('mousedown',function(e){e.preventDefault()});
+ ['lime','sky','rose'].forEach(function(c){var b=el('button','rr-sw');b.type='button';b.setAttribute('aria-label','Highlight '+c);b.innerHTML='<i></i>';b.firstChild.style.background=NCOL[c];b.onclick=function(e){e.stopPropagation();addNote(info,c,false)};pop.appendChild(b)});
+ pop.appendChild(el('span','rr-div'));
+ var nb=el('button',null,'Add note');nb.type='button';nb.onclick=function(e){e.stopPropagation();addNote(info,'lime',true)};pop.appendChild(nb);
+ D.body.appendChild(pop);place(pop,info.rect,TOUCH)}
+function addNote(info,c,withNote){var n={id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),p:allNums[ALL.indexOf(info.sec)],text:info.text,pre:info.pre,c:c,note:'',at:Date.now()};
+ try{W.getSelection().removeAllRanges()}catch(_){}hidePop();if(!wrapNote(n))return;NOTES.push(n);saveNotes();post();if(withNote)openNote(n.id,false)}
+function openNote(id,focusQuiet){var n=noteById(id),ms=marksOf(id);if(!n||!ms.length)return;hidePop();closeNote();ms.forEach(function(m){m.classList.add('rr-hot')});
+ noteBox=el('div','rr-note');noteBox.setAttribute('data-noturn','');noteBox.setAttribute('role','dialog');noteBox.setAttribute('aria-label','Note');
+ var hd=el('div','rr-nk');hd.appendChild(el('span',null,'Page '+n.p+(n.note?' · Note':' · Highlight')));var x=el('button','rr-nx','×');x.type='button';x.setAttribute('aria-label','Close');x.onclick=function(e){e.stopPropagation();commit();closeNote()};hd.appendChild(x);noteBox.appendChild(hd);
+ noteBox.appendChild(el('p','rr-nq',n.text));
+ var ta=el('textarea');ta.placeholder='Add a note for yourself…';ta.value=n.note||'';ta.maxLength=4000;noteBox.appendChild(ta);
+ var row=el('div','rr-nr'),cols=el('div','rr-ncol');['lime','sky','rose'].forEach(function(c){var b=el('button');b.type='button';b.style.background=NCOL[c];b.setAttribute('aria-label',c);b.setAttribute('aria-pressed',String(n.c===c));
+  b.onclick=function(e){e.stopPropagation();n.c=c;n.at=Date.now();marksOf(id).forEach(function(m){m.setAttribute('data-c',c)});[].forEach.call(cols.children,function(k){k.setAttribute('aria-pressed',String(k===b))});saveNotes()};cols.appendChild(b)});
+ row.appendChild(cols);var act=el('div');var del=el('button','rr-nb rr-ndel','Delete');del.type='button';del.onclick=function(e){e.stopPropagation();n.del=true;n.text='';n.note='';n.at=Date.now();unwrapNote(id);closeNote();saveNotes();post()};
+ var ok=el('button','rr-nb rr-nok','Save');ok.type='button';ok.onclick=function(e){e.stopPropagation();commit();closeNote()};act.appendChild(del);act.appendChild(ok);row.appendChild(act);noteBox.appendChild(row);
+ function commit(){var v=ta.value.slice(0,4000);if(v===(n.note||''))return;n.note=v;n.at=Date.now();marksOf(id).forEach(function(m){m.classList.toggle('rr-hn',!!v.trim());m.title=v?v.slice(0,140):'Highlight'});saveNotes()}
+ noteBox.addEventListener('keydown',function(e){if(e.key==='Escape'){commit();closeNote()}if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){commit();closeNote()}});
+ noteBox.addEventListener('mousedown',function(e){e.stopPropagation()});
+ D.body.appendChild(noteBox);var r=ms[0].getBoundingClientRect();place(noteBox,r,true);noteBox._commit=commit;if(!focusQuiet)setTimeout(function(){try{ta.focus()}catch(_){}},30)}
+function checkSel(){if(!NOTES_ON)return;var info=readSel();if(info)showPop(info);else if(!selecting())hidePop()}
+if(NOTES_ON){
+ D.addEventListener('mouseup',function(e){if(e.target.closest&&e.target.closest('.rr-pop,.rr-note'))return;setTimeout(checkSel,10)});
+ D.addEventListener('selectionchange',function(){clearTimeout(selT);selT=setTimeout(function(){if(!selecting())hidePop();else if('ontouchstart' in W)checkSel()},380)});
+ D.addEventListener('mousedown',function(e){if(noteBox&&!noteBox.contains(e.target)){if(noteBox._commit)noteBox._commit();closeNote()}if(pop&&!pop.contains(e.target))hidePop()});
+ D.addEventListener('click',function(e){var m=e.target&&e.target.closest?e.target.closest('mark.rr-hl'):null;if(!m||selecting())return;e.preventDefault();e.stopPropagation();openNote(m.getAttribute('data-id'),false)},true);
+}
+
 /* ---------- mode switching ---------- */
-function pick(){if(TS>1)return'scroll';if(fsEl())return'mag';return C.view==='magazine'?'mag':C.view==='scroll'?'scroll':(H.clientWidth>=900?'mag':'scroll')}
-function show(m){if(m===mode)return;var keep=cur.length?cur[0]:-1;mode=m;clear();setPages();H.classList.toggle('rr-mag',m==='mag');H.classList.toggle('rr-scroll',m==='scroll');
+/* Phones and narrow windows always read in scroll view: a two-page spread is unreadable there. */
+function narrow(){var sw=(W.screen&&W.screen.width)||9999;return H.clientWidth<760||sw<760}
+function pick(){if(TS>1||narrow())return'scroll';if(fsEl())return'mag';return C.view==='magazine'?'mag':C.view==='scroll'?'scroll':(H.clientWidth>=900?'mag':'scroll')}
+function show(m){if(m==='mag'&&narrow())m='scroll';if(m===mode)return;hidePop();closeNote();var keep=cur.length?cur[0]:-1;mode=m;clear();setPages();H.classList.toggle('rr-mag',m==='mag');H.classList.toggle('rr-scroll',m==='scroll');
  view=m==='mag'?magView():scrollView();pressed();post();if(keep>0&&view.goTo)view.goTo(keep,false);state()}
 D.addEventListener('keydown',function(e){if(e.key==='Escape')closeToc();var t=e.target;if(t&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;if(view&&view.key)view.key(e.key)});
-W.addEventListener('resize',function(){if(C.view==='auto'&&!manual&&!fsEl()){var m=pick();if(m!==mode){show(m);return}}if(view)view.resize()});
+W.addEventListener('resize',function(){if(mode==='mag'&&narrow()){show('scroll');return}if(C.view==='auto'&&!manual&&!fsEl()){var m=pick();if(m!==mode){show(m);return}}hidePop();if(view)view.resize();state()});
 W.addEventListener('scroll',function(){if(view&&view.scroll)view.scroll()},{passive:true});
 
 /* ---------- clicks: video, in-report links, CTA bridge (capture: before page turns) ---------- */
@@ -420,10 +518,11 @@ D.addEventListener('click',function(e){var t=e.target;if(!t||!t.closest)return;
 var lastState='';
 function state(){if(!EXT||!view)return;var i=cur.length?cur[0]:0,j=cur.length?cur[cur.length-1]:i,at=allIdx(j),on=-1;
  toc.forEach(function(t,k){if(numIdxAll(t.n)<=at)on=k});
- var st={mode:mode,ts:Math.round(TS*100),locked:locked,total:k0,page:nums[i]>0?nums[i]:(nums[j]>0?nums[j]:1),pid:pid(i)||pid(j)||'',on:on,
+ var st={mode:mode,canMag:!narrow(),notes:NOTES_ON,ts:Math.round(TS*100),locked:locked,total:k0,page:nums[i]>0?nums[i]:(nums[j]>0?nums[j]:1),pid:pid(i)||pid(j)||'',on:on,
   toc:toc.map(function(t){return{t:t.t,n:t.n,lk:locked&&numIdxAll(t.n)>=cut}})};
  var key=JSON.stringify(st);if(key===lastState)return;lastState=key;send({__lpReportState:st})}
-function command(c){if(c.c==='view'&&(c.v==='mag'||c.v==='scroll')){manual=true;show(c.v)}
+function command(c){if(c.c==='view'&&(c.v==='mag'||c.v==='scroll')){if(c.v==='mag'&&narrow()){send({__lpReportToast:{msg:'Magazine view is available on larger screens.'}});return}manual=true;show(c.v)}
+ else if(c.c==='note'&&typeof c.id==='string'){var nn=noteById(c.id);if(nn){var ni=idxOfNum(nn.p);if(ni>=0&&view)view.goTo(ni,true);setTimeout(function(){openNote(c.id,true)},mode==='mag'?950:450)}}
  else if(c.c==='text'){var z=+c.z;if(!isFinite(z))return;z=Math.max(1,Math.min(2,Math.round(z*100)/100));if(z===TS)return;TS=z;
   if(TS>1&&mode==='mag'){manual=true;show('scroll');if(c.manual)send({__lpReportToast:{msg:'Larger text uses the scroll view.'}})}
   else if(view&&mode==='scroll'){var k=cur.length?cur[0]:-1;view.resize();if(k>0)view.goTo(k,false)}
@@ -447,7 +546,8 @@ W.addEventListener('message',function(e){if(e.source!==parent)return;var d=e.dat
   if(iv!==inView){inView=iv;if(iv)wake();else flush()}if(view&&view.vp)view.vp();else floatBar()}
  if(d.__lpReportPdfPage)pdfPage(d.__lpReportPdfPage);
  if(d.__lpReportCmd&&typeof d.__lpReportCmd==='object')command(d.__lpReportCmd);
- if(d.__lpReportUnlock)unlock()});
+ if(d.__lpReportUnlock)unlock();
+ if(d.__lpReportNotesLoad&&typeof d.__lpReportNotesLoad==='object')loadNotes(d.__lpReportNotesLoad.notes)});
 
 show(pick());
 if(C.startPage){var si=idxOfNum(+C.startPage);if(si>=0)setTimeout(function(){if(view)view.goTo(si,true)},80)}
