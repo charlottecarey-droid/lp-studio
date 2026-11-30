@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ElementType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowUpRight, BookOpen, CalendarDays, ChevronLeft, ChevronRight, Download, FileText, Headphones, Lock, Play, Search, Unlock, X } from "lucide-react";
 import type { BrandConfig } from "@/lib/brand-config";
@@ -8,6 +8,8 @@ import { useStaticRender } from "@/lib/reveal-fallback";
 import { getAutoplayEmbedUrl, isNativeVideoUrl } from "@/lib/video-utils";
 import { HUB_BODY, HUB_DISPLAY, resolveHubPalette } from "@/lib/hub-theme";
 import { CtaButton } from "@/components/CtaButton";
+import { InlineText } from "@/components/InlineText";
+import { InlineImageButton } from "@/components/InlineImageButton";
 import { HubGateModal } from "./hub/HubGate";
 import { readHubUnlock, type HubGateConfig } from "./hub/hub-gate";
 import { trackHubAsset, trackHubInteraction } from "./hub/hub-assets";
@@ -19,6 +21,7 @@ import {
   briefingVerb,
   briefingViewMode,
   featuredItem,
+  featuredParamFrom,
   itemsByCollection,
   matchesQuery,
   paragraphs,
@@ -88,7 +91,27 @@ export function BlockBriefingRoom({ props, brand, blockId, onFieldChange }: Prop
   const ctx = useMemo(() => ({ pageId, sessionId, blockId }), [pageId, sessionId, blockId]);
   const items = props.items ?? [];
   const collections = props.collections ?? [];
-  const featured = featuredItem(props);
+  // `?featured=2` / `?featured=item-key` swaps the masthead feature. Read after mount so the
+  // server/static HTML stays the default; ignored in the builder.
+  const [featuredParam, setFeaturedParam] = useState("");
+  useEffect(() => {
+    if (!isEditor) setFeaturedParam(featuredParamFrom(window.location.search));
+  }, [isEditor]);
+  const featured = featuredItem(props, isEditor ? "" : featuredParam);
+
+  // Inline editing (builder only): field helpers, never inside a <button>/<a>.
+  const field = (key: "brandLine" | "eyebrow" | "intro" | "closingHeadline" | "closingBody") =>
+    onFieldChange ? (v: string) => onFieldChange({ ...props, [key]: v }) : undefined;
+  const updateItem = (item: BriefingItem, patch: Partial<BriefingItem>) => {
+    if (!onFieldChange) return;
+    const idx = items.indexOf(item);
+    if (idx < 0) return;
+    onFieldChange({ ...props, items: items.map((it, i) => (i === idx ? { ...it, ...patch } : it)) });
+  };
+  const updateCollection = (id: string, patch: Partial<(typeof collections)[number]>) =>
+    onFieldChange?.({ ...props, collections: collections.map((c) => (c.id === id ? { ...c, ...patch } : c)) });
+  const itemEdit = (item: BriefingItem): ItemEdit | undefined =>
+    onFieldChange ? { set: (patch) => updateItem(item, patch) } : undefined;
 
   const deep = hex(brand.primaryColor, "#003A30");
   const accent = hex(brand.accentColor, "#C7E738");
@@ -196,52 +219,50 @@ export function BlockBriefingRoom({ props, brand, blockId, onFieldChange }: Prop
         <div className="brm-wrap brm-bar">
           <div className="brm-brand">
             {props.logoUrl ? <img src={props.logoUrl} alt={brand.brandName || "Logo"} /> : null}
-            {props.brandLine ? <span className="brm-brandline">{props.brandLine}</span> : null}
+            {props.brandLine || isEditor ? (
+              <span className="brm-brandline">
+                <InlineText as="span" value={props.brandLine ?? ""} onUpdate={field("brandLine")} />
+              </span>
+            ) : null}
           </div>
           {cta(props.navCtaLabel || "Book a briefing", "brm-btn brm-btn--ghost brm-btn--sm")}
         </div>
         <div className="brm-wrap brm-hero">
           <div className="brm-hero-copy">
-            {props.eyebrow ? <p className="brm-eyebrow">{props.eyebrow}</p> : null}
+            {props.eyebrow || isEditor ? (
+              <p className="brm-eyebrow">
+                <InlineText as="span" value={props.eyebrow ?? ""} onUpdate={field("eyebrow")} />
+              </p>
+            ) : null}
             <h1 className="brm-h1">
               {headline.map((l, i) => (
                 <span key={i} className={i === headline.length - 1 && headline.length > 1 ? "brm-hl" : undefined}>
-                  {l}
+                  <InlineText
+                    as="span"
+                    value={l}
+                    onUpdate={onFieldChange ? (v) => onFieldChange({ ...props, headline: headline.map((x, j) => (j === i ? v : x)).join("\n") }) : undefined}
+                  />
                 </span>
               ))}
             </h1>
-            {props.intro ? <p className="brm-intro">{props.intro}</p> : null}
+            {props.intro || isEditor ? (
+              <p className="brm-intro">
+                <InlineText as="span" value={props.intro ?? ""} onUpdate={field("intro")} multiline />
+              </p>
+            ) : null}
             {collections.length ? (
               <ul className="brm-ledger" aria-label="What's inside">
                 {collections.map((c) => (
                   <li key={c.id}>
                     <b>{String(counts[c.id] ?? 0).padStart(2, "0")}</b>
-                    {c.label}
+                    <InlineText as="span" value={c.label} onUpdate={onFieldChange ? (v) => updateCollection(c.id, { label: v }) : undefined} />
                   </li>
                 ))}
               </ul>
             ) : null}
           </div>
           {featured ? (
-            <button type="button" className="brm-feature" onClick={() => open(featured)} aria-label={`${briefingVerb(featured)}: ${featured.title}`}>
-              <div className="brm-feature-body">
-                <span className="brm-feature-top">
-                  <span className="brm-feature-label">Featured {BRIEFING_FORMAT_LABEL[featured.format].toLowerCase()}</span>
-                  {featured.meta ? <span className="brm-feature-meta">{featured.meta}</span> : null}
-                </span>
-                {featured.stat ? (
-                  <span className="brm-feature-stat">
-                    <b>{featured.stat.value}</b>
-                    <span>{featured.stat.label}</span>
-                  </span>
-                ) : null}
-                <span className="brm-feature-title">{featured.title}</span>
-                {featured.summary ? <span className="brm-feature-sum">{featured.summary}</span> : null}
-                <span className="brm-btn brm-btn--accent">
-                  {briefingVerb(featured)} {featured.format === "report" ? "the report" : "now"} <ArrowUpRight size={16} aria-hidden />
-                </span>
-              </div>
-            </button>
+            <FeatureCard item={featured} edit={itemEdit(featured)} onOpen={() => open(featured)} />
           ) : null}
         </div>
       </header>
@@ -289,24 +310,32 @@ export function BlockBriefingRoom({ props, brand, blockId, onFieldChange }: Prop
                 <div>
                   <p className="brm-coll-label">
                     <span className="brm-num">{String(collections.findIndex((c) => c.id === g.collection.id) + 1).padStart(2, "0")}</span>
-                    {g.collection.label}
+                    {!isEditor ? g.collection.label : <InlineText as="span" value={g.collection.label} onUpdate={(v) => updateCollection(g.collection.id, { label: v })} />}
                   </p>
                   <h2 id={`brm-c-${g.collection.id}`} className="brm-h2">
-                    {g.collection.title || g.collection.label}
+                    <InlineText
+                      as="span"
+                      value={g.collection.title || g.collection.label}
+                      onUpdate={onFieldChange ? (v) => updateCollection(g.collection.id, { title: v }) : undefined}
+                    />
                   </h2>
                 </div>
-                {g.collection.description ? <p className="brm-coll-desc">{g.collection.description}</p> : null}
+                {g.collection.description || isEditor ? (
+                  <p className="brm-coll-desc">
+                    <InlineText as="span" value={g.collection.description ?? ""} onUpdate={onFieldChange ? (v) => updateCollection(g.collection.id, { description: v }) : undefined} multiline />
+                  </p>
+                ) : null}
               </div>
               {collectionLayout(g.items) === "cards" ? (
                 <div className={`brm-grid brm-grid--${gridCols(g.items.length)}`}>
                   {g.items.map((it, i) => (
-                    <Card key={it.key || `${gi}-${i}`} item={it} wide={g.items.length === 1} locked={locked && !it.free} free={locked && !!it.free} onOpen={() => open(it)} />
+                    <Card key={it.key || `${gi}-${i}`} item={it} wide={g.items.length === 1} locked={locked && !it.free} free={locked && !!it.free} edit={itemEdit(it)} onOpen={() => open(it)} />
                   ))}
                 </div>
               ) : (
                 <ol className="brm-list">
                   {g.items.map((it, i) => (
-                    <Row key={it.key || `${gi}-${i}`} item={it} n={i + 1} locked={locked && !it.free} free={locked && !!it.free} onOpen={() => open(it)} />
+                    <Row key={it.key || `${gi}-${i}`} item={it} n={i + 1} locked={locked && !it.free} free={locked && !!it.free} edit={itemEdit(it)} onOpen={() => open(it)} />
                   ))}
                 </ol>
               )}
@@ -316,12 +345,18 @@ export function BlockBriefingRoom({ props, brand, blockId, onFieldChange }: Prop
       </div>
 
       {/* Closing */}
-      {props.closingHeadline ? (
+      {props.closingHeadline || isEditor ? (
         <div className="brm-close">
           <div className="brm-wrap brm-close-in">
-            <h2 className="brm-close-h">{props.closingHeadline}</h2>
+            <h2 className="brm-close-h">
+              <InlineText as="span" value={props.closingHeadline ?? ""} onUpdate={field("closingHeadline")} multiline />
+            </h2>
             <div>
-              {props.closingBody ? <p>{props.closingBody}</p> : null}
+              {props.closingBody || isEditor ? (
+                <p>
+                  <InlineText as="span" value={props.closingBody ?? ""} onUpdate={field("closingBody")} multiline />
+                </p>
+              ) : null}
               {cta(props.closingCtaLabel || "Book a briefing", "brm-btn brm-btn--deep", (
                 <>
                   {props.closingCtaLabel || "Book a briefing"} <ArrowUpRight size={16} aria-hidden />
@@ -403,23 +438,82 @@ function Thumb({ item }: { item: BriefingItem; large?: boolean }) {
   );
 }
 
-function Row({ item, n, locked, free, onOpen }: { item: BriefingItem; n: number; locked: boolean; free: boolean; onOpen: () => void }) {
+/** Builder-only edit handle for one item (inline text + image swaps). */
+interface ItemEdit {
+  set: (patch: Partial<BriefingItem>) => void;
+}
+
+/** Click-to-edit text in the builder, plain text everywhere else. */
+function Txt({ value, onUpdate, multiline }: { value: string; onUpdate?: (v: string) => void; multiline?: boolean }) {
+  return onUpdate ? <InlineText as="span" value={value} onUpdate={onUpdate} multiline={multiline} /> : <>{value}</>;
+}
+
+function FeatureCard({ item, edit, onOpen }: { item: BriefingItem; edit?: ItemEdit; onOpen: () => void }) {
+  const Shell: ElementType = edit ? "div" : "button";
+  const shell = edit ? {} : { type: "button" as const, onClick: onOpen, "aria-label": `${briefingVerb(item)}: ${item.title}` };
+  return (
+    <Shell className="brm-feature" data-briefing-feature={item.key || undefined} {...shell}>
+      <div className="brm-feature-body">
+        <span className="brm-feature-top">
+          <span className="brm-feature-label">Featured {BRIEFING_FORMAT_LABEL[item.format].toLowerCase()}</span>
+          {item.meta ? <span className="brm-feature-meta">{item.meta}</span> : null}
+        </span>
+        {item.stat ? (
+          <span className="brm-feature-stat">
+            <b>{item.stat.value}</b>
+            <span>{item.stat.label}</span>
+          </span>
+        ) : null}
+        <span className="brm-feature-title">
+          <Txt value={item.title} onUpdate={edit ? (v) => edit.set({ title: v }) : undefined} />
+        </span>
+        {item.summary || edit ? (
+          <span className="brm-feature-sum">
+            <Txt value={item.summary ?? ""} onUpdate={edit ? (v) => edit.set({ summary: v }) : undefined} multiline />
+          </span>
+        ) : null}
+        <span
+          className="brm-btn brm-btn--accent"
+          role={edit ? "button" : undefined}
+          tabIndex={edit ? 0 : undefined}
+          onClick={edit ? onOpen : undefined}
+        >
+          {briefingVerb(item)} {item.format === "report" ? "the report" : "now"} <ArrowUpRight size={16} aria-hidden />
+        </span>
+      </div>
+    </Shell>
+  );
+}
+
+function Row({ item, n, locked, free, edit, onOpen }: { item: BriefingItem; n: number; locked: boolean; free: boolean; edit?: ItemEdit; onOpen: () => void }) {
   const Icon = FORMAT_ICON[item.format];
+  const Shell: ElementType = edit ? "div" : "button";
+  const shell = edit ? {} : { type: "button" as const, onClick: onOpen };
   return (
     <li>
-      <button type="button" className="brm-row" onClick={onOpen} data-briefing-item={item.key}>
+      <Shell className="brm-row" data-briefing-item={item.key} {...shell}>
         <span className="brm-row-n">{String(n).padStart(2, "0")}</span>
-        <span className="brm-row-media" aria-hidden>
+        <span className="brm-row-media" aria-hidden onClick={edit ? onOpen : undefined}>
           {item.thumbnailUrl ? <img src={item.thumbnailUrl} alt="" loading="lazy" /> : <Icon size={22} strokeWidth={1.5} />}
         </span>
         <span className="brm-row-main">
           <span className="brm-row-kicker">
             <span>{BRIEFING_FORMAT_LABEL[item.format]}</span>
-            {item.org ? <span>{item.org}</span> : null}
+            {item.org || edit ? (
+              <span>
+                <Txt value={item.org ?? ""} onUpdate={edit ? (v) => edit.set({ org: v }) : undefined} />
+              </span>
+            ) : null}
             {item.meta ? <span>{item.meta}</span> : null}
           </span>
-          <span className="brm-row-title">{item.title}</span>
-          {item.summary ? <span className="brm-row-sum">{item.summary}</span> : null}
+          <span className="brm-row-title">
+            <Txt value={item.title} onUpdate={edit ? (v) => edit.set({ title: v }) : undefined} />
+          </span>
+          {item.summary || edit ? (
+            <span className="brm-row-sum">
+              <Txt value={item.summary ?? ""} onUpdate={edit ? (v) => edit.set({ summary: v }) : undefined} multiline />
+            </span>
+          ) : null}
         </span>
         <span className="brm-row-side">
           {item.stat ? (
@@ -430,28 +524,42 @@ function Row({ item, n, locked, free, onOpen }: { item: BriefingItem; n: number;
           ) : null}
         </span>
         <span className="brm-row-go">
+          {edit ? <InlineImageButton value={item.thumbnailUrl ?? ""} onChange={(url) => edit.set({ thumbnailUrl: url })} label="Thumbnail" compact inline /> : null}
           {free ? <span className="brm-free">Free</span> : locked ? <Lock size={14} aria-label="Unlock to open" /> : null}
           {briefingVerb(item)} <ArrowUpRight size={15} aria-hidden />
         </span>
-      </button>
+      </Shell>
     </li>
   );
 }
 
-function Card({ item, wide, locked, free, onOpen }: { item: BriefingItem; wide?: boolean; locked: boolean; free: boolean; onOpen: () => void }) {
+function Card({ item, wide, locked, free, edit, onOpen }: { item: BriefingItem; wide?: boolean; locked: boolean; free: boolean; edit?: ItemEdit; onOpen: () => void }) {
+  const Shell: ElementType = edit ? "div" : "button";
+  const shell = edit ? {} : { type: "button" as const, onClick: onOpen };
   return (
-    <button type="button" className={`brm-card${wide ? " brm-card--wide" : ""}`} onClick={onOpen} data-briefing-item={item.key}>
-      <div className="brm-card-media">
+    <Shell className={`brm-card${wide ? " brm-card--wide" : ""}`} data-briefing-item={item.key} {...shell}>
+      <div className="brm-card-media" onClick={edit ? onOpen : undefined}>
         <Thumb item={item} />
         <span className="brm-card-chips">
           <FormatChip item={item} />
         </span>
         {free ? <span className="brm-free brm-card-flag">Free</span> : locked ? <span className="brm-lock brm-card-flag" aria-label="Unlock to open"><Lock size={13} /></span> : null}
+        {edit ? <InlineImageButton value={item.thumbnailUrl ?? ""} onChange={(url) => edit.set({ thumbnailUrl: url })} label="Thumbnail" position="bottom-left" /> : null}
       </div>
       <div className="brm-card-body">
-        {item.org ? <span className="brm-org">{item.org}</span> : null}
-        <span className="brm-card-title">{item.title}</span>
-        {item.summary ? <span className="brm-card-sum">{item.summary}</span> : null}
+        {item.org || edit ? (
+          <span className="brm-org">
+            <Txt value={item.org ?? ""} onUpdate={edit ? (v) => edit.set({ org: v }) : undefined} />
+          </span>
+        ) : null}
+        <span className="brm-card-title">
+          <Txt value={item.title} onUpdate={edit ? (v) => edit.set({ title: v }) : undefined} />
+        </span>
+        {item.summary || edit ? (
+          <span className="brm-card-sum">
+            <Txt value={item.summary ?? ""} onUpdate={edit ? (v) => edit.set({ summary: v }) : undefined} multiline />
+          </span>
+        ) : null}
         <span className="brm-card-foot">
           {item.stat && item.thumbnailUrl ? (
             <span className="brm-stat">
@@ -460,12 +568,12 @@ function Card({ item, wide, locked, free, onOpen }: { item: BriefingItem; wide?:
           ) : (
             <span />
           )}
-          <span className="brm-go">
+          <span className="brm-go" role={edit ? "button" : undefined} tabIndex={edit ? 0 : undefined} onClick={edit ? onOpen : undefined}>
             {briefingVerb(item)} <ArrowUpRight size={15} aria-hidden />
           </span>
         </span>
       </div>
-    </button>
+    </Shell>
   );
 }
 

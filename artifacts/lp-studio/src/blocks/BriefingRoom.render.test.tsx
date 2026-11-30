@@ -22,7 +22,10 @@ import {
   briefingNeedsGate,
   briefingViewMode,
   featuredItem,
+  featuredParamFrom,
+  itemForFeaturedParam,
   itemsByCollection,
+  uniqueItemKey,
   matchesQuery,
   paragraphs,
 } from "@/lib/briefing-room";
@@ -52,7 +55,7 @@ describe("briefing-room block", () => {
 
   it("flags free items and locks the rest when the gate is on", () => {
     const html = render({ ...BRIEFING_ROOM_DEFAULT_PROPS, gate: { enabled: true } });
-    expect(html).toContain("brm-free brm-card-flag");
+    expect(html).toContain("brm-free"); // list rows in the default (no-photo) layout
     expect(html).toContain('aria-label="Unlock to open"');
     expect(html).toContain("Unlock all");
   });
@@ -100,5 +103,42 @@ describe("briefing-room block", () => {
     const brand = { ...DEFAULT_BRAND, primaryColor: "#003A30", accentColor: "#C7E738", brandName: "Dandy" };
     const html = renderToStaticMarkup(createElement(StaticRenderContext.Provider, { value: true }, createElement(BlockBriefingRoom, { props, brand, blockId: "b1" })));
     writeFileSync(out, `<!doctype html><html><head><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><style>@font-face{font-family:"Bagoss Standard";src:url(https://app.lpstudio.ai/api/lp/fonts/BagossStandard-Regular.woff2) format("woff2")}body{margin:0}</style></head><body>${html}</body></html>`);
+  });
+
+  it("?featured= picks the masthead item by 1-based position or key, and ignores misses", () => {
+    const items = [item({ key: "a", format: "report" }), item({ key: "b-story" }), item({ key: "c" })];
+    const props = { featuredKey: "c", items };
+    expect(featuredParamFrom("?utm=x&featured=2")).toBe("2");
+    expect(featuredParamFrom("")).toBe("");
+    expect(featuredItem(props)?.key).toBe("c");
+    expect(featuredItem(props, "2")?.key).toBe("b-story");
+    expect(featuredItem(props, "B-Story")?.key).toBe("b-story");
+    expect(featuredItem(props, "9")?.key).toBe("c");
+    expect(featuredItem(props, "nope")?.key).toBe("c");
+    expect(featuredItem({ items }, "")?.key).toBe("a");
+    expect(itemForFeaturedParam(items, "0")).toBeUndefined();
+  });
+
+  it("makes unique, url-safe item keys", () => {
+    expect(uniqueItemKey("The 2026 Report!", [])).toBe("the-2026-report");
+    expect(uniqueItemKey("The 2026 Report!", ["the-2026-report"])).toBe("the-2026-report-2");
+    expect(uniqueItemKey("???", [])).toBe("item");
+  });
+
+  it("renders editable text with image buttons in the builder, without nested buttons", () => {
+    const withPhotos = { ...BRIEFING_ROOM_DEFAULT_PROPS, items: BRIEFING_ROOM_DEFAULT_PROPS.items.map((i) => ({ ...i, thumbnailUrl: "/x.jpg" })) };
+    const build = (props: BriefingRoomBlockProps) =>
+      renderToStaticMarkup(
+        createElement(StaticRenderContext.Provider, { value: true }, createElement(BlockBriefingRoom, { props, brand: DEFAULT_BRAND, blockId: "b1", onFieldChange: () => {} })),
+      );
+    for (const props of [withPhotos, BRIEFING_ROOM_DEFAULT_PROPS]) {
+      const html = build(props);
+      expect(html).toContain("data-inline-image");
+      expect(html).not.toMatch(/<button[^>]*class="brm-(card|row|feature)/);
+      expect(html).toContain("A two-minute customer story");
+    }
+    // Cards and the featured block are plain wrappers in the builder, real buttons live.
+    expect(build(withPhotos)).toContain('<div class="brm-card');
+    expect(render(withPhotos)).toContain('<button class="brm-card');
   });
 });

@@ -93,10 +93,54 @@ export function matchesQuery(item: BriefingItem, q: string): boolean {
   return [item.title, item.org, item.byline, item.summary, item.meta, BRIEFING_FORMAT_LABEL[item.format]].some((v) => (v ?? "").toLowerCase().includes(s));
 }
 
-/** The featured item: `featuredKey`, else the first report, else the first item. */
-export function featuredItem(props: Pick<BriefingRoomBlockProps, "featuredKey" | "items">): BriefingItem | undefined {
+/** The `featured` value from a URL query string ("?featured=2" → "2"); "" when absent. */
+export function featuredParamFrom(search: string | undefined | null): string {
+  try {
+    return (new URLSearchParams(search ?? "").get(FEATURED_PARAM) ?? "").trim();
+  } catch {
+    return "";
+  }
+}
+
+/** Query-string name for picking the masthead feature: `?featured=2` or `?featured=item-key`. */
+export const FEATURED_PARAM = "featured";
+
+/**
+ * The item a `featured` URL value points at: an item key (case-insensitive), else a
+ * 1-based position in the authored item order. Undefined when it matches nothing.
+ */
+export function itemForFeaturedParam(items: BriefingItem[], param: string | undefined | null): BriefingItem | undefined {
+  const v = (param ?? "").trim();
+  if (!v) return undefined;
+  const lower = v.toLowerCase();
+  const byKey = items.find((i) => i.key && i.key.toLowerCase() === lower);
+  if (byKey) return byKey;
+  if (/^\d+$/.test(v)) return items[Number(v) - 1];
+  return undefined;
+}
+
+/**
+ * The featured item: the URL override (`?featured=`), else `featuredKey`, else the first
+ * report, else the first item. A URL value that matches nothing is ignored.
+ */
+export function featuredItem(props: Pick<BriefingRoomBlockProps, "featuredKey" | "items">, override?: string | null): BriefingItem | undefined {
   const items = props.items ?? [];
-  return items.find((i) => i.key && i.key === props.featuredKey) ?? items.find((i) => i.format === "report") ?? items[0];
+  return (
+    itemForFeaturedParam(items, override) ??
+    items.find((i) => i.key && i.key === props.featuredKey) ??
+    items.find((i) => i.format === "report") ??
+    items[0]
+  );
+}
+
+/** A URL-safe key from a title, unique among `taken`. */
+export function uniqueItemKey(title: string, taken: string[]): string {
+  const base = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "item";
+  const used = new Set(taken.map((k) => k.toLowerCase()));
+  if (!used.has(base)) return base;
+  let n = 2;
+  while (used.has(`${base}-${n}`)) n++;
+  return `${base}-${n}`;
 }
 
 /** Paragraphs from a body string (blank line between paragraphs). */
