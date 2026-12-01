@@ -19,3 +19,15 @@ export function giftPagesSheetValues(pages: GiftPageRow[]): string[][] {
     p.recipientEmail ?? "", ...sfSheetColumns(p.sf),
   ]);
 }
+
+/** Emails whose pages are testing, left out of the tracking sheet (comma list in GIFT_SHEET_TEST_EMAILS). */
+export function testEmails(env: string | undefined = process.env.GIFT_SHEET_TEST_EMAILS): string[] {
+  return (env ?? "charlotte.carey@meetdandy.com").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+}
+
+/** A test page: made by a test user, or addressed to one. */
+export function isTestGiftPage(p: Pick<GiftPageRow, "createdBy" | "recipientEmail">, tests: string[] = testEmails()): boolean {
+  const by = (p.createdBy ?? "").trim().toLowerCase();
+  const to = (p.recipientEmail ?? "").trim().toLowerCase();
+  return tests.some((e) => e === by || e === to);
+}

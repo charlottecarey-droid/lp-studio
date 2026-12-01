@@ -14,7 +14,7 @@ import { lookupSfdcByEmails } from "./sales/sfdc-lookup";
 import { normEmail } from "./sales/sfdc-match";
 import { getIntegration } from "./lpIntegrationsStore";
 import { getTenantOutboundOrigin } from "./tenantHosts";
-import { GIFT_PAGES_TAB, GIFT_PAGES_HEADER, giftPagesSheetValues, type GiftPageRow } from "./giftPagesSheetRows";
+import { GIFT_PAGES_TAB, GIFT_PAGES_HEADER, giftPagesSheetValues, isTestGiftPage, type GiftPageRow } from "./giftPagesSheetRows";
 import { replaceTabValues, type SheetsConfig } from "./google-sheets";
 
 export { GIFT_PAGES_TAB, GIFT_PAGES_HEADER, giftPagesSheetValues, type GiftPageRow };
@@ -103,7 +103,8 @@ async function resolveSheet(tenantId: number, pages: GiftPageRow[]): Promise<She
 /** Rewrite the "Gifting Landing Pages" tab. Returns the number of pages written, or null when no sheet is set up. */
 export async function syncGiftPagesToSheet(tenantId: number, req: Request): Promise<number | null> {
   const origin = await getTenantOutboundOrigin(tenantId, req).catch(() => "");
-  const pages = await listGiftPages(tenantId, origin);
+  const all = await listGiftPages(tenantId, origin);
+  const pages = all.filter((p) => !isTestGiftPage(p));
   const cfg = await resolveSheet(tenantId, pages);
   if (!cfg) return null;
   await replaceTabValues(cfg, GIFT_PAGES_TAB, GIFT_PAGES_HEADER, giftPagesSheetValues(pages));
