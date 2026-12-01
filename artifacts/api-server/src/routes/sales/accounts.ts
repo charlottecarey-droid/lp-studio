@@ -21,6 +21,9 @@ import {
   type AccountSearchCandidate,
 } from "../../lib/sales/account-search";
 
+import { syncAccountsFromSheet } from "../../lib/accountSheetSync";
+const SHEET_ID_RE = /^[A-Za-z0-9_-]{20,}$/;
+
 const router = Router();
 
 // ─── GET /sales/accounts/search?q= ───────────────────────────────────────────
@@ -499,6 +502,24 @@ router.post("/accounts/team/sync-salesforce", async (req, res): Promise<void> =>
   } catch (err) {
     console.error("POST /sales/accounts/team/sync-salesforce error:", err);
     res.status(502).json({ error: "Salesforce rejected the account-team query." });
+  }
+});
+
+// ─── POST /sales/accounts/sync-sheet ─────────────────────────────────────────
+// Salesforce ids and account owners come from the account Google Sheet.
+// Body: { dryRun?: boolean (default true), sheetId?, tab? }. A dry run returns
+// what would change; { dryRun: false } writes it. Never creates accounts.
+router.post("/accounts/sync-sheet", async (req, res): Promise<void> => {
+  try {
+    const tenantId = getTenantId(req, res); if (tenantId === null) return;
+    const body = (req.body ?? {}) as { dryRun?: unknown; sheetId?: unknown; tab?: unknown };
+    const sheetId = typeof body.sheetId === "string" && SHEET_ID_RE.test(body.sheetId) ? body.sheetId : undefined;
+    const tab = typeof body.tab === "string" && body.tab.trim() ? body.tab.trim().slice(0, 100) : undefined;
+    const result = await syncAccountsFromSheet(tenantId, { sheetId, tab, dryRun: body.dryRun !== false });
+    res.status(result.ok ? 200 : 400).json(result);
+  } catch (err) {
+    console.error("POST /sales/accounts/sync-sheet error:", err);
+    res.status(500).json({ error: "The account sheet sync failed." });
   }
 });
 
