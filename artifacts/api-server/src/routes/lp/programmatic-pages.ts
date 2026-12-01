@@ -244,7 +244,7 @@ router.get("/lp/programmatic/gift-pages", async (req, res): Promise<void> => {
     if (tenantId === null) return;
     const origin = await getTenantOutboundOrigin(tenantId, req).catch(() => "");
     const rows = await listGiftPages(tenantId, origin);
-    res.json(rows.map(({ formId: _f, ...r }) => r));
+    res.json(rows.map(({ formId: _f, sf: _s, ...r }) => r));
   } catch (err) {
     console.error("GET /lp/programmatic/gift-pages error:", err);
     res.status(500).json({ error: "Failed to load gift pages" });

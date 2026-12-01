@@ -8,8 +8,10 @@
  * (lp_forms.sheets_config), with the tenant's Google Sheets service account.
  */
 import type { Request } from "express";
-import { db, lpPagesTable, lpLeadsTable, lpFormsTable, salesHotlinksTable } from "@workspace/db";
+import { db, lpPagesTable, lpLeadsTable, lpFormsTable, salesHotlinksTable, salesContactsTable } from "@workspace/db";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { lookupSfdcByEmails } from "./sales/sfdc-lookup";
+import { normEmail } from "./sales/sfdc-match";
 import { getIntegration } from "./lpIntegrationsStore";
 import { getTenantOutboundOrigin } from "./tenantHosts";
 import { GIFT_PAGES_TAB, GIFT_PAGES_HEADER, giftPagesSheetValues, type GiftPageRow } from "./giftPagesSheetRows";
@@ -24,7 +26,7 @@ export async function listGiftPages(tenantId: number, origin: string): Promise<G
     .select({
       id: lpPagesTable.id, slug: lpPagesTable.slug, title: lpPagesTable.title, status: lpPagesTable.status,
       createdBy: lpPagesTable.createdBy, createdAt: lpPagesTable.createdAt, updatedAt: lpPagesTable.updatedAt,
-      blocks: lpPagesTable.blocks,
+      blocks: lpPagesTable.blocks, pageVariables: lpPagesTable.pageVariables, accountId: lpPagesTable.accountId,
     })
     .from(lpPagesTable)
     .where(and(
@@ -51,13 +53,29 @@ export async function listGiftPages(tenantId: number, origin: string): Promise<G
       .where(and(eq(salesHotlinksTable.tenantId, tenantId), inArray(salesHotlinksTable.pageId, ids)));
     for (const l of links) if (!tokens.has(l.pageId)) tokens.set(l.pageId, l.token);
   }
-  return rows.map(({ blocks, ...r }) => {
+  // Recipient email per page: the one the rep entered (page variable), else the hotlink's contact.
+  const hotlinkEmail = new Map<number, string>();
+  if (ids.length) {
+    const hl = await db
+      .select({ pageId: salesHotlinksTable.pageId, email: salesContactsTable.email })
+      .from(salesHotlinksTable)
+      .innerJoin(salesContactsTable, eq(salesContactsTable.id, salesHotlinksTable.contactId))
+      .where(and(eq(salesHotlinksTable.tenantId, tenantId), inArray(salesHotlinksTable.pageId, ids)));
+    for (const h of hl) { const e = normEmail(h.email); if (e && !hotlinkEmail.has(h.pageId)) hotlinkEmail.set(h.pageId, e); }
+  }
+  const emailOf = (r: { id: number; pageVariables: unknown }): string =>
+    normEmail((r.pageVariables as Record<string, unknown> | null)?.email) || hotlinkEmail.get(r.id) || "";
+  const matches = await lookupSfdcByEmails(tenantId, rows.map(emailOf));
+  return rows.map(({ blocks, pageVariables, accountId: _a, ...r }) => {
+    const email = emailOf({ id: r.id, pageVariables });
     const gf = Array.isArray(blocks) ? (blocks as Array<{ type?: string; props?: { formId?: unknown } }>).find((b) => b?.type === "gift-form") : undefined;
     const formId = Number(gf?.props?.formId);
     return {
       ...r,
       orders: orders.get(r.id) ?? 0,
       url: tokens.has(r.id) && origin ? `${origin}/p/${tokens.get(r.id)}` : origin ? `${origin}/${r.slug}` : undefined,
+      recipientEmail: email,
+      sf: email ? matches.get(email) ?? null : null,
       ...(Number.isInteger(formId) && formId > 0 ? { formId } : {}),
     };
   });

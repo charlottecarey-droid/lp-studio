@@ -18,6 +18,8 @@ import {
   type SalesforceConfig,
 } from "../../lib/notifications";
 import { syncLeadToSheets, syncLeadToMarketo } from "./integrations";
+import { lookupSfdcByEmail } from "../../lib/sales/sfdc-lookup";
+import { SF_COLUMNS, sfSheetColumns } from "../../lib/sales/sfdc-match";
 import { checkGiftClaim } from "./gift-status";
 import { buildGlobalFormCrmFields } from "../../lib/crmFieldSuppression";
 import { resolveRepRecipientForTenant } from "../../lib/sales/rep-directory";
@@ -691,12 +693,25 @@ router.post("/lp/leads", leadSubmitLimiter, async (req, res): Promise<void> => {
       await syncLeadToMarketo(crmPayload, perFormMarketo?.fieldMappings, perFormMarketo?.enabled, pageTenantId, parsed.data.mktoTrk).catch(err =>
         console.error("Marketo sync error for lead", lead.id, ":", err)
       );
+      // Holiday gift orders: add the recipient's Salesforce Contact / Account IDs
+      // (looked up by email in the Sales contacts) to the SHEET row only. The
+      // submitted email first, else the email the rep entered for this page.
+      let sheetFields = payload.fields;
+      if (Array.isArray(page.blocks) && JSON.stringify(page.blocks).includes('"gift-form"')) {
+        try {
+          const pv = (page.pageVariables ?? {}) as Record<string, unknown>;
+          const m = (await lookupSfdcByEmail(pageTenantId, (fields as Record<string, unknown>).Email))
+            ?? (await lookupSfdcByEmail(pageTenantId, pv.email));
+          const [c, a, label] = sfSheetColumns(m);
+          sheetFields = { ...payload.fields, [SF_COLUMNS[0]]: c, [SF_COLUMNS[1]]: a, [SF_COLUMNS[2]]: label };
+        } catch (err) { console.error("[leads] salesforce id lookup failed:", err); }
+      }
       await syncLeadToSheets({
         submittedAt: payload.submittedAt,
         pageTitle: payload.pageTitle,
         pageSlug: payload.pageSlug,
         variantName: payload.variantName,
-        fields: payload.fields,
+        fields: sheetFields,
       }, pageTenantId, sheetsConfig).catch(err =>
         console.error("Sheets sync error for lead", lead.id, ":", err)
       );

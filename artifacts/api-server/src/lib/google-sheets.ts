@@ -189,7 +189,7 @@ export async function replaceTabValues(config: SheetsConfig, tabName: string, he
   if (!(spreadsheet.data.sheets ?? []).some((s) => s.properties?.title === tabName)) {
     await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests: [{ addSheet: { properties: { title: tabName, gridProperties: { frozenRowCount: 1 } } } }] } });
   }
-  await sheets.spreadsheets.values.clear({ spreadsheetId, range: `'${tabName}'!A:Z` });
+  await sheets.spreadsheets.values.clear({ spreadsheetId, range: `'${tabName}'!A:AZ` });
   await sheets.spreadsheets.values.update({
     spreadsheetId,
     range: `'${tabName}'!A1`,
