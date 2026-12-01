@@ -645,6 +645,8 @@ export interface BriefingItem {
   /** Short meta on the chip ("4 min", "26 pages"). */
   meta?: string;
   thumbnailUrl?: string;
+  /** Wide image shown on the masthead card when this item is featured (no fallback to the thumbnail). */
+  featureImageUrl?: string;
   /** Headline number on the card. */
   stat?: BriefingStat;
   /** YouTube / Vimeo / Wistia / Loom link or a video file (video, podcast). */

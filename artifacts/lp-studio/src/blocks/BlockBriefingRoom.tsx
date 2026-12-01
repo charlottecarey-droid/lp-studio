@@ -453,6 +453,16 @@ function FeatureCard({ item, edit, onOpen }: { item: BriefingItem; edit?: ItemEd
   const shell = edit ? {} : { type: "button" as const, onClick: onOpen, "aria-label": `${briefingVerb(item)}: ${item.title}` };
   return (
     <Shell className="brm-feature" data-briefing-feature={item.key || undefined} {...shell}>
+      {item.featureImageUrl || edit ? (
+        <div className="brm-feature-media" onClick={edit ? onOpen : undefined}>
+          {item.featureImageUrl ? (
+            <img className="brm-feature-img" src={item.featureImageUrl} alt="" />
+          ) : (
+            <div className="brm-feature-img brm-feature-img--empty" data-briefing-photo-slot>Featured image</div>
+          )}
+          {edit ? <InlineImageButton value={item.featureImageUrl ?? ""} onChange={(url) => edit.set({ featureImageUrl: url })} label="Featured image" position="bottom-left" /> : null}
+        </div>
+      ) : null}
       <div className="brm-feature-body">
         <span className="brm-feature-top">
           <span className="brm-feature-label">Featured {BRIEFING_FORMAT_LABEL[item.format].toLowerCase()}</span>
@@ -836,7 +846,9 @@ const BRM_CSS = `
 .brm-ledger b{display:block;font-family:var(--brm-display);font-weight:400;font-size:30px;letter-spacing:-.04em;color:#FAF8F3;line-height:1;margin-bottom:6px}
 .brm-feature{display:block;width:100%;border-radius:22px;overflow:hidden;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px var(--brm-line),0 50px 100px -50px rgba(0,0,0,.9);transition:transform .5s cubic-bezier(.2,.7,.15,1),box-shadow .5s}
 .brm-feature:hover{transform:translateY(-4px);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brm-accent) 40%,transparent),0 60px 110px -50px rgba(0,0,0,.95)}
-.brm-feature-media .brm-thumb{aspect-ratio:16/8.4;border-radius:0}
+.brm-feature-media{position:relative}
+.brm-feature-img{display:block;width:100%;aspect-ratio:16/8.4;object-fit:cover}
+.brm-feature-img--empty{display:grid;place-items:center;border-bottom:1px dashed var(--brm-line);color:rgba(250,248,243,.5);font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
 .brm-feature-body{display:flex;flex-direction:column;gap:12px;padding:26px 28px 30px}
 .brm-feature-title{font-family:var(--brm-display);font-size:clamp(24px,2.1vw,34px);line-height:1.08;letter-spacing:-.03em;color:#FAF8F3;text-wrap:balance}
 .brm-feature-sum{font-size:15px;line-height:1.55;color:rgba(250,248,243,.72);max-width:56ch}

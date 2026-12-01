@@ -132,6 +132,9 @@ function ItemRow({
             <KitField label="Organisation / show"><Input value={item.org ?? ""} onChange={(e) => onChange({ org: e.target.value })} className="h-8 text-xs" /></KitField>
             <KitField label="Meta (4 min · 26 pages)"><Input value={item.meta ?? ""} onChange={(e) => onChange({ meta: e.target.value })} className="h-8 text-xs" /></KitField>
           </div>
+          <KitField label="Featured image (wide photo shown when this item is featured in the masthead)">
+            <ImagePicker value={item.featureImageUrl ?? ""} onChange={(v) => onChange({ featureImageUrl: v })} label="Featured image" aiHint={item.title || "Featured image"} placeholder="Upload, pick from the library, or paste a URL" previewClassName="w-full h-28 object-cover bg-muted/30" />
+          </KitField>
           <KitField label="Summary (card and masthead)"><Textarea value={item.summary ?? ""} onChange={(e) => onChange({ summary: e.target.value })} rows={2} className="text-xs" /></KitField>
           <div className="grid grid-cols-2 gap-2">
             <KitField label="Headline number"><Input value={item.stat?.value ?? ""} onChange={(e) => onChange({ stat: { value: e.target.value, label: item.stat?.label ?? "" } })} className="h-8 text-xs" placeholder="29%" /></KitField>
@@ -338,6 +341,18 @@ export function BriefingRoomPanel({ props, onChange }: Props) {
             </SelectContent>
           </Select>
         </KitField>
+        {featured && (
+          <KitField label={`Featured image for “${featured.title}”`}>
+            <ImagePicker
+              value={featured.featureImageUrl ?? ""}
+              onChange={(v) => set({ items: items.map((x) => (x === featured ? { ...x, featureImageUrl: v } : x)) })}
+              label="Featured image"
+              aiHint={featured.title || "Featured image"}
+              placeholder="Upload, pick from the library, or paste a URL"
+              previewClassName="w-full h-28 object-cover bg-muted/30"
+            />
+          </KitField>
+        )}
         <div className="rounded-md border border-dashed p-2 text-[11px] text-muted-foreground">
           <p className="font-semibold text-foreground">Change it with the link</p>
           <p className="mt-1">
