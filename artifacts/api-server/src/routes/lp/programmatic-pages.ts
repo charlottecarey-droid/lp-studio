@@ -1,8 +1,8 @@
 // Programmatic Pages — DTR variables from real pages + bulk cloning
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { lpPagesTable } from "@workspace/db";
-import { eq, and, inArray } from "drizzle-orm";
+import { lpPagesTable, salesAccountsTable } from "@workspace/db";
+import { eq, and, inArray, sql } from "drizzle-orm";
 import { listGiftPages, syncGiftPagesToSheet, syncGiftPagesToSheetSoon, GIFT_SOURCE_SLUGS } from "../../lib/giftPagesSheet";
 import { getTenantId } from "../../middleware/requireAuth";
 import { requirePlanFeature } from "../../middleware/requirePlanFeature";
@@ -232,6 +232,31 @@ router.get("/lp/programmatic/gift-sources", async (req, res): Promise<void> => {
   } catch (err) {
     console.error("GET /lp/programmatic/gift-sources error:", err);
     res.status(500).json({ error: "Failed to load gift pages" });
+  }
+});
+
+// GET /lp/programmatic/gift-accounts?q= — account typeahead for the gifting
+// wizard: this workspace's accounts (name / display name / domain match),
+// Salesforce-linked ones first, with their Salesforce Account ID.
+router.get("/lp/programmatic/gift-accounts", async (req, res): Promise<void> => {
+  try {
+    const tenantId = getTenantId(req, res);
+    if (tenantId === null) return;
+    const q = typeof req.query.q === "string" ? req.query.q.trim().slice(0, 100) : "";
+    const like = `%${q.replace(/[%_\\]/g, (m) => `\\${m}`)}%`;
+    const rows = await db
+      .select({ id: salesAccountsTable.id, name: salesAccountsTable.name, displayName: salesAccountsTable.displayName, domain: salesAccountsTable.domain, salesforceId: salesAccountsTable.salesforceId })
+      .from(salesAccountsTable)
+      .where(and(
+        eq(salesAccountsTable.tenantId, tenantId),
+        q ? sql`(${salesAccountsTable.name} ILIKE ${like} OR coalesce(${salesAccountsTable.displayName}, '') ILIKE ${like} OR coalesce(${salesAccountsTable.domain}, '') ILIKE ${like})` : sql`true`,
+      ))
+      .orderBy(sql`${salesAccountsTable.salesforceId} IS NULL`, sql`length(${salesAccountsTable.name})`, salesAccountsTable.name)
+      .limit(15);
+    res.json({ accounts: rows.map((r) => ({ id: r.id, name: (r.displayName ?? "").trim() || r.name, domain: r.domain ?? null, salesforceId: r.salesforceId ?? null })) });
+  } catch (err) {
+    console.error("GET /lp/programmatic/gift-accounts error:", err);
+    res.status(500).json({ error: "Failed to search accounts" });
   }
 });
 

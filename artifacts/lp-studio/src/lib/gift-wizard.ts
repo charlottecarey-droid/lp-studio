@@ -266,6 +266,8 @@ export function applyWizardDefaults(rows: WizardRow[], repEmail: string, note: s
 export function manualRow(v: Record<string, string>): WizardRow | null {
   const variables: Record<string, string> = {};
   for (const c of WIZARD_COLUMNS) variables[c.key] = (v[c.key] ?? "").trim();
+  // The account picked from the list (the server files the contact under it).
+  for (const k of ["account_id", "sf_account_id"]) if ((v[k] ?? "").trim()) variables[k] = v[k].trim();
   if (WIZARD_COLUMNS.some((c) => c.required && !variables[c.key])) return null;
   const slug = slugify([variables.first_name, variables.last_name, variables.company].filter(Boolean).join(" "));
   return slug ? { slug, variables } : null;

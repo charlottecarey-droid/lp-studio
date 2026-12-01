@@ -4,6 +4,7 @@ import { SalesLayout } from "@/components/layout/sales-layout";
 import { SalesPageHeader } from "@/components/sales/sales-page-header";
 import { GiftPagePreview } from "@/components/sales/GiftPagePreview";
 import { GiftAllocationCard } from "@/components/sales/GiftAllocationCard";
+import { GiftAccountPicker } from "@/components/sales/GiftAccountPicker";
 import { GiftPagesTab } from "@/components/sales/GiftPagesTab";
 import { GiftExchangeSection } from "@/components/sales/GiftExchangeSection";
 import { Button } from "@/components/ui/button";
@@ -543,8 +544,15 @@ export default function SalesGifting() {
               <div className="grid gap-3 sm:grid-cols-2">
                 {WIZARD_COLUMNS.filter((c) => c.key !== "personal_note" && c.key !== "rep_email").map((c) => (
                   <div key={c.key}>
-                    <label className="text-xs font-medium">{c.key.replace("_", " ")}{c.required ? " *" : ""}</label>
-                    <Input className="mt-1" value={one[c.key] ?? ""} onChange={(e) => setOne({ ...one, [c.key]: e.target.value })} />
+                    <label className="text-xs font-medium">{c.key === "company" ? "Account (DSO or practice)" : c.key.replace("_", " ")}{c.required ? " *" : ""}</label>
+                    {c.key === "company" ? (
+                      <GiftAccountPicker
+                        value={{ company: one.company ?? "", accountId: one.account_id ?? "", sfAccountId: one.sf_account_id ?? "" }}
+                        onChange={(v) => setOne({ ...one, company: v.company, account_id: v.accountId, sf_account_id: v.sfAccountId })}
+                      />
+                    ) : (
+                      <Input className="mt-1" value={one[c.key] ?? ""} onChange={(e) => setOne({ ...one, [c.key]: e.target.value })} />
+                    )}
                   </div>
                 ))}
               </div>
