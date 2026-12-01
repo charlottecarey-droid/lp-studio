@@ -542,7 +542,7 @@ export default function SalesGifting() {
 
             {mode === "one" ? (
               <div className="grid gap-3 sm:grid-cols-2">
-                {WIZARD_COLUMNS.filter((c) => c.key !== "personal_note" && c.key !== "rep_email").map((c) => (
+                {WIZARD_COLUMNS.filter((c) => c.key !== "personal_note" && c.key !== "rep_email" && c.key !== "sf_account_id").map((c) => (
                   <div key={c.key}>
                     <label className="text-xs font-medium">{c.key === "company" ? "Account (DSO or practice)" : c.key.replace("_", " ")}{c.required ? " *" : ""}</label>
                     {c.key === "company" ? (

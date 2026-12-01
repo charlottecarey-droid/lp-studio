@@ -11,7 +11,7 @@
 import { and, asc, eq, sql } from "drizzle-orm";
 import { db, salesAccountsTable, salesContactsTable } from "@workspace/db";
 
-export interface RecipientInput { first_name?: string; last_name?: string; email?: string; company?: string; /** sales_accounts.id the rep picked in the wizard; wins over the company-name match. */ account_id?: string }
+export interface RecipientInput { first_name?: string; last_name?: string; email?: string; company?: string; /** sales_accounts.id the rep picked in the wizard; wins over the company-name match. */ account_id?: string; /** Salesforce Account ID (001…) from an upload; used when no account_id was picked. */ sf_account_id?: string }
 export interface RecipientContact { contactId: number; accountId: number; salesforceId: string | null }
 
 const t = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
@@ -35,7 +35,11 @@ export async function findOrCreateRecipientContact(tenantId: number, v: Recipien
   const [picked] = Number.isInteger(pickedId) && pickedId > 0
     ? await db.select({ id: salesAccountsTable.id }).from(salesAccountsTable).where(and(eq(salesAccountsTable.tenantId, tenantId), eq(salesAccountsTable.id, pickedId))).limit(1)
     : [];
-  const [found] = picked ? [picked] : await db
+  const sfId = t(v.sf_account_id);
+  const [bySf] = !picked && sfId
+    ? await db.select({ id: salesAccountsTable.id }).from(salesAccountsTable).where(and(eq(salesAccountsTable.tenantId, tenantId), eq(salesAccountsTable.salesforceId, sfId))).limit(1)
+    : [];
+  const [found] = picked ?? bySf ? [(picked ?? bySf) as { id: number }] : await db
     .select({ id: salesAccountsTable.id })
     .from(salesAccountsTable)
     .where(and(

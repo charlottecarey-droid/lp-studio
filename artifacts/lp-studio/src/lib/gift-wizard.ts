@@ -228,13 +228,14 @@ export const WIZARD_COLUMNS = [
   { key: "email", required: false, hint: "Pre-fills the claim form" },
   { key: "personal_note", required: false, hint: "Overrides the wizard's note for this person" },
   { key: "rep_email", required: false, hint: "Overrides the wizard's rep for this person (must be in Sales Reps)" },
+  { key: "sf_account_id", required: false, hint: "Salesforce Account ID (001…): files the contact under that account and fills the tracking sheets" },
 ] as const;
 
 export interface WizardRow { slug: string; variables: Record<string, string> }
 
 export function wizardCsvTemplate(): string {
   const headers = WIZARD_COLUMNS.map((c) => c.key);
-  const sample = ["Jordan", "Lee", "Acme Dental Group", "jordan@example.com", "", ""];
+  const sample = ["Jordan", "Lee", "Acme Dental Group", "jordan@example.com", "", "", "001Po00000EXAMPLE"];
   return toCsv([headers, sample]);
 }
 
