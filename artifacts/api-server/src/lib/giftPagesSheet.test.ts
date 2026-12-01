@@ -1,0 +1,14 @@
+import { describe, expect, it } from "vitest";
+import { giftPagesSheetValues, GIFT_PAGES_HEADER } from "./giftPagesSheetRows";
+
+describe("giftPagesSheetValues", () => {
+  it("emits one row per page, aligned with the header", () => {
+    const rows = giftPagesSheetValues([{
+      id: 7, slug: "gift-abc", title: "Holiday Gift — Pat", status: "draft", createdBy: null,
+      createdAt: new Date("2026-12-01T10:00:00Z"), updatedAt: new Date("2026-12-02T10:00:00Z"), orders: 2, url: "https://x.test/p/tok",
+    }]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveLength(GIFT_PAGES_HEADER.length);
+    expect(rows[0]).toEqual(["Holiday Gift — Pat", "draft", "https://x.test/p/tok", "gift-abc", "", "2026-12-01T10:00:00.000Z", "2026-12-02T10:00:00.000Z", "2", "7"]);
+  });
+});

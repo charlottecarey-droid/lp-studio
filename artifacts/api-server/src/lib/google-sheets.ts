@@ -177,3 +177,23 @@ export async function readTabValues(config: SheetsConfig, tabName: string): Prom
   const res = await sheets.spreadsheets.values.get({ spreadsheetId: config.sheetId, range: `'${tabName}'!A:ZZ` });
   return (res.data.values ?? []) as string[][];
 }
+
+/**
+ * Replace a whole tab with `header` + `rows` (creating it if missing). For tabs
+ * this app owns outright; never use on a tab people type into.
+ */
+export async function replaceTabValues(config: SheetsConfig, tabName: string, header: string[], rows: string[][]): Promise<void> {
+  const sheets = google.sheets({ version: "v4", auth: makeAuth(config) });
+  const spreadsheetId = config.sheetId;
+  const spreadsheet = await sheets.spreadsheets.get({ spreadsheetId });
+  if (!(spreadsheet.data.sheets ?? []).some((s) => s.properties?.title === tabName)) {
+    await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests: [{ addSheet: { properties: { title: tabName, gridProperties: { frozenRowCount: 1 } } } }] } });
+  }
+  await sheets.spreadsheets.values.clear({ spreadsheetId, range: `'${tabName}'!A:Z` });
+  await sheets.spreadsheets.values.update({
+    spreadsheetId,
+    range: `'${tabName}'!A1`,
+    valueInputOption: "RAW",
+    requestBody: { values: [header, ...rows] },
+  });
+}

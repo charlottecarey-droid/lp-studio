@@ -1,8 +1,9 @@
 // Programmatic Pages — DTR variables from real pages + bulk cloning
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { lpPagesTable, lpLeadsTable, salesHotlinksTable } from "@workspace/db";
-import { eq, and, inArray, sql, desc } from "drizzle-orm";
+import { lpPagesTable } from "@workspace/db";
+import { eq, and, inArray } from "drizzle-orm";
+import { listGiftPages, syncGiftPagesToSheet, syncGiftPagesToSheetSoon, GIFT_SOURCE_SLUGS } from "../../lib/giftPagesSheet";
 import { getTenantId } from "../../middleware/requireAuth";
 import { requirePlanFeature } from "../../middleware/requirePlanFeature";
 import { userCanPublish } from "./pages";
@@ -210,7 +211,6 @@ router.get("/lp/programmatic/templates", async (req, res): Promise<void> => {
 // Console gifting wizard builds from (by slug), with their gift-block props.
 // The wizard restyles these (audience / layout / envelope) client-side, so
 // editing a source page in the builder changes what the wizard produces.
-const GIFT_SOURCE_SLUGS = { mid: "holiday-gifts-mid", premium: "holiday-gifts-premium", swag: "holiday-gifts-swag" } as const;
 router.get("/lp/programmatic/gift-sources", async (req, res): Promise<void> => {
   try {
     const tenantId = getTenantId(req, res);
@@ -242,45 +242,27 @@ router.get("/lp/programmatic/gift-pages", async (req, res): Promise<void> => {
   try {
     const tenantId = getTenantId(req, res);
     if (tenantId === null) return;
-    const rows = await db
-      .select({
-        id: lpPagesTable.id, slug: lpPagesTable.slug, title: lpPagesTable.title, status: lpPagesTable.status,
-        createdBy: lpPagesTable.createdBy, createdAt: lpPagesTable.createdAt, updatedAt: lpPagesTable.updatedAt,
-      })
-      .from(lpPagesTable)
-      .where(and(
-        eq(lpPagesTable.tenantId, tenantId),
-        eq(lpPagesTable.isTemplate, false),
-        sql`${lpPagesTable.blocks}::text like '%"gift-form"%'`,
-        sql`${lpPagesTable.slug} not in (${sql.join(Object.values(GIFT_SOURCE_SLUGS).map((v) => sql`${v}`), sql`, `)})`,
-      ))
-      .orderBy(desc(lpPagesTable.createdAt))
-      .limit(1000);
-    const ids = rows.map((r) => r.id);
-    const orders = new Map<number, number>();
-    const tokens = new Map<number, string>();
-    if (ids.length) {
-      const counts = await db
-        .select({ pageId: lpLeadsTable.pageId, n: sql<number>`count(*)::int` })
-        .from(lpLeadsTable)
-        .where(and(eq(lpLeadsTable.tenantId, tenantId), inArray(lpLeadsTable.pageId, ids)))
-        .groupBy(lpLeadsTable.pageId);
-      for (const c of counts) orders.set(c.pageId, c.n);
-      const links = await db
-        .select({ pageId: salesHotlinksTable.pageId, token: salesHotlinksTable.token })
-        .from(salesHotlinksTable)
-        .where(and(eq(salesHotlinksTable.tenantId, tenantId), inArray(salesHotlinksTable.pageId, ids)));
-      for (const l of links) if (l.pageId != null && !tokens.has(l.pageId)) tokens.set(l.pageId, l.token);
-    }
     const origin = await getTenantOutboundOrigin(tenantId, req).catch(() => "");
-    res.json(rows.map((r) => ({
-      ...r,
-      orders: orders.get(r.id) ?? 0,
-      url: tokens.has(r.id) && origin ? `${origin}/p/${tokens.get(r.id)}` : undefined,
-    })));
+    const rows = await listGiftPages(tenantId, origin);
+    res.json(rows.map(({ formId: _f, ...r }) => r));
   } catch (err) {
     console.error("GET /lp/programmatic/gift-pages error:", err);
     res.status(500).json({ error: "Failed to load gift pages" });
+  }
+});
+
+// POST /lp/programmatic/gift-pages/sync-sheet — rewrite the "Gifting Landing
+// Pages" tab of the gifting tracking spreadsheet from the database.
+router.post("/lp/programmatic/gift-pages/sync-sheet", async (req, res): Promise<void> => {
+  try {
+    const tenantId = getTenantId(req, res);
+    if (tenantId === null) return;
+    const n = await syncGiftPagesToSheet(tenantId, req);
+    if (n === null) { res.status(400).json({ error: "No gifting spreadsheet is connected (Google Sheets integration or the gift form's sheet is missing)." }); return; }
+    res.json({ synced: n });
+  } catch (err) {
+    console.error("POST /lp/programmatic/gift-pages/sync-sheet error:", err);
+    res.status(500).json({ error: "Couldn't update the spreadsheet." });
   }
 });
 
@@ -306,6 +288,7 @@ router.post("/lp/programmatic/publish-pages", async (req, res): Promise<void> =>
       .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.isTemplate, false), inArray(lpPagesTable.id, ids), eq(lpPagesTable.status, "draft")))
       .returning({ id: lpPagesTable.id });
     for (const p of updated) triggerPublishedRender({ pageId: p.id, requestHost: getRequestHost(req) });
+    syncGiftPagesToSheetSoon(tenantId, req);
     res.json({ published: updated.map((p) => p.id) });
   } catch (err) {
     console.error("POST /lp/programmatic/publish-pages error:", err);
@@ -473,6 +456,7 @@ router.post("/lp/programmatic/bulk-generate", async (req, res): Promise<void> =>
       if (!done) errors.push({ index, slug: useHotlinks ? "" : rawSlug, error: "Slug already exists" });
     }
 
+    if (giftOverride && created.length) syncGiftPagesToSheetSoon(tenantId, req);
     res.json({
       success: true,
       pagesGenerated: created.length,

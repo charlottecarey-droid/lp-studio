@@ -17,6 +17,7 @@ import { findTenantByHost } from "../../lib/tenantHosts";
 import { getRequestHost } from "../../lib/requestHost";
 import crypto from "node:crypto";
 import { triggerPublishedRender, triggerPublishedDelete } from "../../lib/triggerPublishedRender";
+import { syncGiftPagesToSheetSoon } from "../../lib/giftPagesSheet";
 import { withDbRetry, isTransientDbError } from "../../lib/dbResilience";
 import { isUniqueViolation } from "../../lib/dbErrors";
 import { handlePagePublishNotifications } from "../../lib/contentSeriesNotify";
@@ -714,6 +715,7 @@ router.post("/lp/pages", async (req, res): Promise<void> => {
     // seconds later. Visitors that beat the render see SPA fallback.
     if (page && page.status === "published") {
       triggerPublishedRender({ pageId: page.id, requestHost: getRequestHost(req) });
+      if (JSON.stringify(page.blocks ?? []).includes('"gift-form"')) syncGiftPagesToSheetSoon(page.tenantId, req);
     }
     // Reserve any Meet-the-Team headshots picked into this page from AI reuse
     // (Task #1206 gap: block-level picks never passed through the library tag
@@ -971,6 +973,7 @@ router.post("/lp/pages/:pageId/approve", async (req, res): Promise<void> => {
   // Task #364: approve = first time the page becomes publicly published.
   // Kick off prerender so visitors get static HTML w/ per-page OG meta.
   triggerPublishedRender({ pageId: id, requestHost: getRequestHost(req) });
+  if (JSON.stringify(page.blocks ?? []).includes('"gift-form"')) syncGiftPagesToSheetSoon(tenantId, req);
   // Task #806: notify Content Series subscribers about newly-added episodes
   // (best-effort, fire-and-forget — never block the publish response).
   void handlePagePublishNotifications({ tenantId, pageId: id, requestHost: getRequestHost(req) });
@@ -1294,6 +1297,7 @@ router.put("/lp/pages/:pageId", async (req, res): Promise<void> => {
       }
       if (isPublished) {
         triggerPublishedRender({ pageId: page.id, requestHost: getRequestHost(req) });
+        if (JSON.stringify(page.blocks ?? []).includes('"gift-form"')) syncGiftPagesToSheetSoon(page.tenantId, req);
         // Task #806: fire-and-forget Content Series episode notifications.
         void handlePagePublishNotifications({
           tenantId: page.tenantId,
