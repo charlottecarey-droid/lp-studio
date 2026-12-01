@@ -4,6 +4,7 @@ import { SalesLayout } from "@/components/layout/sales-layout";
 import { SalesPageHeader } from "@/components/sales/sales-page-header";
 import { GiftPagePreview } from "@/components/sales/GiftPagePreview";
 import { GiftAllocationCard } from "@/components/sales/GiftAllocationCard";
+import { GiftPagesTab } from "@/components/sales/GiftPagesTab";
 import { GiftExchangeSection } from "@/components/sales/GiftExchangeSection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -63,13 +64,13 @@ export default function SalesGifting() {
   const [mineMsg, setMineMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [repEmail, setRepEmail] = useState("");
   const [giftsVersion, setGiftsVersion] = useState(0);
-  const [view, setView] = useState<"send" | "trade">("send");
+  const [view, setView] = useState<"send" | "trade" | "pages">("send");
   const [mode, setMode] = useState<"one" | "upload">("one");
   const [one, setOne] = useState<Record<string, string>>({});
   const [uploaded, setUploaded] = useState<WizardRow[]>([]);
   const [problems, setProblems] = useState<string[]>([]);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [publish, setPublish] = useState(false);
+  const [publish, setPublish] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ data: BulkResult; rows: WizardRow[] } | null>(null);
@@ -319,7 +320,7 @@ export default function SalesGifting() {
         </header>
         <div className="space-y-4">
           <div role="tablist" aria-label="Holiday gifting" className="mx-auto flex w-fit rounded-full border p-1 text-sm">
-            {([["send", "Send gifts"], ["trade", "Trade gifts"]] as const).map(([id, label]) => (
+            {([["send", "Send gifts"], ["pages", "My gift pages"], ["trade", "Trade gifts"]] as const).map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)}
                 className={cn("rounded-full px-4 py-1.5 transition-colors", view === id ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}>
                 {label}
@@ -327,6 +328,8 @@ export default function SalesGifting() {
             ))}
           </div>
         </div>
+
+        {view === "pages" && <GiftPagesTab />}
 
         {view === "trade" && (
           <div className="space-y-4">
@@ -573,7 +576,7 @@ export default function SalesGifting() {
             <Card className="p-4 text-sm space-y-1">
               <div className="font-medium">Ready to build</div>
               <div className="text-muted-foreground">{finalRows.length || 0} page{finalRows.length === 1 ? "" : "s"} · {pickedGifts.length} gift{pickedGifts.length === 1 ? "" : "s"} ({pickedGifts.map((g) => g.name).join(", ")}) · {audience} · {layout === "atelier" ? "Atelier" : "Dark"} · {envelope ? "envelope" : "no envelope"} · from {rep?.name ?? "(pick a rep)"} · {note.trim() ? "custom note" : "standard note"}</div>
-              {canPublish && <label className="flex items-center gap-2 pt-2"><input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} />Publish the pages now (otherwise they're saved as drafts to review first)</label>}
+              {canPublish && <label className="flex items-center gap-2 pt-2"><input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} />Publish these pages now (uncheck to save them as drafts to review first)</label>}
             </Card>
             {error && <Notice tone="red">{error}</Notice>}
           </div>

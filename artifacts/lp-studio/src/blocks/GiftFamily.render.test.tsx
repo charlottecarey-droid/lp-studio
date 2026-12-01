@@ -355,12 +355,12 @@ describe("gift-hero — optional envelope intro", () => {
 });
 
 describe("bulk-page personalization — personal note and form pre-fill", () => {
-  it.each(["classic", "atelier"])("%s: a rep's own note replaces the template note; blank or unresolved keeps it", (layout) => {
+  it.each(["classic", "atelier"])("%s: a rep's own note is added under the template note; blank or unresolved adds nothing", (layout) => {
     const base = { ...defaultsFor("gift-note"), layout, body: "Working with you this year has been a highlight." };
     const withNote = render(BlockGiftNote as never, { ...base, personalNote: "Great seeing you in Austin!" }, true);
     expect(withNote).toContain('data-gift-personal-note="true"');
     expect(withNote).toContain("Great seeing you in Austin!");
-    expect(withNote).not.toContain("has been a highlight");
+    expect(withNote).toContain("has been a highlight");
     for (const personalNote of ["", "  ", "{{personal_note}}"]) {
       const kept = render(BlockGiftNote as never, { ...base, personalNote }, true);
       expect(kept).not.toContain("data-gift-personal-note");

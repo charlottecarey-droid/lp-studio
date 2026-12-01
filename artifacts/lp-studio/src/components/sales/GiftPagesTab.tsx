@@ -1,0 +1,118 @@
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "wouter";
+import { Check, Copy, ExternalLink, Loader2, Pencil } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
+import { useAuth, resolveEffectiveMicrositeDomain } from "@/context/AuthContext";
+import { getLpPageUrl } from "@/lib/utils";
+
+interface GiftPageRow {
+  id: number; slug: string; title: string; status: string; createdBy: string | null;
+  createdAt: string; updatedAt: string; orders: number; url?: string;
+}
+
+const STATUS_STYLE: Record<string, string> = {
+  published: "bg-emerald-100 text-emerald-800",
+  draft: "bg-amber-100 text-amber-800",
+  pending_review: "bg-blue-100 text-blue-800",
+};
+const statusLabel = (s: string) => (s === "pending_review" ? "In review" : s.charAt(0).toUpperCase() + s.slice(1));
+
+/** Every page the gifting wizard made, with its status, so a rep can see what is live and what still needs publishing. */
+export function GiftPagesTab() {
+  const { user, domainContext } = useAuth();
+  const [rows, setRows] = useState<GiftPageRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string>("all");
+  const [onlyMine, setOnlyMine] = useState(true);
+  const [copied, setCopied] = useState<number | null>(null);
+  const [publishing, setPublishing] = useState(false);
+  const [reload, setReload] = useState(0);
+  const me = (user?.email ?? "").toLowerCase();
+  const domain = resolveEffectiveMicrositeDomain(domainContext, user);
+
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/lp/programmatic/gift-pages")
+      .then(async (r) => { if (!r.ok) throw new Error(); return (await r.json()) as GiftPageRow[]; })
+      .then((d) => { if (alive) { setRows(d); setError(null); } })
+      .catch(() => { if (alive) setError("Couldn't load the gift pages."); });
+    return () => { alive = false; };
+  }, [reload]);
+
+  const linkOf = (r: GiftPageRow) => r.url ?? getLpPageUrl(r.slug, domain ?? null, typeof window !== "undefined" ? window.location.host : "");
+  const visible = useMemo(() => (rows ?? []).filter((r) =>
+    (status === "all" || r.status === status) && (!onlyMine || (r.createdBy ?? "").toLowerCase() === me),
+  ), [rows, status, onlyMine, me]);
+  const counts = useMemo(() => {
+    const base = (rows ?? []).filter((r) => !onlyMine || (r.createdBy ?? "").toLowerCase() === me);
+    const c: Record<string, number> = { all: base.length };
+    for (const r of base) c[r.status] = (c[r.status] ?? 0) + 1;
+    return c;
+  }, [rows, onlyMine, me]);
+  const drafts = visible.filter((r) => r.status === "draft");
+
+  const publishDrafts = async () => {
+    setPublishing(true);
+    try {
+      const r = await fetch("/api/lp/programmatic/publish-pages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pageIds: drafts.map((d) => d.id) }) });
+      if (!r.ok) throw new Error();
+      setReload((n) => n + 1);
+    } catch { setError("Couldn't publish those pages. Open them in the builder to publish."); }
+    finally { setPublishing(false); }
+  };
+
+  if (!rows && !error) return <div className="flex justify-center py-10"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1.5 text-sm">
+          {(["all", "published", "draft", "pending_review"] as const).filter((s) => s === "all" || (counts[s] ?? 0) > 0).map((s) => (
+            <button key={s} type="button" onClick={() => setStatus(s)}
+              className={cn("rounded-full border px-3 py-1 transition-colors", status === s ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}>
+              {s === "all" ? "All" : statusLabel(s)} <span className="opacity-70">{counts[s] ?? 0}</span>
+            </button>
+          ))}
+        </div>
+        <label className="flex items-center gap-2 text-sm text-muted-foreground">
+          <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} /> Only mine
+        </label>
+      </div>
+      {error && <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
+      {drafts.length > 0 && (
+        <div className="flex items-center justify-between gap-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <span>{drafts.length} {drafts.length === 1 ? "page is a draft" : "pages are drafts"}: recipients see "not found" until they're published.</span>
+          <Button size="sm" variant="outline" disabled={publishing} onClick={() => void publishDrafts()}>{publishing ? "Publishing…" : "Publish drafts"}</Button>
+        </div>
+      )}
+      {visible.length === 0 ? (
+        <Card className="px-4 py-10 text-center text-sm text-muted-foreground">No gift pages yet. Pages you build in "Send gifts" show up here.</Card>
+      ) : (
+        <Card className="divide-y">
+          {visible.map((r) => (
+            <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="truncate text-sm font-medium">{r.title}</span>
+                  <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium", STATUS_STYLE[r.status] ?? "bg-muted text-muted-foreground")}>{statusLabel(r.status)}</span>
+                </div>
+                <div className="truncate text-xs text-muted-foreground">
+                  {new Date(r.createdAt).toLocaleDateString()} · {r.createdBy ?? "unknown"} · {r.orders === 0 ? "no order yet" : `${r.orders} order${r.orders === 1 ? "" : "s"}`}
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <Button size="sm" variant="outline" className="gap-1.5" onClick={() => { void navigator.clipboard?.writeText(linkOf(r)); setCopied(r.id); setTimeout(() => setCopied(null), 1500); }}>
+                  {copied === r.id ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}{copied === r.id ? "Copied" : "Copy link"}
+                </Button>
+                <Link href={`/builder/${r.id}`}><Button size="sm" variant="outline" className="gap-1.5"><Pencil className="h-3.5 w-3.5" />Edit</Button></Link>
+                {r.status === "published" && <a href={linkOf(r)} target="_blank" rel="noreferrer" aria-label="Open page"><ExternalLink className="h-4 w-4 text-muted-foreground" /></a>}
+              </div>
+            </div>
+          ))}
+        </Card>
+      )}
+    </div>
+  );
+}

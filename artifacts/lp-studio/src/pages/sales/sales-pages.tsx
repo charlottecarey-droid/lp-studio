@@ -1178,6 +1178,13 @@ export default function SalesPages() {
                             <td className="px-3 py-3 whitespace-nowrap">
                               <div className="flex items-center justify-end gap-0.5" onClick={(e) => e.stopPropagation()}>
                                 <Button
+                                  asChild variant="ghost" size="icon"
+                                  className="h-7 w-7 rounded-md text-muted-foreground/40 hover:text-foreground"
+                                  title="Edit this page in the builder"
+                                >
+                                  <Link href={`/builder/${row.pageId}`} aria-label="Edit page"><Pencil className="w-3.5 h-3.5" /></Link>
+                                </Button>
+                                <Button
                                   variant="ghost" size="icon"
                                   className={`h-7 w-7 rounded-md ${mineSubbed ? "text-primary" : "text-muted-foreground/40 hover:text-foreground"}`}
                                   title={mineSubbed ? "You get visit alerts for this page — click to unsubscribe" : "Alert me when someone views this page"}

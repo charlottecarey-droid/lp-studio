@@ -1,8 +1,8 @@
 // Programmatic Pages — DTR variables from real pages + bulk cloning
 import { Router } from "express";
 import { db } from "@workspace/db";
-import { lpPagesTable } from "@workspace/db";
-import { eq, and, inArray } from "drizzle-orm";
+import { lpPagesTable, lpLeadsTable, salesHotlinksTable } from "@workspace/db";
+import { eq, and, inArray, sql, desc } from "drizzle-orm";
 import { getTenantId } from "../../middleware/requireAuth";
 import { requirePlanFeature } from "../../middleware/requirePlanFeature";
 import { userCanPublish } from "./pages";
@@ -231,6 +231,55 @@ router.get("/lp/programmatic/gift-sources", async (req, res): Promise<void> => {
     res.json(out);
   } catch (err) {
     console.error("GET /lp/programmatic/gift-sources error:", err);
+    res.status(500).json({ error: "Failed to load gift pages" });
+  }
+});
+
+// GET /lp/programmatic/gift-pages — every page the gifting wizard (or a gift
+// bulk run) made for this tenant, newest first, with its status, who made it,
+// how many orders came in and its private link. Source/template pages excluded.
+router.get("/lp/programmatic/gift-pages", async (req, res): Promise<void> => {
+  try {
+    const tenantId = getTenantId(req, res);
+    if (tenantId === null) return;
+    const rows = await db
+      .select({
+        id: lpPagesTable.id, slug: lpPagesTable.slug, title: lpPagesTable.title, status: lpPagesTable.status,
+        createdBy: lpPagesTable.createdBy, createdAt: lpPagesTable.createdAt, updatedAt: lpPagesTable.updatedAt,
+      })
+      .from(lpPagesTable)
+      .where(and(
+        eq(lpPagesTable.tenantId, tenantId),
+        eq(lpPagesTable.isTemplate, false),
+        sql`${lpPagesTable.blocks}::text like '%"gift-form"%'`,
+        sql`${lpPagesTable.slug} not in (${sql.join(Object.values(GIFT_SOURCE_SLUGS).map((v) => sql`${v}`), sql`, `)})`,
+      ))
+      .orderBy(desc(lpPagesTable.createdAt))
+      .limit(1000);
+    const ids = rows.map((r) => r.id);
+    const orders = new Map<number, number>();
+    const tokens = new Map<number, string>();
+    if (ids.length) {
+      const counts = await db
+        .select({ pageId: lpLeadsTable.pageId, n: sql<number>`count(*)::int` })
+        .from(lpLeadsTable)
+        .where(and(eq(lpLeadsTable.tenantId, tenantId), inArray(lpLeadsTable.pageId, ids)))
+        .groupBy(lpLeadsTable.pageId);
+      for (const c of counts) orders.set(c.pageId, c.n);
+      const links = await db
+        .select({ pageId: salesHotlinksTable.pageId, token: salesHotlinksTable.token })
+        .from(salesHotlinksTable)
+        .where(and(eq(salesHotlinksTable.tenantId, tenantId), inArray(salesHotlinksTable.pageId, ids)));
+      for (const l of links) if (l.pageId != null && !tokens.has(l.pageId)) tokens.set(l.pageId, l.token);
+    }
+    const origin = await getTenantOutboundOrigin(tenantId, req).catch(() => "");
+    res.json(rows.map((r) => ({
+      ...r,
+      orders: orders.get(r.id) ?? 0,
+      url: tokens.has(r.id) && origin ? `${origin}/p/${tokens.get(r.id)}` : undefined,
+    })));
+  } catch (err) {
+    console.error("GET /lp/programmatic/gift-pages error:", err);
     res.status(500).json({ error: "Failed to load gift pages" });
   }
 });

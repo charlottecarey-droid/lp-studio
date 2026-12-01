@@ -6,7 +6,7 @@ import {
   Globe, Zap, Mail, PenTool, Flame, Thermometer,
   AlertCircle, ArrowUpRight, Contact, Sparkles,
   ChevronDown, SlidersHorizontal, X,
-  Brain, Search,
+  Brain, Search, Gift,
 } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
@@ -362,6 +362,26 @@ export default function SalesDashboard() {
             <BriefingPickerButton accounts={accounts} />
           </div>
         </div>
+
+        {/* ── Holiday gifting banner ─────────────────────────────────── */}
+        <Link href="/sales/gifting">
+          <div
+            data-testid="gifting-banner"
+            className="group relative overflow-hidden rounded-2xl border border-emerald-900/20 bg-gradient-to-br from-emerald-950 via-emerald-900 to-emerald-800 text-white px-6 py-7 sm:px-8 sm:py-9 cursor-pointer shadow-sm hover:shadow-lg transition-shadow"
+          >
+            <Gift className="absolute -right-4 -bottom-6 w-40 h-40 text-white/10 rotate-12 pointer-events-none" aria-hidden />
+            <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+              <div className="max-w-xl">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-200/80">Holiday gifting</div>
+                <h2 className="mt-1.5 text-2xl sm:text-3xl font-bold leading-tight">Send your customers a holiday gift</h2>
+                <p className="mt-2 text-sm text-emerald-50/80">Pick a gift, add a personal note, and get a private page for every recipient in minutes.</p>
+              </div>
+              <span className="inline-flex items-center gap-2 self-start sm:self-auto rounded-full bg-white text-emerald-950 px-5 py-2.5 text-sm font-semibold shrink-0 group-hover:bg-emerald-50 transition-colors">
+                Start gifting <ArrowUpRight className="w-4 h-4" />
+              </span>
+            </div>
+          </div>
+        </Link>
 
         {/* ── Sales assistant — "what would you like to do today?" ────── */}
         <SalesAssistantBar />
