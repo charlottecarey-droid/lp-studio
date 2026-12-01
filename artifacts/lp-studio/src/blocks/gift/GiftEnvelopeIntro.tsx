@@ -144,8 +144,9 @@ export function GiftEnvelopeIntro({ props, brand, onCtaClick }: { props: GiftHer
   const front = props.cardFront || "Happy holidays";
 
   // The card's content: the note when there is one, else the hero copy.
+  // A rep's own note replaces the template's body paragraph (same rule as the note block).
   const card: GiftNoteContent = note && (note.body || note.headline)
-    ? note
+    ? { ...note, body: note.personalNote ? "" : note.body }
     : { kicker: props.kicker, headline: props.headline, body: props.subheadline };
 
   const isOpen = phase === "open";

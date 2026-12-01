@@ -88,9 +88,11 @@ export function ownNoteOf(personalNote?: string): string {
 
 export function BlockGiftNote(p: Props) {
   const isEditor = !!p.onFieldChange;
-  // A rep's own note is ADDED under the template's note; it never replaces it.
+  // On the live page a rep's own note REPLACES the template's note rather
+  // than stacking under it; the builder keeps showing both so the template
+  // copy stays editable next to the token.
   const own = ownNoteOf(p.props.personalNote);
-  const props: GiftNoteBlockProps = isEditor ? p.props : { ...p.props, personalNote: own };
+  const props: GiftNoteBlockProps = isEditor ? p.props : { ...p.props, body: own ? "" : p.props.body, personalNote: own };
   const { kicker, headline, greeting, body, personalNote, signoff, signature, repTitle, repPhotoUrl, calendarUrl, calendarText } = props;
   useRegisterGiftNote({ kicker, headline, greeting, body, personalNote, signoff, signature, repTitle, repPhotoUrl, calendarUrl, calendarText });
   const { envelopeActive } = useGiftNoteStore();
