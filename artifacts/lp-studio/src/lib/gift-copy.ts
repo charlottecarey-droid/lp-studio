@@ -53,6 +53,20 @@ export function adaptHeroCopy<T extends Record<string, unknown>>(props: T, remai
   return out as T;
 }
 
+type GiftOptionLike = { name?: unknown; imageUrl?: unknown; imageAlt?: unknown; fit?: unknown };
+
+/**
+ * The hero's big photo for a set of gifts: null when `current` already is one
+ * of the gifts' photos (or no gift has a photo), else the first gift that has
+ * one, as the hero props to set.
+ */
+export function heroPhotoForGifts(options: unknown[], current: unknown): { heroImageUrl: string; heroImageAlt: string; heroImageFit: string } | null {
+  const gifts = (options as GiftOptionLike[]).filter((o) => o && typeof o.imageUrl === "string" && o.imageUrl);
+  if (gifts.length === 0 || gifts.some((o) => o.imageUrl === current)) return null;
+  const g = gifts[0];
+  return { heroImageUrl: String(g.imageUrl), heroImageAlt: String(g.imageAlt || g.name || ""), heroImageFit: g.fit === "cover" ? "cover" : "contain" };
+}
+
 /** The picker's header when there is a choice (what a single-gift page goes back to). */
 export const MULTI_GIFT_PICKER_COPY = {
   kicker: "Choose one",
@@ -125,6 +139,13 @@ export function setGiftOptionsOnPage<T extends AnyBlock>(
   if (!picker) return blocks;
   const before = Array.isArray(asProps(picker).options) ? (asProps(picker).options as unknown[]).length : 0;
   let next = blocks.map((b) => (b === picker ? { ...b, props: { ...asProps(b), options } } : b));
+  // A hero photo that showed one of this page's gifts follows the gifts: if that gift is gone, show one that is offered.
+  const oldPhotos = (Array.isArray(asProps(picker).options) ? (asProps(picker).options as GiftOptionLike[]) : []).map((o) => o?.imageUrl).filter(Boolean);
+  next = next.map((b) => {
+    if (b.type !== "gift-hero" || !oldPhotos.includes(asProps(b).heroImageUrl)) return b;
+    const photo = heroPhotoForGifts(options, asProps(b).heroImageUrl);
+    return photo ? { ...b, props: { ...asProps(b), ...photo } } : b;
+  });
   if (options.length !== before) next = recountGiftBlocks(next, options.length);
   if (form?.sizeOptions?.length) {
     next = next.map((b) => {

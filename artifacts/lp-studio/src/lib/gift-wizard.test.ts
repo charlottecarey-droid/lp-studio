@@ -216,3 +216,21 @@ describe("change gifts on an existing page", () => {
     expect(changeGiftsOnPage([page[4]], sources, gifts, "premium")).toBeNull();
   });
 });
+
+describe("wizard: the hero's big photo is one of the picked gifts", () => {
+  const tier = (names: string[], hero: string) => ({
+    "gift-hero": { headline: "Pick the gift", heroImageUrl: hero },
+    "gift-picker": { options: names.map((name) => ({ name, imageUrl: `/${name}.webp` })) },
+    "gift-form": {},
+  });
+  const sources = { swag: { blocks: tier(["Sweater", "Windbreaker", "Hoodie"], "/Windbreaker.webp") }, mid: { blocks: tier(["Trio"], "/Trio.webp") } };
+  const gifts = allGifts(sources);
+  const pick = (...names: string[]) => gifts.filter((g) => names.includes(g.name));
+  it("a single swag gift shows that gift, not the swag page's own hero photo", () => {
+    expect(composeSource(sources, pick("Hoodie"), "swag")["gift-hero"]).toMatchObject({ heroImageUrl: "/Hoodie.webp", heroImageAlt: "Hoodie", heroImageFit: "contain" });
+  });
+  it("keeps the base page's photo when that gift is offered; prefers a base-tier gift otherwise", () => {
+    expect(composeSource(sources, pick("Windbreaker", "Hoodie"), "swag")["gift-hero"].heroImageUrl).toBe("/Windbreaker.webp");
+    expect(composeSource(sources, pick("Trio", "Hoodie"), "swag")["gift-hero"].heroImageUrl).toBe("/Hoodie.webp");
+  });
+});

@@ -8,7 +8,7 @@
  */
 import { parseBulkCsv, slugify, toCsv } from "@/lib/csv";
 import { buildEmailPreviewHtml } from "@/lib/email-preview";
-import { fixCountCopy } from "@/lib/gift-copy";
+import { fixCountCopy, heroPhotoForGifts } from "@/lib/gift-copy";
 
 export { fixCountCopy };
 
@@ -179,6 +179,9 @@ export function composeSource(
     out["gift-picker"] = { ...out["gift-picker"], options: picked.map((g) => g.option), headline: fixCountCopy(out["gift-picker"].headline, n) };
   }
   if (out["gift-hero"]) {
+    // The big photo must be a gift this page offers: keep the base page's if it is one, else show a picked gift (the base tier's first).
+    const photo = heroPhotoForGifts([...picked.filter((g) => g.tier === baseTier), ...picked.filter((g) => g.tier !== baseTier)].map((g) => g.option), out["gift-hero"].heroImageUrl);
+    if (photo) Object.assign(out["gift-hero"], photo);
     for (const k of ["ctaText", "subheadline"]) out["gift-hero"][k] = fixCountCopy(out["gift-hero"][k], n);
     if (Array.isArray(out["gift-hero"].facts)) {
       out["gift-hero"].facts = (out["gift-hero"].facts as Array<{ label?: unknown }>).map((f) => ({ ...f, label: fixCountCopy(f.label, n) }));

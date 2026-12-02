@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fixCountCopy, recountGiftBlocks, setGiftOptionsOnPage, SINGLE_GIFT_PICKER_COPY } from "./gift-copy";
+import { fixCountCopy, heroPhotoForGifts, recountGiftBlocks, setGiftOptionsOnPage, SINGLE_GIFT_PICKER_COPY } from "./gift-copy";
 
 const page = (names: string[]) => [
   { id: "h", type: "gift-hero", props: { headline: "Wishing you a\nwonderful new year.", subheadline: "Choose one of three, tell us where to send it.", ctaText: "See the three gifts", chooseGiftText: "Choose your gift", facts: [{ label: "Three to choose from" }, { label: "No strings attached" }] } },
@@ -56,5 +56,24 @@ describe("removing and adding gifts in the builder", () => {
     const custom = [{ id: "p", type: "gift-picker", props: { headline: "Our favourites this year", options: opts(["A", "B", "C"]) } }];
     expect(props(setGiftOptionsOnPage(custom, "p", opts(["A", "B"])), "p").headline).toBe("Our favourites this year");
     expect(recountGiftBlocks(custom, 0)).toBe(custom);
+  });
+});
+
+describe("the hero's big photo is a gift the page offers", () => {
+  const gifts = [{ name: "Windbreaker", imageUrl: "/wind.webp" }, { name: "Hoodie", imageUrl: "/hoodie.webp", imageAlt: "Zip hoodie", fit: "cover" }];
+  it("keeps a photo that is one of the gifts, replaces one that is not", () => {
+    expect(heroPhotoForGifts(gifts, "/wind.webp")).toBeNull();
+    expect(heroPhotoForGifts([gifts[1]], "/wind.webp")).toEqual({ heroImageUrl: "/hoodie.webp", heroImageAlt: "Zip hoodie", heroImageFit: "cover" });
+    expect(heroPhotoForGifts([{ name: "No photo" }], "/wind.webp")).toBeNull();
+  });
+  it("builder: removing the gift in the hero photo swaps the photo; a custom hero photo is left alone", () => {
+    const pageWith = (hero: string) => [
+      { id: "h", type: "gift-hero", props: { heroImageUrl: hero } },
+      { id: "p", type: "gift-picker", props: { options: gifts } },
+    ];
+    const swapped = setGiftOptionsOnPage(pageWith("/wind.webp"), "p", [gifts[1]]);
+    expect(props(swapped, "h")).toMatchObject({ heroImageUrl: "/hoodie.webp", heroImageAlt: "Zip hoodie" });
+    const custom = setGiftOptionsOnPage(pageWith("/my-own-photo.webp"), "p", [gifts[1]]);
+    expect(props(custom, "h").heroImageUrl).toBe("/my-own-photo.webp");
   });
 });
