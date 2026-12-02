@@ -363,7 +363,7 @@ export default function SalesGifting() {
               <Notice tone="amber">The holiday gift pages (holiday-gifts-premium, -mid, -swag) aren't set up in this workspace.</Notice>
             ) : custom ? (
               <div className="space-y-5">
-                <button type="button" onClick={() => setCustom(false)} className="mx-auto block text-sm underline text-muted-foreground hover:text-foreground">← Back to the three sets</button>
+                <button type="button" onClick={() => { setCustom(false); setPicked(null); setBaseOverride(null); }} className="mx-auto block text-sm underline text-muted-foreground hover:text-foreground">← Back to the three sets</button>
                 {GIFT_TIERS.map((t) => {
                   const tierGifts = gifts.filter((g) => g.tier === t.id);
                   if (tierGifts.length === 0) return null;
@@ -430,7 +430,7 @@ export default function SalesGifting() {
                   })}
                 </div>
                 <div className="text-center">
-                  <Button type="button" variant="outline" onClick={() => setCustom(true)} className="gap-2 rounded-full px-6"><Gift className="h-4 w-4" />Build your own collection</Button>
+                  <Button type="button" variant="outline" onClick={() => { setCustom(true); setPicked([]); setBaseOverride(null); }} className="gap-2 rounded-full px-6"><Gift className="h-4 w-4" />Build your own collection</Button>
                 </div>
               </div>
             )}
@@ -463,8 +463,8 @@ export default function SalesGifting() {
               </div>
             </div>
             <Choice<GiftAudience> label="Who is it for?" value={audience} onChange={setAudience} options={[
-              { value: "prospect", title: "Prospect", hint: "“A small thank-you, no strings attached.” No follow-up required." },
-              { value: "customer", title: "Customer", hint: "“Thank you for a great year.” Your rep follows up with tracking." },
+              { value: "prospect", title: "Prospect", hint: "A small thank-you, no strings attached. No follow-up required." },
+              { value: "customer", title: "Customer", hint: "A thank-you for the year. Your rep follows up with tracking." },
             ]} />
             <Choice<string> label="Opening" value={envelope ? "yes" : "no"} onChange={(v) => setEnvelope(v === "yes")} options={[
               { value: "yes", title: "Envelope", hint: "They open an animated envelope to reveal the card first." },

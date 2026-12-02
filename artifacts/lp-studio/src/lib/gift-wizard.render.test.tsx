@@ -19,7 +19,7 @@ describe("gift preview props", () => {
       const props = resolvePreviewTokens({ ...hero, envelopeIntro: false });
       expect(JSON.stringify(props)).not.toContain("{{");
       const html = renderToStaticMarkup(createElement(StaticRenderContext.Provider, { value: true }, createElement(BlockGiftHero as never, { props, brand: DEFAULT_BRAND })));
-      expect(html).toContain("Pick the gift");
+      expect(html).toContain("wonderful new year.");
     }
   });
   it("turns {{x|fallback}} into the fallback", () => {

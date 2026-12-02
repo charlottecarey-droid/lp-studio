@@ -32,6 +32,9 @@ export type GiftSourceBlocks = Record<string, GiftBlockProps>;
 
 export interface GiftChoices { tier: GiftTierId | "custom"; audience: GiftAudience; layout: GiftLayoutChoice; envelope: boolean }
 
+/** The headline that opens every gift page: the hero's, and the envelope card's when the page opens on an envelope. */
+export const GIFT_HEADLINE = "Wishing you a\nwonderful new year.";
+
 const PROSPECT_COPY: Record<string, GiftBlockProps> = {
   "gift-hero": {
     kicker: "A holiday thank-you from Dandy",
@@ -48,7 +51,7 @@ const PROSPECT_COPY: Record<string, GiftBlockProps> = {
   },
   "gift-note": {
     kicker: "A note from your Dandy rep",
-    headline: "Wishing you a\nwonderful new year.",
+    headline: GIFT_HEADLINE,
     body: "I'm sending this as a small thank-you for your commitment to the industry and a reflection of how Dandy thinks about supporting DSOs: consistency across locations, quality at every touchpoint, and long-term value over quick wins.\n\nNo follow-up required. Just wishing you the best as we wrap up 2026 and head into the new year.",
     signoff: "Happy holidays to you and yours,",
     calendarText: "If you ever want to compare notes, here's my calendar",
@@ -97,6 +100,8 @@ export function buildGiftProps(source: GiftSourceBlocks, c: GiftChoices): Record
       p.layout = "classic";
     }
     if (type === "gift-hero") {
+      // One headline at the top of every gift page, whatever the audience, layout or gift count.
+      p.headline = GIFT_HEADLINE;
       p.envelopeIntro = c.envelope;
       p.tagTo = "To {{first_name|you}}";
       p.tagFrom = "From {{rep_first_name|Dandy}}";
@@ -111,12 +116,15 @@ export function buildGiftProps(source: GiftSourceBlocks, c: GiftChoices): Record
       });
     }
     if (type === "gift-note") {
+      // The envelope's card opens the page with the note's headline, so it carries the page headline there.
+      if (c.envelope) p.headline = GIFT_HEADLINE;
       Object.assign(p, {
         greeting: "Hi {{first_name|there}},", personalNote: "{{personal_note}}",
         signature: "{{rep_name|Your Dandy rep}}", repTitle: "{{rep_title}}", calendarUrl: "{{rep_calendar}}",
         // No thumbnail by the name: bulk-generate puts the rep's headshot in the card's big picture
-        // (imageUrl) per page, and keeps the source page's image when the rep has no headshot.
-        repPhotoUrl: "",
+        // (imageUrl) per page. The source page's picture is someone's headshot, so it is cleared
+        // here: a rep with no headshot gets no picture rather than another person's face.
+        repPhotoUrl: "", imageUrl: "", imageAlt: "",
         calendarText: p.calendarText || "Grab time on my calendar",
       });
     }

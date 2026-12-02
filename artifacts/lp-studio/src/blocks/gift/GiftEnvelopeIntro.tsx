@@ -320,6 +320,9 @@ export function GiftEnvelopeIntro({ props, brand, onCtaClick }: { props: GiftHer
                   {card?.greeting && <p className="text-[17px] font-medium">{card.greeting}</p>}
                   {card?.body && <p className="max-w-[52ch] whitespace-pre-line text-[16px] leading-[1.7]" style={{ color: look.cardMuted }}>{card.body}</p>}
                   {card?.personalNote && <p className="max-w-[52ch] whitespace-pre-line text-[16px] leading-[1.7]" data-gift-personal-note="true">{card.personalNote}</p>}
+                  {/* The note block is hidden while the envelope shows its letter, so its picture (the rep's headshot) rides here. */}
+                  <div className="flex w-full items-end justify-between gap-6">
+                  <div className="flex min-w-0 flex-col items-start gap-5">
                   {(card?.signoff || card?.signature) && (
                     <div className="mt-1 flex flex-col gap-1">
                       {card.signoff && <p className="text-[12px] font-medium uppercase tracking-[0.24em]" style={{ color: look.cardMuted }}>{card.signoff}</p>}
@@ -339,6 +342,15 @@ export function GiftEnvelopeIntro({ props, brand, onCtaClick }: { props: GiftHer
                     isEditor={false}
                     className="mt-1"
                   />
+                  </div>
+                  {card?.imageUrl && (
+                    <div data-gift-card-photo="true" className={cn("w-[104px] shrink-0 bg-white p-1.5 pb-4 sm:w-[128px] sm:p-2 sm:pb-6", !look.atelier && "rotate-[3deg] rounded-md")} style={{ boxShadow: "0 18px 30px -20px rgba(0,0,0,0.55), 0 0 0 1px rgba(0,0,0,0.06)" }}>
+                      <div className={cn("overflow-hidden", !look.atelier && "rounded-sm")} style={{ aspectRatio: "4 / 5", background: look.cardLine }}>
+                        <img src={card.imageUrl} alt={card.imageAlt ?? ""} className="h-full w-full object-cover" />
+                      </div>
+                    </div>
+                  )}
+                  </div>
                 </div>
               </article>
               <div className="flex flex-col items-center gap-3">

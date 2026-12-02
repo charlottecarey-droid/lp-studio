@@ -11,11 +11,12 @@ const source = {
 describe("buildGiftProps", () => {
   it("customer + classic keeps the source copy and adds personalisation tokens", () => {
     const out = buildGiftProps(source, { tier: "premium", audience: "customer", layout: "classic", envelope: false });
-    expect(out["gift-hero"].headline).toBe("Pick the gift");
+    expect(out["gift-hero"].headline).toBe("Wishing you a\nwonderful new year.");
     expect(out["gift-hero"].envelopeIntro).toBe(false);
     expect(out["gift-hero"].tagFrom).toBe("From {{rep_first_name|Dandy}}");
     expect(out["gift-note"].signature).toBe("{{rep_name|Your Dandy rep}}");
     expect(out["gift-note"].personalNote).toBe("{{personal_note}}");
+    expect(buildGiftProps({ ...source, "gift-note": { ...source["gift-note"], imageUrl: "/someone-else.jpg", imageAlt: "Someone" } }, { tier: "premium", audience: "customer", layout: "classic", envelope: false })["gift-note"]).toMatchObject({ imageUrl: "", imageAlt: "" });
     expect(out["gift-form"].repEmail).toBe("{{rep_email}}");
     expect(out["gift-form"].source).toBe("holiday-gift-customer");
     expect(out["gift-picker"].options).toEqual(source["gift-picker"].options);
@@ -23,7 +24,7 @@ describe("buildGiftProps", () => {
   });
   it("prospect + atelier + envelope", () => {
     const out = buildGiftProps(source, { tier: "swag", audience: "prospect", layout: "atelier", envelope: true });
-    expect(out["gift-hero"].headline).toBe("A small thank-you,\nno strings attached.");
+    expect(out["gift-hero"].headline).toBe("Wishing you a\nwonderful new year.");
     expect(out["gift-hero"].envelopeIntro).toBe(true);
     expect(out["gift-hero"].kicker).toBe("The 2026 holiday collection");
     for (const t of Object.keys(out)) expect(out[t].layout).toBe("atelier");
@@ -31,7 +32,14 @@ describe("buildGiftProps", () => {
     expect(out["gift-form"].source).toBe("holiday-swag-prospect");
     expect(out["gift-note"].headline).toBe("Wishing you a\nwonderful new year.");
   });
-  it("atelier customer note headline", () => {
+  it("every page opens on the same headline: the hero's, and the envelope card's (the note) when there is an envelope", () => {
+    const H = "Wishing you a\nwonderful new year.";
+    for (const audience of ["customer", "prospect"] as const) for (const layout of ["classic", "atelier"] as const) for (const envelope of [false, true]) {
+      const out = buildGiftProps(source, { tier: "mid", audience, layout, envelope });
+      expect(out["gift-hero"].headline).toBe(H);
+      if (envelope) expect(out["gift-note"].headline).toBe(H);
+    }
+    expect(buildGiftProps(source, { tier: "mid", audience: "customer", layout: "classic", envelope: false })["gift-note"].headline).toBe("Thank you for a great year.");
     expect(buildGiftProps(source, { tier: "mid", audience: "customer", layout: "atelier", envelope: false })["gift-note"].headline).toBe("Thank you for\na wonderful year.");
   });
   it("labels sources and lists gift names", () => {
@@ -189,7 +197,7 @@ describe("change gifts on an existing page", () => {
   it("swaps the gifts, keeps audience, layout, envelope, rep and note", () => {
     const out = changeGiftsOnPage(page, sources, gifts.filter((g) => g.tier === "swag"), "swag")!;
     expect((props(out, "gift-picker").options as Array<{ name: string }>).map((o) => o.name)).toEqual(["Hoodie", "Cap"]);
-    expect(props(out, "gift-hero")).toMatchObject({ imageUrl: "/swag.jpg", layout: "atelier", envelopeIntro: true, headline: "A small thank-you,\nno strings attached." });
+    expect(props(out, "gift-hero")).toMatchObject({ imageUrl: "/swag.jpg", layout: "atelier", envelopeIntro: true, headline: "Wishing you a\nwonderful new year." });
     expect(props(out, "gift-form")).toMatchObject({ source: "holiday-swag-prospect", sentBy: "Dan MacAdam", repEmail: "dan@dandy.com", formId: 4165, sizeOptions: ["S", "M"], layout: "atelier" });
     expect(out[3]).toBe(page[3]); // the note is untouched
     expect(out[4]).toBe(page[4]);

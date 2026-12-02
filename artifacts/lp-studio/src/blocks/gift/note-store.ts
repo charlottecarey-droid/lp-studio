@@ -19,6 +19,9 @@ export interface GiftNoteContent {
   signature?: string;
   repTitle?: string;
   repPhotoUrl?: string;
+  /** The note's big picture (the rep's headshot on wizard-made pages). */
+  imageUrl?: string;
+  imageAlt?: string;
   calendarUrl?: string;
   calendarText?: string;
 }
