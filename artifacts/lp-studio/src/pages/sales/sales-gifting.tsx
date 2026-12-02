@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, CheckCircle2, Copy, Download, Gift, Loader2, Upload, AlertCircle, ExternalLink } from "lucide-react";
+import { Link } from "wouter";
+import { Check, CheckCircle2, Copy, Download, Gift, Loader2, Pencil, Upload, AlertCircle, ExternalLink } from "lucide-react";
 import { SalesLayout } from "@/components/layout/sales-layout";
 import { SalesPageHeader } from "@/components/sales/sales-page-header";
 import { GiftPagePreview } from "@/components/sales/GiftPagePreview";
@@ -265,7 +266,7 @@ export default function SalesGifting() {
     return (
       <SalesLayout>
         <div className="mx-auto w-full max-w-3xl space-y-6 py-4 sm:py-8">
-          <SalesPageHeader title="Your gift pages are ready" description={`${data.pagesGenerated} page${data.pagesGenerated === 1 ? "" : "s"} created${data.failed.length ? `, ${data.failed.length} failed` : ""}.`} actions={<>{canPublish && data.created.some((c) => c.status !== "published") && <Button onClick={publishAll} disabled={publishing} className="gap-1.5">{publishing && <Loader2 className="w-4 h-4 animate-spin" />}Publish all</Button>}<Button variant="outline" onClick={linksCsv} className="gap-1.5"><Download className="w-4 h-4" />Download links (CSV)</Button><Button onClick={reset}>Start another</Button></>} />
+          <SalesPageHeader title="Your gift pages are ready" description={`${data.pagesGenerated} page${data.pagesGenerated === 1 ? "" : "s"} created${data.failed.length ? `, ${data.failed.length} failed` : ""}.`} actions={<>{canPublish && data.created.some((c) => c.status !== "published") && <Button onClick={publishAll} disabled={publishing} className="gap-1.5">{publishing && <Loader2 className="w-4 h-4 animate-spin" />}Publish all</Button>}<Button variant="outline" onClick={linksCsv} className="gap-1.5"><Download className="w-4 h-4" />Download links (CSV)</Button><Button variant="outline" onClick={() => { reset(); setView("pages"); }} className="gap-1.5"><Gift className="w-4 h-4" />See my gift pages</Button><Button onClick={reset}>Start another</Button></>} />
           {publishMsg && <Notice tone="blue">{publishMsg}</Notice>}
           <p className="text-xs leading-relaxed text-muted-foreground">
             <span className="font-medium text-foreground">Email preview</span> copies a clickable picture of the page. The send icon does the same and opens a draft to the recipient in {mailClient === "gmail" ? "Gmail" : "your email app"}: click into the message and paste (⌘V). The picture opens their private link.
@@ -279,12 +280,19 @@ export default function SalesGifting() {
           <Card className="divide-y">
             {data.created.map((c) => {
               const v = result.rows[c.index]?.variables ?? {};
+              // A live page opens for real; a draft's link is "not found", so it opens in the builder instead.
+              const live = c.status === "published";
+              const label = (
+                <>
+                  <div className="text-sm font-medium truncate group-hover:underline">{[v.first_name, v.last_name].filter(Boolean).join(" ") || c.slug}{v.company ? ` · ${v.company}` : ""}</div>
+                  <div className="text-xs text-muted-foreground truncate">{linkOf(c)}</div>
+                </>
+              );
               return (
                 <div key={c.slug} className="flex items-center justify-between gap-3 px-4 py-3">
-                  <div className="min-w-0">
-                    <div className="text-sm font-medium truncate">{[v.first_name, v.last_name].filter(Boolean).join(" ") || c.slug}{v.company ? ` · ${v.company}` : ""}</div>
-                    <div className="text-xs text-muted-foreground truncate">{linkOf(c)}</div>
-                  </div>
+                  {live
+                    ? <a href={linkOf(c)} target="_blank" rel="noreferrer" title="Open the live page" className="group min-w-0">{label}</a>
+                    : <Link href={`/builder/${c.id}`} title="Open in the builder" className="group min-w-0">{label}</Link>}
                   <div className="flex items-center gap-2 shrink-0">
                     <span className="text-xs text-muted-foreground">{c.status ?? "draft"}</span>
                     <Button size="sm" variant="outline" onClick={() => navigator.clipboard?.writeText(linkOf(c))}>Copy link</Button>
@@ -298,7 +306,9 @@ export default function SalesGifting() {
                       email={v.email}
                       onCompose={(target) => void copyPreview({ key: `p${c.id}`, pageId: c.id, pageUrl: linkOf(c), title: GIFT_EMAIL_TITLE, compose: { target, to: v.email, firstName: v.first_name } })}
                     />
-                    <a href={linkOf(c)} target="_blank" rel="noreferrer" aria-label="Open page"><ExternalLink className="w-4 h-4 text-muted-foreground" /></a>
+                    {live
+                      ? <a href={linkOf(c)} target="_blank" rel="noreferrer" aria-label="Open page"><ExternalLink className="w-4 h-4 text-muted-foreground" /></a>
+                      : <Link href={`/builder/${c.id}`} aria-label="Open in the builder"><Pencil className="w-4 h-4 text-muted-foreground" /></Link>}
                   </div>
                 </div>
               );
