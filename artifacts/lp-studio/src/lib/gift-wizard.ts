@@ -214,6 +214,61 @@ export function majorityTier(picked: PickableGift[]): GiftTierId {
   return best;
 }
 
+type PageBlock = { type?: unknown; props?: unknown };
+const propsOf = (blocks: unknown[], type: string): GiftBlockProps | undefined => {
+  const b = blocks.find((x) => !!x && typeof x === "object" && (x as PageBlock).type === type) as PageBlock | undefined;
+  return b?.props && typeof b.props === "object" ? (b.props as GiftBlockProps) : undefined;
+};
+
+/** Which pickable gifts an existing gift page offers now (matched by name), to pre-select "Change gifts". */
+export function pickedKeysOnPage(blocks: unknown[], gifts: PickableGift[]): string[] {
+  const opts = propsOf(blocks, "gift-picker")?.options;
+  const names = Array.isArray(opts) ? opts.map((o) => String((o as { name?: unknown })?.name ?? "").trim().toLowerCase()).filter(Boolean) : [];
+  const keys: string[] = [];
+  for (const n of names) {
+    const g = gifts.find((x) => x.name.trim().toLowerCase() === n && !keys.includes(x.key));
+    if (g) keys.push(g.key);
+  }
+  return keys;
+}
+
+/**
+ * "Change gifts" on a page the wizard already made: rebuild its hero, picker
+ * and form exactly as the wizard would for the newly picked gifts, keeping the
+ * page's own audience, layout and envelope. The note (the rep's words and
+ * headshot) is left alone, and the form keeps the rep it notifies. Null when
+ * the page has no gift picker or nothing is picked.
+ */
+export function changeGiftsOnPage(
+  blocks: unknown[],
+  sources: Partial<Record<GiftTierId, { blocks: GiftSourceBlocks }>>,
+  picked: PickableGift[],
+  baseTier: GiftTierId,
+): unknown[] | null {
+  if (picked.length === 0 || !propsOf(blocks, "gift-picker") || !sources[baseTier]) return null;
+  const hero = propsOf(blocks, "gift-hero");
+  const form = propsOf(blocks, "gift-form");
+  const tiers = new Set(picked.map((g) => g.tier));
+  const wholeTier = tiers.size === 1 && picked.length === allGifts(sources).filter((g) => g.tier === baseTier).length;
+  const next = buildGiftProps(composeSource(sources, picked, baseTier), {
+    tier: wholeTier ? baseTier : "custom",
+    audience: String(form?.source ?? "").endsWith("-prospect") ? "prospect" : "customer",
+    layout: (hero ?? form ?? {}).layout === "atelier" ? "atelier" : "classic",
+    envelope: hero?.envelopeIntro === true,
+  });
+  return blocks.map((b) => {
+    const block = b as PageBlock | null;
+    const type = typeof block?.type === "string" ? block.type : "";
+    if (!["gift-hero", "gift-picker", "gift-form"].includes(type) || !next[type]) return b;
+    const props = { ...next[type] };
+    if (type === "gift-form" && form) {
+      // Set per page when it was made: the rep on the order, and where the lead routes.
+      for (const k of ["sentBy", "repEmail", "formId"]) if (form[k] !== undefined && form[k] !== "") props[k] = form[k];
+    }
+    return { ...(block as object), props };
+  });
+}
+
 /** Gift names on the source page, for the tier cards. */
 export function giftNames(source: GiftSourceBlocks | undefined): string[] {
   const opts = source?.["gift-picker"]?.options;

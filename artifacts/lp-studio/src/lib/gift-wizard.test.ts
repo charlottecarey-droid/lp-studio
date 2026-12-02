@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLinksCsv, LINK_EXPORT_HEADER, planRepSave, allGifts, applyWizardDefaults, buildGiftProps, composeSource, fixCountCopy, majorityTier, giftNames, giftSourceLabel, manualRow, parseWizardCsv, wizardCsvTemplate } from "./gift-wizard";
+import { buildLinksCsv, LINK_EXPORT_HEADER, planRepSave, allGifts, applyWizardDefaults, changeGiftsOnPage, pickedKeysOnPage, buildGiftProps, composeSource, fixCountCopy, majorityTier, giftNames, giftSourceLabel, manualRow, parseWizardCsv, wizardCsvTemplate } from "./gift-wizard";
 
 const source = {
   "gift-hero": { headline: "Pick the gift", envelopeIntro: false, kicker: "Happy holidays from Dandy", tagFrom: "From your Dandy team" },
@@ -159,5 +159,51 @@ describe("links export", () => {
     const csv = buildLinksCsv([{ ...item, previewImage: "" }]);
     expect(csv).not.toContain("<img");
     expect(csv.trim().endsWith("https://x.com/p/abc123,,")).toBe(true);
+  });
+});
+
+describe("change gifts on an existing page", () => {
+  const tierBlocks = (names: string[], heroImage: string) => ({
+    "gift-hero": { headline: "Pick the gift", imageUrl: heroImage },
+    "gift-picker": { headline: "Choose one of three.", options: names.map((name) => ({ name })) },
+    "gift-form": { submitText: "Send my gift", formId: 4165, sizeOptions: ["S", "M"] },
+    "gift-note": { body: "Template note" },
+  });
+  const sources = { premium: { blocks: tierBlocks(["AirPods", "Ray-Bans"], "/premium.jpg") }, swag: { blocks: tierBlocks(["Hoodie", "Cap"], "/swag.jpg") } };
+  const gifts = allGifts(sources);
+  // A prospect Atelier page the wizard made for the whole premium set, then personalised for a rep.
+  const made = buildGiftProps(composeSource(sources, gifts.filter((g) => g.tier === "premium"), "premium"), { tier: "premium", audience: "prospect", layout: "atelier", envelope: true });
+  const page = [
+    { id: "h", type: "gift-hero", props: made["gift-hero"] },
+    { id: "p", type: "gift-picker", props: made["gift-picker"] },
+    { id: "f", type: "gift-form", props: { ...made["gift-form"], sentBy: "Dan MacAdam", repEmail: "dan@dandy.com" } },
+    { id: "n", type: "gift-note", props: { ...made["gift-note"], body: "My own words", imageUrl: "/dan.jpg" } },
+    { id: "x", type: "dandy-site-footer", props: { a: 1 } },
+  ];
+  const props = (blocks: unknown[], type: string) => (blocks as Array<{ type: string; props: Record<string, unknown> }>).find((b) => b.type === type)!.props;
+
+  it("reads what the page offers now", () => {
+    expect(pickedKeysOnPage(page, gifts)).toEqual(["premium::AirPods", "premium::Ray-Bans"]);
+    expect(pickedKeysOnPage([], gifts)).toEqual([]);
+  });
+  it("swaps the gifts, keeps audience, layout, envelope, rep and note", () => {
+    const out = changeGiftsOnPage(page, sources, gifts.filter((g) => g.tier === "swag"), "swag")!;
+    expect((props(out, "gift-picker").options as Array<{ name: string }>).map((o) => o.name)).toEqual(["Hoodie", "Cap"]);
+    expect(props(out, "gift-hero")).toMatchObject({ imageUrl: "/swag.jpg", layout: "atelier", envelopeIntro: true, headline: "A small thank-you,\nno strings attached." });
+    expect(props(out, "gift-form")).toMatchObject({ source: "holiday-swag-prospect", sentBy: "Dan MacAdam", repEmail: "dan@dandy.com", formId: 4165, sizeOptions: ["S", "M"], layout: "atelier" });
+    expect(out[3]).toBe(page[3]); // the note is untouched
+    expect(out[4]).toBe(page[4]);
+    expect(out.map((b) => (b as { id: string }).id)).toEqual(["h", "p", "f", "n", "x"]);
+  });
+  it("a mixed pick is labelled custom and drops sizes without swag", () => {
+    const mixed = changeGiftsOnPage(page, sources, gifts.filter((g) => ["AirPods", "Cap"].includes(g.name)), "premium")!;
+    expect(props(mixed, "gift-form").source).toBe("holiday-gift-custom-prospect");
+    const one = changeGiftsOnPage(page, sources, gifts.filter((g) => g.name === "AirPods"), "premium")!;
+    expect(props(one, "gift-form").sizeOptions).toEqual([]);
+    expect(props(one, "gift-picker").chooseText).toBe("Claim this gift");
+  });
+  it("refuses when nothing is picked or the page has no picker", () => {
+    expect(changeGiftsOnPage(page, sources, [], "premium")).toBeNull();
+    expect(changeGiftsOnPage([page[4]], sources, gifts, "premium")).toBeNull();
   });
 });

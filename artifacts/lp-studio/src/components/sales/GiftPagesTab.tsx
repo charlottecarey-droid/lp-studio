@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { Check, Copy, ExternalLink, Download, Loader2, Pencil } from "lucide-react";
+import { Check, Copy, ExternalLink, Download, Gift, Loader2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { useAuth, resolveEffectiveMicrositeDomain } from "@/context/AuthContext";
 import { getLpPageUrl } from "@/lib/utils";
+import { GiftChangeDialog } from "@/components/sales/GiftChangeDialog";
 
 interface GiftPageRow {
   id: number; slug: string; title: string; status: string; createdBy: string | null;
@@ -30,6 +31,7 @@ export function GiftPagesTab() {
   const [copied, setCopied] = useState<number | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [reload, setReload] = useState(0);
+  const [changing, setChanging] = useState<GiftPageRow | null>(null);
   const me = (user?.email ?? "").toLowerCase();
   const domain = resolveEffectiveMicrositeDomain(domainContext, user);
 
@@ -124,6 +126,7 @@ export function GiftPagesTab() {
                 <Button size="sm" variant="outline" className="gap-1.5" onClick={() => { void navigator.clipboard?.writeText(linkOf(r)); setCopied(r.id); setTimeout(() => setCopied(null), 1500); }}>
                   {copied === r.id ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}{copied === r.id ? "Copied" : "Copy link"}
                 </Button>
+                <Button size="sm" variant="outline" className="gap-1.5" title="Choose different gifts for this page" onClick={() => setChanging(r)}><Gift className="h-3.5 w-3.5" />Change gifts</Button>
                 <Link href={`/builder/${r.id}`}><Button size="sm" variant="outline" className="gap-1.5"><Pencil className="h-3.5 w-3.5" />Edit</Button></Link>
                 {r.status === "published" && <a href={linkOf(r)} target="_blank" rel="noreferrer" aria-label="Open page"><ExternalLink className="h-4 w-4 text-muted-foreground" /></a>}
               </div>
@@ -131,6 +134,7 @@ export function GiftPagesTab() {
           ))}
         </Card>
       )}
+      <GiftChangeDialog page={changing} onClose={() => setChanging(null)} onSaved={() => setReload((n) => n + 1)} />
     </div>
   );
 }
