@@ -16,6 +16,7 @@ describe("buildGiftProps", () => {
     expect(out["gift-hero"].tagFrom).toBe("From {{rep_first_name|Dandy}}");
     expect(out["gift-note"].signature).toBe("{{rep_name|Your Dandy rep}}");
     expect(out["gift-note"].personalNote).toBe("{{personal_note}}");
+    expect(buildGiftProps({ ...source, "gift-hero": { ...source["gift-hero"], secondaryImageUrl: "/a-gift-not-picked.webp", secondaryImageFit: "contain" } }, { tier: "custom", audience: "customer", layout: "classic", envelope: false })["gift-hero"]).toMatchObject({ secondaryImageUrl: "/images/kit/lab-tour-box.webp", secondaryImageFit: "cover" });
     expect(buildGiftProps({ ...source, "gift-note": { ...source["gift-note"], imageUrl: "/someone-else.jpg", imageAlt: "Someone" } }, { tier: "premium", audience: "customer", layout: "classic", envelope: false })["gift-note"]).toMatchObject({ imageUrl: "", imageAlt: "" });
     expect(out["gift-form"].repEmail).toBe("{{rep_email}}");
     expect(out["gift-form"].source).toBe("holiday-gift-customer");

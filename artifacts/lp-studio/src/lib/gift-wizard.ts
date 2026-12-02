@@ -35,6 +35,9 @@ export interface GiftChoices { tier: GiftTierId | "custom"; audience: GiftAudien
 /** The headline that opens every gift page: the hero's, and the envelope card's when the page opens on an envelope. */
 export const GIFT_HEADLINE = "Wishing you a\nwonderful new year.";
 
+/** The hero's small tile on every wizard-made page. */
+export const GIFT_HERO_SMALL_TILE = { secondaryImageUrl: "/images/kit/lab-tour-box.webp", secondaryImageAlt: "The forest-green Dandy box", secondaryImageFit: "cover" };
+
 const PROSPECT_COPY: Record<string, GiftBlockProps> = {
   "gift-hero": {
     kicker: "A holiday thank-you from Dandy",
@@ -102,6 +105,9 @@ export function buildGiftProps(source: GiftSourceBlocks, c: GiftChoices): Record
     if (type === "gift-hero") {
       // One headline at the top of every gift page, whatever the audience, layout or gift count.
       p.headline = GIFT_HEADLINE;
+      // The small tile is always the green Dandy box, never a gift photo: a source page's own
+      // small tile can show a gift that isn't among the ones picked for this page.
+      Object.assign(p, GIFT_HERO_SMALL_TILE);
       p.envelopeIntro = c.envelope;
       p.tagTo = "To {{first_name|you}}";
       p.tagFrom = "From {{rep_first_name|Dandy}}";

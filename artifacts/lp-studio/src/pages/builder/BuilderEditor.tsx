@@ -1,3 +1,4 @@
+import { setGiftOptionsOnPage } from "@/lib/gift-copy";
 import { BuilderPageIdProvider } from "@/lib/page-context";
 import { useEffect, useState, useRef, useCallback, useMemo, memo, Component, type ReactNode, type RefObject, type ErrorInfo } from "react";
 import { motion, type TargetAndTransition } from "framer-motion";
@@ -2490,6 +2491,13 @@ function BuilderEditorInner() {
     toast({ title: "Layout applied", description: `Switched ${targets} other gift block${targets === 1 ? "" : "s"} to ${layout === "atelier" ? "Atelier" : "Classic"}. Press ⌘Z to undo.` });
   }, [selectedBlock, blocks, setBlocks, toast]);
 
+  // Gift picker panel: a gift added or removed re-words the hero, picker and form for the new count.
+  const setGiftOptions = useCallback((options: unknown[], form?: { sizeOptions?: string[]; sizeLabel?: string }) => {
+    if (!selectedBlock) return;
+    const pickerId = selectedBlock.id;
+    setBlocks((prev) => setGiftOptionsOnPage(prev, pickerId, options, form));
+  }, [selectedBlock, setBlocks]);
+
   const applyCtaToAll = useCallback(() => {
     if (!selectedBlock) return;
     if (!blockHasCta(selectedBlock.type, selectedBlock.props)) {
@@ -4044,6 +4052,7 @@ function BuilderEditorInner() {
               onApplyCtaToAll={isMicrosite ? applyCtaToAll : undefined}
               onApplyHubStyleToAll={applyHubStyleToAll}
               onApplyGiftLayoutToAll={applyGiftLayoutToAll}
+              onSetGiftOptions={setGiftOptions}
             />
           ) : (
             <div className="flex-1 flex flex-col min-h-0">

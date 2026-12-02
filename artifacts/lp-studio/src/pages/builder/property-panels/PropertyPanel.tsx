@@ -218,7 +218,7 @@ import { GlowFormHeroPanel } from "./GlowFormHeroPanel";
 import { InviteDemoHeroPanel } from "./InviteDemoHeroPanel";
 import { InviteDetailsPanel, InviteAgendaPanel, InviteShowcasePanel, InviteProofPanel, InviteReservePanel } from "./InviteSectionPanels";
 import { KitHeroPanel, KitContentsPanel, KitStepsPanel, KitSupportPanel } from "./KitPanels";
-import { GiftHeroPanel, GiftPickerPanel, GiftFormPanel, GiftNotePanel, type ApplyGiftLayout } from "./GiftPanels";
+import { GiftHeroPanel, GiftPickerPanel, GiftFormPanel, GiftNotePanel, type ApplyGiftLayout, type SetGiftOptions } from "./GiftPanels";
 import { ForestHeroPanel } from "./forest/ForestHeroPanel";
 import { ForestLogosPanel } from "./forest/ForestLogosPanel";
 import { ForestProofPanel } from "./forest/ForestProofPanel";
@@ -344,6 +344,8 @@ interface Props {
   onApplyHubStyleToAll?: ApplyHubStyle;
   /** Holiday Gift family: set one layout on every gift block. */
   onApplyGiftLayoutToAll?: ApplyGiftLayout;
+  /** Replace the selected gift-picker's gifts and re-word the page for the new count. */
+  onSetGiftOptions?: SetGiftOptions;
   /** Page-level default CTA (lp_pages.cta_default). Used to compute each block's
    *  effective CTA source (tenant → page → block) for the source indicator. */
   pageCta?: CtaConfig | null;
@@ -1084,7 +1086,7 @@ function StageReorderList({
   );
 }
 
-export function PropertyPanel({ block, onChange, onDelete, hideBlockSettings = false, brandVoiceSet, brand, pageId, onApplyCtaToAll, onApplyHubStyleToAll, onApplyGiftLayoutToAll, pageCta, extraTabs }: Props) {
+export function PropertyPanel({ block, onChange, onDelete, hideBlockSettings = false, brandVoiceSet, brand, pageId, onApplyCtaToAll, onApplyHubStyleToAll, onApplyGiftLayoutToAll, onSetGiftOptions, pageCta, extraTabs }: Props) {
   // Resolve once per render so every child panel + every inline Background
   // <Select> below shares the same brand-aware label set.
   const bgOptions = getBgOptions(brand);
@@ -1832,6 +1834,7 @@ export function PropertyPanel({ block, onChange, onDelete, hideBlockSettings = f
             props={block.props}
             onChange={props => onChange({ ...block, props })}
             onApplyLayoutToAll={onApplyGiftLayoutToAll}
+            onSetOptions={onSetGiftOptions}
           />
         );
       case "gift-form":

@@ -19,7 +19,8 @@ import { BlockRefreshButton } from "@/components/BlockRefreshButton";
 import { ColorField } from "./BlockSettingsPanel";
 import { Field, ItemHeader, PanelSection, moveItem } from "./glow/GlowPanelKit";
 import { InviteColorFields } from "./invite/InviteColorFields";
-import { Copy, Plus } from "lucide-react";
+import { Copy, Gift, Library, Plus } from "lucide-react";
+import { GIFT_TIERS, allGifts, type GiftSourceBlocks, type GiftTierId, type PickableGift } from "@/lib/gift-wizard";
 import { DEFAULT_LIMITED_NOTE } from "@/lib/gift-copy";
 import { useEffect, useState } from "react";
 
@@ -312,10 +313,67 @@ export function GiftHeroPanel({ props, onChange, onApplyLayoutToAll }: { props: 
 }
 
 /* ── Picker ──────────────────────────────────────────────────────────────── */
-export function GiftPickerPanel({ props, onChange, onApplyLayoutToAll }: { props: GiftPickerBlockProps; onChange: (p: GiftPickerBlockProps) => void; onApplyLayoutToAll?: ApplyGiftLayout }) {
+/** Replace the picker's gifts and let the page's "three gifts" wording follow the new count. */
+export type SetGiftOptions = (options: GiftOption[], form?: { sizeOptions?: string[]; sizeLabel?: string }) => void;
+type GiftLibrarySources = Partial<Record<GiftTierId, { blocks: GiftSourceBlocks }>>;
+
+/** The saved gifts (from the designed gift pages), to add to this page in one click. */
+function GiftLibrary({ taken, full, onAdd }: { taken: string[]; full: boolean; onAdd: (g: PickableGift, sources: GiftLibrarySources) => void }) {
+  const [sources, setSources] = useState<GiftLibrarySources | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    fetch(`${API_BASE}/lp/programmatic/gift-sources`)
+      .then((r) => { if (!r.ok) throw new Error(); return r.json() as Promise<GiftLibrarySources>; })
+      .then((d) => { if (alive) setSources(d && typeof d === "object" ? d : {}); })
+      .catch(() => { if (alive) setFailed(true); });
+    return () => { alive = false; };
+  }, []);
+  if (failed) return <p className="text-[11px] text-red-600">Couldn't load the gift library.</p>;
+  if (!sources) return <p className="text-[11px] text-muted-foreground">Loading gifts…</p>;
+  const gifts = allGifts(sources);
+  if (gifts.length === 0) return <p className="text-[11px] text-muted-foreground">No saved gifts yet. Gifts on the designed gift pages (premium, mid, swag) show up here.</p>;
+  const has = (name: string) => taken.includes(name.trim().toLowerCase());
+  return (
+    <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-2" data-gift-library="true">
+      {GIFT_TIERS.map((t) => {
+        const tierGifts = gifts.filter((g) => g.tier === t.id);
+        if (tierGifts.length === 0) return null;
+        return (
+          <div key={t.id} className="space-y-1">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{t.label}</div>
+            {tierGifts.map((g) => {
+              const on = has(g.name);
+              return (
+                <div key={g.key} className="flex items-center gap-2 rounded-md bg-card p-1.5">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded bg-muted">
+                    {g.imageUrl ? <img src={g.imageUrl} alt="" className="h-full w-full object-cover" /> : <Gift className="h-4 w-4 text-muted-foreground" />}
+                  </div>
+                  <span className="min-w-0 flex-1 truncate text-xs">{g.name}</span>
+                  <Button variant="outline" size="sm" className="h-7 px-2 text-[11px]" disabled={on || full} onClick={() => onAdd(g, sources)}>{on ? "On page" : "Add"}</Button>
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+      {full && <p className="text-[10px] text-muted-foreground">A page shows up to 4 gifts. Remove one to add another.</p>}
+    </div>
+  );
+}
+
+export function GiftPickerPanel({ props, onChange, onApplyLayoutToAll, onSetOptions }: { props: GiftPickerBlockProps; onChange: (p: GiftPickerBlockProps) => void; onApplyLayoutToAll?: ApplyGiftLayout; onSetOptions?: SetGiftOptions }) {
   const update = (p: Partial<GiftPickerBlockProps>) => onChange({ ...props, ...p });
   const options = props.options ?? [];
-  const set = (next: GiftOption[]) => update({ options: next });
+  const [showLibrary, setShowLibrary] = useState(false);
+  // A change in how many gifts there are goes through the page, so the hero, picker and form wording follow.
+  const set = (next: GiftOption[], form?: { sizeOptions?: string[]; sizeLabel?: string }) =>
+    onSetOptions && (next.length !== options.length || form) ? onSetOptions(next, form) : update({ options: next });
+  const addFromLibrary = (g: PickableGift, sources: GiftLibrarySources) => {
+    const swagForm = g.tier === "swag" ? sources.swag?.blocks?.["gift-form"] : undefined;
+    const sizes = Array.isArray(swagForm?.sizeOptions) ? (swagForm.sizeOptions as string[]) : g.tier === "swag" ? ["XS", "S", "M", "L", "XL", "XXL"] : [];
+    set([...options, { ...(g.option as unknown as GiftOption) }], sizes.length ? { sizeOptions: sizes, sizeLabel: String(swagForm?.sizeLabel || "") } : undefined);
+  };
   const patch = (i: number, p: Partial<GiftOption>) => set(options.map((it, idx) => (idx === i ? { ...it, ...p } : it)));
   return (
     <div className="space-y-3">
@@ -341,7 +399,12 @@ export function GiftPickerPanel({ props, onChange, onApplyLayoutToAll }: { props
             </div>
           ))}
         </div>
-        <Button variant="outline" size="sm" className="w-full h-8 text-xs" disabled={options.length >= 4} onClick={() => set([...options, { name: "New gift", caption: "", imageUrl: "", imageAlt: "", fit: "contain" }])}><Plus className="w-3 h-3 mr-1" /> Add gift</Button>
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="outline" size="sm" className="h-8 text-xs" disabled={options.length >= 4} onClick={() => setShowLibrary((v) => !v)}><Library className="w-3 h-3 mr-1" /> {showLibrary ? "Hide library" : "From library"}</Button>
+          <Button variant="outline" size="sm" className="h-8 text-xs" disabled={options.length >= 4} onClick={() => set([...options, { name: "New gift", caption: "", imageUrl: "", imageAlt: "", fit: "contain" }])}><Plus className="w-3 h-3 mr-1" /> Blank gift</Button>
+        </div>
+        {showLibrary && <GiftLibrary taken={options.map((o) => (o.name ?? "").trim().toLowerCase())} full={options.length >= 4} onAdd={addFromLibrary} />}
+        <p className="text-[10px] leading-relaxed text-muted-foreground">Adding or removing a gift updates the page's wording ("three gifts", "one of two") to match.</p>
       </PanelSection>
       <PanelSection title="Limited quantities">
         <Field label="Note under the gifts (blank hides it)">

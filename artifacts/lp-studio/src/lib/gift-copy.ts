@@ -5,12 +5,25 @@
  */
 const COUNT_WORD = ["", "one", "two", "three", "four"];
 
-/** Swap "one of three" / "three gifts" style copy for the real number of gifts. */
+const cased = (from: string, to: string) => (from[0] === from[0].toUpperCase() ? to[0].toUpperCase() + to.slice(1) : to);
+
+/**
+ * Swap "one of three" / "three gifts" style copy for the real number of gifts.
+ * Reads whatever number the text says now (two, three or four), so it works
+ * again after a gift is added or removed, and keeps a leading capital.
+ */
 export function fixCountCopy(text: unknown, n: number): unknown {
-  if (typeof text !== "string" || n === 3) return text;
-  if (n === 1) return text.replace(/\b(choose|pick) one of (three|two|four)\b/gi, "$1 your gift").replace(/\b(three|two|four) gifts\b/gi, "your gift");
+  if (typeof text !== "string" || n < 1) return text;
+  if (n === 1) {
+    return text
+      .replace(/\b(choose|pick) one of (three|two|four)\b/gi, "$1 your gift")
+      .replace(/\bthe (three|two|four) gifts\b/gi, "your gift")
+      .replace(/\b(three|two|four) gifts\b/gi, "your gift");
+  }
   const w = COUNT_WORD[n] ?? String(n);
-  return text.replace(/\bone of three\b/gi, `one of ${w}`).replace(/\bthree gifts\b/gi, `${w} gifts`).replace(/\bthree to choose from\b/gi, `${w} to choose from`);
+  return text
+    .replace(/\b(one of )(two|three|four)\b/gi, (_m, lead: string) => lead + w)
+    .replace(/\b(two|three|four)( gifts| to choose from)\b/gi, (_m, num: string, rest: string) => cased(num, w) + rest);
 }
 
 /** The picker's header when one gift is left: a featured gift, not a choice. */
@@ -38,4 +51,87 @@ export function adaptHeroCopy<T extends Record<string, unknown>>(props: T, remai
     out.chooseGiftText = "See your gift";
   }
   return out as T;
+}
+
+/** The picker's header when there is a choice (what a single-gift page goes back to). */
+export const MULTI_GIFT_PICKER_COPY = {
+  kicker: "Choose one",
+  headline: "Three gifts.\nOne is yours.",
+  subheadline: "Each one ships straight to you. Pick your favorite, then tell us where to send it.",
+  chooseText: "Choose this one",
+};
+
+type AnyBlock = { id?: unknown; type?: unknown; props?: unknown };
+const asProps = (b: AnyBlock): Record<string, unknown> => (b.props && typeof b.props === "object" ? (b.props as Record<string, unknown>) : {});
+const SINGLE_FORM = { giftLabel: "Your gift", stepOneTitle: "Your gift", firstStep: "Confirm your gift" };
+const MULTI_FORM = { giftLabel: "Which gift would you like?", stepOneTitle: "Your pick", firstStep: "Pick your gift" };
+
+/**
+ * Make a page's wording match the number of gifts it offers now: "three
+ * gifts" / "one of three" on the hero, picker and form follow `n`, a page
+ * down to one gift features it instead of offering a choice, and a page back
+ * up from one gift gets its choice wording back. Other text is left alone.
+ */
+export function recountGiftBlocks<T extends AnyBlock>(blocks: T[], n: number): T[] {
+  if (n < 1) return blocks;
+  return blocks.map((b) => {
+    const p = asProps(b);
+    if (b.type === "gift-picker") {
+      let next: Record<string, unknown> = { ...p };
+      const wasSingle = p.headline === SINGLE_GIFT_PICKER_COPY.headline;
+      if (n === 1) next = { ...next, ...SINGLE_GIFT_PICKER_COPY };
+      else {
+        if (wasSingle) next = { ...next, ...MULTI_GIFT_PICKER_COPY };
+        for (const k of ["headline", "subheadline"]) next[k] = fixCountCopy(next[k], n);
+      }
+      return { ...b, props: next };
+    }
+    if (b.type === "gift-hero") {
+      const next: Record<string, unknown> = { ...p };
+      if (n === 1) {
+        Object.assign(next, { ctaText: "See your gift", chooseGiftText: "See your gift" });
+      } else {
+        if (next.ctaText === "See your gift") next.ctaText = "See the three gifts";
+        if (next.chooseGiftText === "See your gift") next.chooseGiftText = "Choose your gift";
+      }
+      for (const k of ["subheadline", "ctaText"]) next[k] = fixCountCopy(next[k], n);
+      if (Array.isArray(next.facts)) next.facts = (next.facts as Array<{ label?: unknown }>).map((f) => ({ ...f, label: fixCountCopy(f?.label, n) }));
+      return { ...b, props: next };
+    }
+    if (b.type === "gift-form") {
+      const next: Record<string, unknown> = { ...p, subheadline: fixCountCopy(p.subheadline, n) };
+      const [from, to] = n === 1 ? [MULTI_FORM, SINGLE_FORM] : [SINGLE_FORM, MULTI_FORM];
+      if (next.giftLabel === from.giftLabel) next.giftLabel = to.giftLabel;
+      if (next.stepOneTitle === from.stepOneTitle) next.stepOneTitle = to.stepOneTitle;
+      if (Array.isArray(next.nextSteps)) next.nextSteps = (next.nextSteps as unknown[]).map((st, i) => (i === 0 && st === from.firstStep ? to.firstStep : st));
+      return { ...b, props: next };
+    }
+    return b;
+  });
+}
+
+/**
+ * Builder: replace one picker's gifts. When the number of gifts changed, the
+ * page's count wording follows (see recountGiftBlocks). `form` carries the
+ * size picker a library swag gift needs; it only fills a form that has none.
+ */
+export function setGiftOptionsOnPage<T extends AnyBlock>(
+  blocks: T[],
+  pickerId: unknown,
+  options: unknown[],
+  form?: { sizeOptions?: string[]; sizeLabel?: string },
+): T[] {
+  const picker = blocks.find((b) => b.id === pickerId && b.type === "gift-picker");
+  if (!picker) return blocks;
+  const before = Array.isArray(asProps(picker).options) ? (asProps(picker).options as unknown[]).length : 0;
+  let next = blocks.map((b) => (b === picker ? { ...b, props: { ...asProps(b), options } } : b));
+  if (options.length !== before) next = recountGiftBlocks(next, options.length);
+  if (form?.sizeOptions?.length) {
+    next = next.map((b) => {
+      const p = asProps(b);
+      if (b.type !== "gift-form" || (Array.isArray(p.sizeOptions) && p.sizeOptions.length > 0)) return b;
+      return { ...b, props: { ...p, sizeOptions: form.sizeOptions, sizeLabel: p.sizeLabel || form.sizeLabel || "Size (if it applies)" } };
+    });
+  }
+  return next;
 }
