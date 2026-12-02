@@ -5,6 +5,7 @@ import {
   ExternalLink,
   Globe,
   Link2,
+  Lock,
   MessageSquare,
   Star,
 } from "lucide-react";
@@ -38,6 +39,8 @@ interface Props {
   onShare: () => void;
   onDelete: () => void;
   onTemplateSaved: (updated: Page) => void;
+  /** Admin-only: make this one page private / visible. */
+  onSetPrivate?: (isPrivate: boolean) => void;
 }
 
 export function PageRow({
@@ -60,6 +63,7 @@ export function PageRow({
   onShare,
   onDelete,
   onTemplateSaved,
+  onSetPrivate,
 }: Props) {
   const { user } = useAuth();
   const tenantHost = user?.tenantHost ?? null;
@@ -84,6 +88,17 @@ export function PageRow({
         Linked: {linkedCount}
       </span>
     </Link>
+  ) : null;
+  // Only admins ever receive a private page, so the badge needs no role check.
+  const privateBadge = page.isPrivate ? (
+    <span
+      className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-slate-700 bg-slate-100 border border-slate-300 px-1.5 py-0.5 rounded-full shrink-0 dark:text-slate-200 dark:bg-slate-800 dark:border-slate-600"
+      title="Private: only workspace admins see this page in the app"
+      data-testid="page-private-badge"
+    >
+      <Lock className="w-2.5 h-2.5" />
+      Private
+    </span>
   ) : null;
   // Segment chip is now hidden from the pages list — it's still shown
   // (and editable) inside the builder top bar, where it's more relevant
@@ -141,6 +156,7 @@ export function PageRow({
                 </Link>
               )}
               {linkedBadge}
+              {privateBadge}
               {statusBadge}
             </div>
             <code className="text-[11px] text-muted-foreground/70 font-mono mt-0.5 block truncate">
@@ -178,6 +194,7 @@ export function PageRow({
               onShare={onShare}
               onDelete={onDelete}
               onTemplateSaved={onTemplateSaved}
+              onSetPrivate={onSetPrivate}
             />
           </div>
         </div>
@@ -221,6 +238,7 @@ export function PageRow({
                 </Link>
               )}
               {linkedBadge}
+              {privateBadge}
             </div>
             <div className="flex items-center gap-2 mt-0.5">
               <code className="text-[11px] text-muted-foreground/70 font-mono truncate">{micrositeDomain ? `/${page.slug}` : `/lp/${page.slug}`}</code>
@@ -339,6 +357,7 @@ export function PageRow({
             onShare={onShare}
             onDelete={onDelete}
             onTemplateSaved={onTemplateSaved}
+              onSetPrivate={onSetPrivate}
           />
         </div>
       </div>

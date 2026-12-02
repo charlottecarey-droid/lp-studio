@@ -22,6 +22,9 @@ export interface Page {
   updatedByName?: string | null;
   segmentId?: string | null;
   audienceType?: string | null;
+  /** Private pages: true = only workspace admins see this page in the app.
+   *  The server never sends a private page to anyone else. */
+  isPrivate?: boolean;
 }
 
 export interface Test {
@@ -35,6 +38,8 @@ export interface Test {
 
 export type FilterStatus = "All" | "Mine" | "Draft" | "Published" | "Running" | "Templates" | "Hubs" | "Microsites";
 export type SortBy = "recent" | "author" | "created";
+/** Admin-only filter on the private flag. */
+export type PrivacyFilter = "all" | "private" | "visible";
 
 export interface ColumnVisibility {
   author: boolean;

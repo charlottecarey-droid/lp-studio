@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import {
   Code2,
   Copy,
+  Eye,
   FlaskConical,
   Link2,
+  Lock,
   MoreHorizontal,
   Share2,
   Sparkles,
@@ -25,6 +27,7 @@ export function PageActionsMenu({
   onShare,
   onDelete,
   onTemplateSaved,
+  onSetPrivate,
 }: {
   page: Page;
   cloningPageId: number | null;
@@ -35,6 +38,8 @@ export function PageActionsMenu({
   onShare: () => void;
   onDelete: () => void;
   onTemplateSaved: (updated: Page) => void;
+  /** Admin-only: when given, the menu offers "Make private" / "Make visible". */
+  onSetPrivate?: (isPrivate: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [showTemplateDialog, setShowTemplateDialog] = useState(false);
@@ -127,6 +132,19 @@ export function PageActionsMenu({
                 {item.label}
               </button>
             ))}
+            {onSetPrivate && (
+              <button
+                type="button"
+                onClick={() => { setOpen(false); onSetPrivate(!page.isPrivate); }}
+                title={page.isPrivate ? "Everyone in the workspace will see this page again" : "Only workspace admins will see this page in the app"}
+                className="w-full flex items-center gap-2.5 px-3 py-2 text-sm text-left hover:bg-muted/60 transition-colors"
+              >
+                <span className="text-muted-foreground">
+                  {page.isPrivate ? <Eye className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                </span>
+                {page.isPrivate ? "Make visible" : "Make private"}
+              </button>
+            )}
             <div className="h-px bg-border mx-2 my-1" />
             {page.isTemplate ? (
               <button

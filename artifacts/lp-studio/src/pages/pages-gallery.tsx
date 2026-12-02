@@ -23,6 +23,7 @@ import {
   type FilterStatus,
   type Page,
   type PerfScore,
+  type PrivacyFilter,
   type SortBy,
 } from "./pages-gallery/types";
 import { ColumnsMenu } from "./pages-gallery/columns-menu";
@@ -31,6 +32,7 @@ import {
   createPage,
   deletePage,
   fetchPages,
+  setPagesPrivate,
   useCommentSummary,
   useRunningTests,
 } from "./pages-gallery/api";
@@ -255,6 +257,10 @@ export default function PagesGallery() {
   }, [columnVisibility]);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkDeleting, setBulkDeleting] = useState(false);
+  // Private pages (admins only): the private / not private filter, and which
+  // bulk privacy change is in flight.
+  const [privacyFilter, setPrivacyFilter] = useState<PrivacyFilter>("all");
+  const [privacyBusy, setPrivacyBusy] = useState<"private" | "visible" | null>(null);
 
   // Industry-filtered templates from the API (global + tenant-owned). Drives
   // the "Templates" section of the create dialog so generic tenants see the
@@ -276,6 +282,9 @@ export default function PagesGallery() {
   const { domainContext, user } = useAuth();
   const micrositeDomain = domainContext?.micrositeDomain ?? null;
   const isAdmin = user?.isAdmin ?? false;
+  // Mirrors the server's canSeePrivatePages (lib/pagePrivacy.ts): workspace
+  // admins and platform superadmins. The server is what enforces it.
+  const canManagePrivacy = isAdmin || user?.appUserRole === "superadmin";
 
   const load = () => {
     setIsLoading(true);
@@ -630,6 +639,31 @@ export default function PagesGallery() {
     }
   };
 
+  // Mark pages private / visible (admins only; the server enforces it). One
+  // request for any number of pages; the list updates from what the server
+  // says it actually changed.
+  const applyPrivacy = async (ids: number[], isPrivate: boolean) => {
+    if (ids.length === 0) return;
+    setPrivacyBusy(isPrivate ? "private" : "visible");
+    try {
+      const updated = new Set(await setPagesPrivate(ids, isPrivate));
+      setPages(prev => prev.map(p => (updated.has(p.id) ? { ...p, isPrivate } : p)));
+      if (updated.size < ids.length) {
+        const missed = ids.length - updated.size;
+        alert(`${missed} page${missed > 1 ? "s" : ""} couldn't be changed (shared templates can't be made private).`);
+      }
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Couldn't update those pages. Please try again.");
+    } finally {
+      setPrivacyBusy(null);
+    }
+  };
+
+  const handleBulkPrivacy = async (isPrivate: boolean) => {
+    await applyPrivacy([...selectedIds], isPrivate);
+    setSelectedIds(new Set());
+  };
+
   const handleTemplateSaved = (updated: Page) => {
     setPages(prev => prev.map(p => p.id === updated.id ? { ...p, ...updated } : p));
   };
@@ -677,6 +711,8 @@ export default function PagesGallery() {
       if (filterStatus === "Microsites" && kind !== "microsite") return false;
       if (kind !== "page" && filterStatus !== "Hubs" && filterStatus !== "Microsites" && filterStatus !== "Templates" && !searchQuery.trim()) return false;
       if (segmentFilterId && page.segmentId !== segmentFilterId) return false;
+      if (canManagePrivacy && privacyFilter === "private" && !page.isPrivate) return false;
+      if (canManagePrivacy && privacyFilter === "visible" && page.isPrivate) return false;
       if (filterStatus === "Mine") {
         const me = (user?.name ?? "").trim().toLowerCase();
         if (!me) return false;
@@ -763,6 +799,8 @@ export default function PagesGallery() {
             segments={segments}
             segmentFilterId={segmentFilterId}
             setSegmentFilterId={setSegmentFilterId}
+            privacyFilter={canManagePrivacy ? privacyFilter : undefined}
+            setPrivacyFilter={canManagePrivacy ? setPrivacyFilter : undefined}
           />
         )}
 
@@ -773,7 +811,7 @@ export default function PagesGallery() {
         ) : filteredPages.length === 0 ? (
           <NoFilteredPagesEmptyState
             filterStatus={filterStatus}
-            onReset={() => setFilterStatus("All")}
+            onReset={() => { setFilterStatus("All"); setPrivacyFilter("all"); }}
             segmentName={segmentFilterId ? segmentNameById[segmentFilterId] ?? null : null}
             onClearSegment={() => setSegmentFilterId("")}
           />
@@ -785,6 +823,8 @@ export default function PagesGallery() {
                 onClear={() => setSelectedIds(new Set())}
                 onDelete={handleBulkDelete}
                 deleting={bulkDeleting}
+                onSetPrivate={canManagePrivacy ? handleBulkPrivacy : undefined}
+                privacyBusy={privacyBusy}
               />
             )}
             <ResultsList
@@ -807,6 +847,7 @@ export default function PagesGallery() {
               onShare={(page) => setSharePageId({ id: page.id, title: page.title })}
               onDelete={handleDelete}
               onTemplateSaved={handleTemplateSaved}
+              onSetPrivate={canManagePrivacy ? (page, isPrivate) => void applyPrivacy([page.id], isPrivate) : undefined}
             />
           </>
         )}

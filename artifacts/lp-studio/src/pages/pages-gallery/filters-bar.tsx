@@ -1,7 +1,7 @@
 import { LayoutDashboard, Search, Star, Store, User, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { AudienceSegment } from "@/lib/brand-config";
-import type { FilterStatus, SortBy } from "./types";
+import type { FilterStatus, PrivacyFilter, SortBy } from "./types";
 
 interface Props {
   filterStatus: FilterStatus;
@@ -14,6 +14,9 @@ interface Props {
   segments: AudienceSegment[];
   segmentFilterId: string;
   setSegmentFilterId: (id: string) => void;
+  /** Admin-only private / not private filter. Omit to hide the control. */
+  privacyFilter?: PrivacyFilter;
+  setPrivacyFilter?: (f: PrivacyFilter) => void;
 }
 
 export function FiltersBar({
@@ -27,6 +30,8 @@ export function FiltersBar({
   segments,
   segmentFilterId,
   setSegmentFilterId,
+  privacyFilter,
+  setPrivacyFilter,
 }: Props) {
   return (
     <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3">
@@ -73,7 +78,25 @@ export function FiltersBar({
           </select>
         </div>
       )}
-      <div className={cn("flex items-center gap-2 w-full sm:w-auto", segments.length === 0 && "sm:ml-auto")}>
+      {privacyFilter !== undefined && setPrivacyFilter && (
+        <div className={cn("flex items-center gap-2 w-full sm:w-auto", segments.length === 0 && "sm:ml-auto")}>
+          <label className="text-[12px] text-muted-foreground shrink-0" htmlFor="pages-privacy-filter">
+            Visibility
+          </label>
+          <select
+            id="pages-privacy-filter"
+            value={privacyFilter}
+            onChange={e => setPrivacyFilter(e.target.value as PrivacyFilter)}
+            className="text-[13px] border border-border rounded-lg bg-background py-1.5 pl-2.5 pr-7 outline-none focus:ring-1 focus:ring-ring"
+            title="Private pages are only seen by workspace admins"
+          >
+            <option value="all">All pages</option>
+            <option value="private">Private only</option>
+            <option value="visible">Not private</option>
+          </select>
+        </div>
+      )}
+      <div className={cn("flex items-center gap-2 w-full sm:w-auto", segments.length === 0 && privacyFilter === undefined && "sm:ml-auto")}>
         <label className="text-[12px] text-muted-foreground shrink-0" htmlFor="pages-sort-by">
           Sort
         </label>

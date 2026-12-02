@@ -61,6 +61,24 @@ export async function clonePage(pageId: number): Promise<{ id: number }> {
   return res.json();
 }
 
+/**
+ * Mark pages private (admins only see them) or visible again, in one request.
+ * Admin-only on the server. Resolves with the ids that were actually changed.
+ */
+export async function setPagesPrivate(pageIds: number[], isPrivate: boolean): Promise<number[]> {
+  const res = await fetch(`${API_BASE}/lp/pages/privacy`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pageIds, isPrivate }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: "Couldn't update those pages" }));
+    throw new Error((err as { error?: string }).error ?? "Couldn't update those pages");
+  }
+  const data = await res.json() as { updated?: number[] };
+  return Array.isArray(data.updated) ? data.updated : [];
+}
+
 export async function deletePage(id: number) {
   await fetch(`${API_BASE}/lp/pages/${id}`, { method: "DELETE" });
 }

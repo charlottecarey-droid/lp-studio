@@ -34,6 +34,8 @@ interface Props {
   onShare: (page: Page) => void;
   onDelete: (page: Page) => void;
   onTemplateSaved: (updated: Page) => void;
+  /** Admin-only: make one page private / visible from its row menu. */
+  onSetPrivate?: (page: Page, isPrivate: boolean) => void;
 }
 
 // Build the desktop grid template based on which optional columns are visible.
@@ -70,6 +72,7 @@ export function ResultsList({
   onShare,
   onDelete,
   onTemplateSaved,
+  onSetPrivate,
 }: Props) {
   const allOnPageSelected = pagesPag.pageItems.length > 0 && pagesPag.pageItems.every(p => selectedIds.has(p.id));
   const gridTemplate = buildGridTemplate(isAdmin, columnVisibility);
@@ -88,6 +91,7 @@ export function ResultsList({
           <input
             type="checkbox"
             className="w-3.5 h-3.5 rounded border-muted-foreground/40 accent-primary cursor-pointer mt-0.5"
+            aria-label="Select all pages shown"
             checked={allOnPageSelected}
             onChange={e => {
               if (e.target.checked) setSelectedIds(prev => new Set([...prev, ...pagesPag.pageItems.map(p => p.id)]));
@@ -130,6 +134,7 @@ export function ResultsList({
             onShare={() => onShare(page)}
             onDelete={() => onDelete(page)}
             onTemplateSaved={onTemplateSaved}
+            onSetPrivate={onSetPrivate ? (isPrivate) => onSetPrivate(page, isPrivate) : undefined}
           />
         ))}
       </div>
