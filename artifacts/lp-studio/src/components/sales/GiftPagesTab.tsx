@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { Check, Copy, ExternalLink, Loader2, Pencil } from "lucide-react";
+import { Check, Copy, ExternalLink, Download, Loader2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -10,6 +10,7 @@ import { getLpPageUrl } from "@/lib/utils";
 interface GiftPageRow {
   id: number; slug: string; title: string; status: string; createdBy: string | null;
   createdAt: string; updatedAt: string; orders: number; url?: string;
+  recipientEmail?: string; sfContactId?: string; sfAccountId?: string;
 }
 
 const STATUS_STYLE: Record<string, string> = {
@@ -53,6 +54,18 @@ export function GiftPagesTab() {
   }, [rows, onlyMine, me]);
   const drafts = visible.filter((r) => r.status === "draft");
 
+  const exportCsv = () => {
+    const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+    const head = ["Page", "Status", "Link", "Recipient email", "Created", "Last updated", "Orders", "Salesforce Contact ID", "Salesforce Account ID"];
+    const lines = [head, ...visible.map((r) => [r.title, statusLabel(r.status), linkOf(r), r.recipientEmail ?? "", r.createdAt, r.updatedAt, r.orders, r.sfContactId ?? "", r.sfAccountId ?? ""])];
+    const blob = new Blob(["\uFEFF" + lines.map((l) => l.map(esc).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `gift-pages-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
   const publishDrafts = async () => {
     setPublishing(true);
     try {
@@ -80,6 +93,9 @@ export function GiftPagesTab() {
           <label className="flex items-center gap-2 text-sm text-muted-foreground">
             <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} /> Only mine
           </label>
+          <Button size="sm" variant="outline" className="gap-1.5" disabled={visible.length === 0} title="Download the pages shown here, with their links and details, as a CSV" onClick={exportCsv}>
+            <Download className="h-3.5 w-3.5" />Export CSV
+          </Button>
         </div>
       </div>
       {error && <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}

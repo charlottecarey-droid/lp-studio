@@ -270,7 +270,7 @@ router.get("/lp/programmatic/gift-pages", async (req, res): Promise<void> => {
     const origin = await getTenantOutboundOrigin(tenantId, req).catch(() => "");
     const rows = await listGiftPages(tenantId, origin);
     syncGiftPagesToSheetThrottled(tenantId, req); // keeps the tracking-sheet tab fresh without a button
-    res.json(rows.map(({ formId: _f, sf: _s, ...r }) => r));
+    res.json(rows.map(({ formId: _f, sf, ...r }) => ({ ...r, sfContactId: sf?.sfContactId ?? "", sfAccountId: sf?.sfAccountId ?? "" })));
   } catch (err) {
     console.error("GET /lp/programmatic/gift-pages error:", err);
     res.status(500).json({ error: "Failed to load gift pages" });
