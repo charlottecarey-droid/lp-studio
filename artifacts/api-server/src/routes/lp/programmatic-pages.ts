@@ -448,6 +448,13 @@ router.post("/lp/programmatic/bulk-generate", async (req, res): Promise<void> =>
               metaTitle: template.metaTitle ?? "",
               metaDescription: template.metaDescription ?? "",
               ogImage: template.ogImage ?? "",
+              // The template's share-card wording and look carry to every page made from it
+              // (the captured card image does not: each page captures its own).
+              ogCardHeadline: template.ogCardHeadline ?? null,
+              ogCardSubheadline: template.ogCardSubheadline ?? null,
+              ogCardBackground: template.ogCardBackground ?? null,
+              ogCardPartnerLogo: template.ogCardPartnerLogo ?? null,
+              ogCardLinkLabel: template.ogCardLinkLabel ?? null,
               animationsEnabled: template.animationsEnabled ?? true,
               smoothScroll: template.smoothScroll ?? true,
               styleOverrides: template.styleOverrides ?? null,
