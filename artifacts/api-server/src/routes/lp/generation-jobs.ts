@@ -11,6 +11,7 @@
  *
  * See lib/generationJobs.ts for the runner design.
  */
+import { canSeePrivatePages } from "../../lib/pagePrivacy";
 import { Router, type Request, type Response } from "express";
 import { requireAuth, getTenantId } from "../../middleware/requireAuth";
 import { requireAiGenerationQuota } from "../../middleware/requireAiGenerationQuota";
@@ -67,7 +68,7 @@ router.post(
         kind: kind as GenerationJobKind,
         request: request as Record<string, unknown>,
       });
-      startGenerationJob(id, tenantId, kind as GenerationJobKind, request as Record<string, unknown>);
+      startGenerationJob(id, tenantId, kind as GenerationJobKind, request as Record<string, unknown>, canSeePrivatePages(req.authUser));
       res.status(202).json({ jobId: id });
     } catch (err) {
       logger.error({ err: String(err), tenantId }, "[generation-jobs] submit failed");

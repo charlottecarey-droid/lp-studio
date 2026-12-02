@@ -1,4 +1,5 @@
 import { Router, type Request, type Response } from "express";
+import { visiblePagesSqlFor } from "../../lib/pagePrivacy";
 import { eq, and, gt, sql, inArray } from "drizzle-orm";
 import { db, pool } from "@workspace/db";
 import { getTenantId } from "../../middleware/requireAuth";
@@ -234,7 +235,7 @@ router.get("/lp/comments/summary", async (req, res): Promise<void> => {
     `SELECT c.page_id, COUNT(*) AS unresolved_count
      FROM lp_page_comments c
      JOIN lp_pages p ON p.id = c.page_id
-     WHERE p.tenant_id = $1 AND c.resolved = false AND c.parent_id IS NULL
+     WHERE p.tenant_id = $1 AND c.resolved = false AND c.parent_id IS NULL${visiblePagesSqlFor(req, "p")}
      GROUP BY c.page_id`,
     [tenantId]
   );

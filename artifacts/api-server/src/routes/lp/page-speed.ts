@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { tenantPagesWhere } from "../../lib/pagePrivacy";
 import { getTenantId } from "../../middleware/requireAuth";
 import { db } from "@workspace/db";
 import { lpPagesTable } from "@workspace/db";
@@ -382,7 +383,7 @@ router.get("/lp/page-speed", async (req, res): Promise<void> => {
         status: lpPagesTable.status,
       })
       .from(lpPagesTable)
-      .where(eq(lpPagesTable.tenantId, tenantId));
+      .where(tenantPagesWhere(req, tenantId));
 
     const results: PageSpeedResult[] = pages.map(page => buildPageSpeedResult(page, tenantId));
 

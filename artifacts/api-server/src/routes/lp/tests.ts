@@ -1,4 +1,5 @@
 import { getTenantId } from "../../middleware/requireAuth";
+import { tenantPagesWhere } from "../../lib/pagePrivacy";
 import { Router } from "express";
 import { eq, sql, inArray, and } from "drizzle-orm";
 import { db } from "@workspace/db";
@@ -132,7 +133,8 @@ router.get("/lp/tests/:testId", async (req, res): Promise<void> => {
           blockCount: sql<number>`jsonb_array_length(coalesce(${lpPagesTable.blocks}, '[]'::jsonb))`,
         })
         .from(lpPagesTable)
-        .where(inArray(lpPagesTable.id, pageIds))
+        // Tenant-scoped, and a private page linked to a test stays hidden from non-admins.
+        .where(and(inArray(lpPagesTable.id, pageIds), tenantPagesWhere(req, tenantId)))
     : [];
 
   const linkedPageMap = Object.fromEntries(linkedPages.map(p => [p.id, p]));

@@ -19,6 +19,7 @@
  * assistant turn (text + proposed actions) → emit `done`.
  */
 import { Router } from "express";
+import { tenantPagesWhere } from "../../lib/pagePrivacy";
 import OpenAI from "openai";
 import { db } from "@workspace/db";
 import { lpPagesTable } from "@workspace/db";
@@ -142,7 +143,7 @@ router.post("/lp/copilot/chat", copilotChatLimiter, async (req, res): Promise<vo
       const [page] = await db
         .select({ title: lpPagesTable.title, blocks: lpPagesTable.blocks })
         .from(lpPagesTable)
-        .where(and(eq(lpPagesTable.id, pageId), eq(lpPagesTable.tenantId, tenantId)))
+        .where(and(eq(lpPagesTable.id, pageId), tenantPagesWhere(req, tenantId)))
         .limit(1);
       if (page) {
         if (!pageTitle) pageTitle = page.title;

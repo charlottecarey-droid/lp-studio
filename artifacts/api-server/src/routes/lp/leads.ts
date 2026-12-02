@@ -1,6 +1,7 @@
 import { getTenantId } from "../../middleware/requireAuth";
+import { canSeePrivatePages, tenantPagesWhere } from "../../lib/pagePrivacy";
 import { Router, type Request } from "express";
-import { eq, desc, gte, and, inArray, ilike } from "drizzle-orm";
+import { eq, desc, gte, and, inArray, ilike, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { isTestLead, leadName, leadEmail } from "@workspace/lead-utils";
 import { withDbRetry } from "../../lib/dbResilience";
@@ -849,6 +850,17 @@ router.post("/lp/leads", leadSubmitLimiter, async (req, res): Promise<void> => {
   });
 });
 
+/**
+ * Private pages (lib/pagePrivacy.ts): for a non-admin, leave out leads whose
+ * page is private. For queries that LEFT JOIN lp_pages; leads with no page
+ * (or a deleted one) stay.
+ */
+function leadsOnVisiblePages(req: import("express").Request) {
+  return canSeePrivatePages(req.authUser)
+    ? undefined
+    : sql`(${lpPagesTable.id} IS NULL OR ${lpPagesTable.isPrivate} = false)`;
+}
+
 router.get("/lp/leads", async (req, res): Promise<void> => {
   const tenantId = getTenantId(req, res); if (tenantId === null) return;
   const pageId = parseInt(req.query.pageId as string, 10);
@@ -935,7 +947,7 @@ router.get("/lp/leads/all", async (req, res): Promise<void> => {
     .from(lpLeadsTable)
     .leftJoin(lpPagesTable, eq(lpLeadsTable.pageId, lpPagesTable.id))
     .leftJoin(lpVariantsTable, eq(lpLeadsTable.variantId, lpVariantsTable.id))
-    .where(and(...conditions))
+    .where(and(...conditions, leadsOnVisiblePages(req)))
     .orderBy(desc(lpLeadsTable.createdAt)));
 
   const withFlags = allRows.map(r => ({ ...r, isTest: isTestLead(r.fields as Record<string, unknown>) }));
@@ -975,7 +987,7 @@ router.get("/lp/leads/recent", async (req, res): Promise<void> => {
     })
     .from(lpLeadsTable)
     .leftJoin(lpPagesTable, eq(lpLeadsTable.pageId, lpPagesTable.id))
-    .where(eq(lpLeadsTable.tenantId, tenantId))
+    .where(and(eq(lpLeadsTable.tenantId, tenantId), leadsOnVisiblePages(req)))
     .orderBy(desc(lpLeadsTable.createdAt))
     .limit(limit);
 
@@ -1066,7 +1078,7 @@ router.get("/lp/leads/summary", async (req, res): Promise<void> => {
   // Suspected test leads are excluded from the per-page counts by default so
   // the summary cards reflect real activity; "?includeTest=1" counts them too.
   const includeTest = req.query.includeTest === "1" || req.query.includeTest === "true";
-  const pages = await db.select().from(lpPagesTable).where(eq(lpPagesTable.tenantId, tenantId)).orderBy(lpPagesTable.title);
+  const pages = await db.select().from(lpPagesTable).where(tenantPagesWhere(req, tenantId)).orderBy(lpPagesTable.title);
   const leads = await db.select().from(lpLeadsTable).where(eq(lpLeadsTable.tenantId, tenantId));
 
   const countByPage: Record<number, number> = {};

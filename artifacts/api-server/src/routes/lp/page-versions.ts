@@ -18,8 +18,30 @@ import { getRequestHost } from "../../lib/requestHost";
 import { isUniqueViolation } from "../../lib/dbErrors";
 import { cleanNote, loadPage, recordPageVersion, versionAuthor, versionSummary, type PageSnapshot } from "../../lib/pageVersions";
 import { findGridPieceInTree, userCanManageBlocks } from "./pages";
+import { canSeePrivatePages, isPageHiddenFrom } from "../../lib/pagePrivacy";
+import type { AuthUser } from "../../middleware/requireAuth";
 
 const router = Router();
+
+/** A snapshot of a page that was private when the snapshot was taken. */
+const PRIVATE_SNAPSHOT = sql`${lpPageVersionsTable.snapshot}->>'isPrivate' = 'true'`;
+
+/**
+ * Private pages (lib/pagePrivacy.ts) for the routes here that the
+ * /lp/pages/:pageId guard can't cover: a version looked up by its own id, and
+ * a page that no longer exists. A live page answers for itself; a deleted one
+ * is judged by what its snapshot recorded.
+ */
+async function versionHiddenFrom(
+  user: AuthUser | undefined,
+  v: { pageId: number; snapshot: unknown },
+  pageExists: boolean | null = null,
+): Promise<boolean> {
+  if (canSeePrivatePages(user)) return false;
+  if (await isPageHiddenFrom(user, v.pageId)) return true;
+  if (pageExists === true) return false;
+  return (v.snapshot as PageSnapshot | null)?.isPrivate === true;
+}
 
 const intParam = (v: unknown): number | null => {
   const n = Number.parseInt(String(v), 10);
@@ -37,6 +59,8 @@ router.get("/lp/pages/deleted", async (req, res): Promise<void> => {
       eq(lpPageVersionsTable.reason, "delete"),
       sql`${lpPageVersionsTable.createdAt} > now() - make_interval(days => ${days})`,
       sql`NOT EXISTS (SELECT 1 FROM lp_pages p WHERE p.id = ${lpPageVersionsTable.pageId})`,
+      // Deleted private pages stay admin-only.
+      canSeePrivatePages(req.authUser) ? undefined : sql`NOT (${PRIVATE_SNAPSHOT})`,
     ))
     .orderBy(desc(lpPageVersionsTable.createdAt))
     .limit(200);
@@ -59,6 +83,11 @@ router.get("/lp/pages/:pageId/versions", async (req, res): Promise<void> => {
     .orderBy(desc(lpPageVersionsTable.createdAt), desc(lpPageVersionsTable.id))
     .limit(limit);
   if (!page && rows.length === 0) { res.status(404).json({ error: "Page not found" }); return; }
+  // A deleted private page: the guard only sees pages that still exist.
+  if (!page && !canSeePrivatePages(req.authUser) && rows.some((r) => (r.snapshot as PageSnapshot | null)?.isPrivate === true)) {
+    res.status(404).json({ error: "Page not found" });
+    return;
+  }
   res.json({
     page: page ? { id: page.id, title: page.title, slug: page.slug, status: page.status, updatedAt: page.updatedAt, updatedBy: page.updatedBy } : null,
     deleted: !page,
@@ -85,7 +114,7 @@ router.get("/lp/page-versions/:versionId", async (req, res): Promise<void> => {
     .select()
     .from(lpPageVersionsTable)
     .where(and(eq(lpPageVersionsTable.tenantId, tenantId), eq(lpPageVersionsTable.id, versionId)));
-  if (!v) { res.status(404).json({ error: "Version not found" }); return; }
+  if (!v || (await versionHiddenFrom(req.authUser, v))) { res.status(404).json({ error: "Version not found" }); return; }
   res.json({ ...versionSummary(v), snapshot: v.snapshot });
 });
 
@@ -104,7 +133,7 @@ router.post("/lp/page-versions/:versionId/restore", async (req, res): Promise<vo
     .select()
     .from(lpPageVersionsTable)
     .where(and(eq(lpPageVersionsTable.tenantId, tenantId), eq(lpPageVersionsTable.id, versionId)));
-  if (!v) { res.status(404).json({ error: "Version not found" }); return; }
+  if (!v || (await versionHiddenFrom(req.authUser, v))) { res.status(404).json({ error: "Version not found" }); return; }
   const snap = (v.snapshot ?? {}) as PageSnapshot;
   // Page rows keep the plain email (other code matches on it); versions show "via Claude".
   const by = req.authUser?.email ?? null;
@@ -150,6 +179,8 @@ router.post("/lp/page-versions/:versionId/restore", async (req, res): Promise<vo
         title: (typeof snap.title === "string" && snap.title) || v.title || "Restored page",
         slug,
         status: "draft",
+        // A page that was private when it was deleted comes back private.
+        isPrivate: snap.isPrivate === true,
         createdBy: by,
         updatedBy: by,
       })

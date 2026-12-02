@@ -1,4 +1,5 @@
 import { Router, type Request as ExpressRequest, type Response as ExpressResponse } from "express";
+import { canSeePrivatePages, tenantPagesWhere } from "../../lib/pagePrivacy";
 import { buildGeneratedPageTitle } from "../../lib/generatedPageTitle";
 import { eq, desc, and, or } from "drizzle-orm";
 import { db, pool } from "@workspace/db";
@@ -3625,7 +3626,7 @@ router.post("/microsite/recommend", requireAuth, recommendLimiter, async (req, r
         .where(
           and(
             eq(lpPagesTable.isTemplate, true),
-            or(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.isGlobal, true)),
+            or(tenantPagesWhere(req, tenantId), eq(lpPagesTable.isGlobal, true)),
           ),
         );
       const asStrArr = (v: unknown): string[] | null =>
@@ -4006,7 +4007,7 @@ export const generateMicrositeHandler = async (req: ExpressRequest, res: Express
             and(
               eq(lpPagesTable.slug, templateSlug.trim()),
               eq(lpPagesTable.isTemplate, true),
-              or(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.isGlobal, true)),
+              or(tenantPagesWhere(req, tenantId), eq(lpPagesTable.isGlobal, true)),
             ),
           )
           .limit(1);
@@ -4027,7 +4028,7 @@ export const generateMicrositeHandler = async (req: ExpressRequest, res: Express
     ) {
       try {
         const intentVisibility = or(
-          eq(lpPagesTable.tenantId, tenantId),
+          tenantPagesWhere(req, tenantId),
           eq(lpPagesTable.isGlobal, true),
         );
         const intentCandidates = await db
@@ -4130,7 +4131,7 @@ export const generateMicrositeHandler = async (req: ExpressRequest, res: Express
             eq(lpPagesTable.id, effectiveTemplateId),
             eq(lpPagesTable.isTemplate, true),
             or(
-              eq(lpPagesTable.tenantId, tenantId),
+              tenantPagesWhere(req, tenantId),
               eq(lpPagesTable.isGlobal, true),
             ),
           ),
@@ -5663,7 +5664,7 @@ router.post(
     const request = { ...(body ?? {}), accountId } as Record<string, unknown>;
     try {
       const id = await createGenerationJob({ tenantId, kind: "microsite", request });
-      startGenerationJob(id, tenantId, "microsite", request);
+      startGenerationJob(id, tenantId, "microsite", request, canSeePrivatePages(req.authUser));
       res.status(202).json({ jobId: id });
     } catch (err) {
       logger.error({ err: String(err), tenantId, accountId }, "[generate-microsite/jobs] submit failed");

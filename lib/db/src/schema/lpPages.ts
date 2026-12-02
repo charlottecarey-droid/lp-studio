@@ -81,6 +81,11 @@ export const lpPagesTable = pgTable("lp_pages", {
   mode: text("mode").notNull().default("marketing"),  // "marketing" | "sales"
   createdBy: text("created_by"),
   updatedBy: text("updated_by"),
+  // Private pages (Dec 2026). true = only workspace admins (and platform
+  // superadmins) see this page inside the app: lists, pickers, the builder,
+  // the API by id. It does NOT affect the public URL, which follows `status`.
+  // Enforced by artifacts/api-server/src/lib/pagePrivacy.ts.
+  isPrivate: boolean("is_private").notNull().default(false),
   isTemplate: boolean("is_template").notNull().default(false),
   templateLabel: text("template_label"),
   templateDescription: text("template_description"),

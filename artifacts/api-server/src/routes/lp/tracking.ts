@@ -1,4 +1,5 @@
 import { gateRoomBlocks, roomOgCardCopy } from "../../lib/partnerRoom";
+import { visiblePagesWhere } from "../../lib/pagePrivacy";
 import { Router } from "express";
 import { randomBytes } from "crypto";
 import { db, pool, tenantsTable, salesAccountsTable, lpBrandSettingsTable } from "@workspace/db";
@@ -1148,7 +1149,8 @@ router.get("/lp/preview/:slug", async (req, res): Promise<void> => {
     const [byAuthPage] = await db
       .select()
       .from(lpPagesTable)
-      .where(and(eq(lpPagesTable.tenantId, user.tenantId), eq(lpPagesTable.slug, slug)));
+      // Private pages: a signed-in non-admin can't preview one by guessing its slug.
+      .where(and(eq(lpPagesTable.tenantId, user.tenantId), eq(lpPagesTable.slug, slug), visiblePagesWhere(user)));
     if (byAuthPage) page = byAuthPage;
   }
 
@@ -1245,7 +1247,8 @@ router.get("/lp/og-card-data/:slug", async (req, res): Promise<void> => {
     const [byAuthPage] = await db
       .select()
       .from(lpPagesTable)
-      .where(and(eq(lpPagesTable.tenantId, user.tenantId), eq(lpPagesTable.slug, slug)));
+      // Private pages: a signed-in non-admin can't preview one by guessing its slug.
+      .where(and(eq(lpPagesTable.tenantId, user.tenantId), eq(lpPagesTable.slug, slug), visiblePagesWhere(user)));
     if (byAuthPage) page = byAuthPage;
   }
   if (!page) { res.status(404).json({ error: "Page not found" }); return; }

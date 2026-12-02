@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { tenantPagesWhere } from "../../lib/pagePrivacy";
 import { db } from "@workspace/db";
 import { lpPagesTable } from "@workspace/db";
 import { eq, desc } from "drizzle-orm";
@@ -50,7 +51,7 @@ router.get("/lp/in-use-images", async (req, res): Promise<void> => {
     const pages = await db
       .select({ blocks: lpPagesTable.blocks })
       .from(lpPagesTable)
-      .where(eq(lpPagesTable.tenantId, tenantId))
+      .where(tenantPagesWhere(req, tenantId))
       .orderBy(desc(lpPagesTable.updatedAt))
       .limit(MAX_PAGES_SCANNED);
     const urlSet = new Set<string>();

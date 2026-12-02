@@ -36,13 +36,17 @@ export interface TemplateListingOpts {
   forMicrosite?: boolean;
   /** Force this template into the result if the tenant may use it. See above. */
   includeTemplateId?: number | null;
+  /** Private pages (lib/pagePrivacy.ts): true only when the caller is a
+   *  workspace admin. Default false, so system callers (the Salesforce
+   *  button sync) and non-admins never get a private template. */
+  includePrivate?: boolean;
 }
 
 export async function listTemplatesForTenant(
   tenantId: number,
   opts: TemplateListingOpts = {},
 ): Promise<Array<typeof lpPagesTable.$inferSelect>> {
-  const { ownedOnly = false, salesMode = false, forMicrosite = false, includeTemplateId = null } = opts;
+  const { ownedOnly = false, salesMode = false, forMicrosite = false, includeTemplateId = null, includePrivate = false } = opts;
 
   // The first block's type — business-case templates are single-block
   // "monograph" documents whose first (only) block is business-case-*.
@@ -78,6 +82,7 @@ export async function listTemplatesForTenant(
       and(
         eq(lpPagesTable.isTemplate, true),
         visibility,
+        includePrivate ? undefined : eq(lpPagesTable.isPrivate, false),
       ),
     )
     .orderBy(asc(lpPagesTable.templateLabel));
@@ -123,7 +128,7 @@ export async function listTemplatesForTenant(
     const [row] = await db
       .select()
       .from(lpPagesTable)
-      .where(and(eq(lpPagesTable.id, includeTemplateId), eq(lpPagesTable.isTemplate, true)));
+      .where(and(eq(lpPagesTable.id, includeTemplateId), eq(lpPagesTable.isTemplate, true), includePrivate ? undefined : eq(lpPagesTable.isPrivate, false)));
     if (!row) return list;
     const visibleToTenant = row.isGlobal || row.tenantId === tenantId;
     if (!visibleToTenant) return list;

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { tenantPagesWhere } from "../../lib/pagePrivacy";
 import { randomBytes } from "node:crypto";
 import { eq, and, desc, sql, asc, inArray } from "drizzle-orm";
 import { db } from "@workspace/db";
@@ -388,7 +389,7 @@ router.patch("/events/:eventId", async (req, res): Promise<void> => {
         const [page] = await db
           .select({ id: lpPagesTable.id, blocks: lpPagesTable.blocks })
           .from(lpPagesTable)
-          .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.id, pageId)));
+          .where(and(tenantPagesWhere(req, tenantId), eq(lpPagesTable.id, pageId)));
         const hasAgendaBlock = Array.isArray(page?.blocks)
           && (page.blocks as { type?: string }[]).some((b) => b?.type === "event-agenda");
         if (!page || !hasAgendaBlock) {
@@ -1171,7 +1172,7 @@ router.get("/agendas/:agendaId", async (req, res): Promise<void> => {
       const [page] = await db
         .select({ slug: lpPagesTable.slug })
         .from(lpPagesTable)
-        .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.id, agenda.lpPageId)));
+        .where(and(tenantPagesWhere(req, tenantId), eq(lpPagesTable.id, agenda.lpPageId)));
       pageSlug = page?.slug ?? null;
     }
     // Lazy-mint the embed token for agendas PUBLISHED BEFORE the embed
@@ -1578,7 +1579,7 @@ router.post("/agendas/:agendaId/publish", async (req, res): Promise<void> => {
       const [tpl] = await db
         .select({ blocks: lpPagesTable.blocks })
         .from(lpPagesTable)
-        .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.id, event.styleTemplatePageId)));
+        .where(and(tenantPagesWhere(req, tenantId), eq(lpPagesTable.id, event.styleTemplatePageId)));
       const agendaBlock = Array.isArray(tpl?.blocks)
         ? (tpl.blocks as { type?: string; props?: Record<string, unknown> }[]).find((b) => b?.type === "event-agenda")
         : undefined;
@@ -1715,7 +1716,7 @@ router.post("/agendas/:agendaId/publish", async (req, res): Promise<void> => {
       const [page] = await db
         .update(lpPagesTable)
         .set({ title, blocks: [block] as unknown as typeof lpPagesTable.$inferInsert["blocks"], status: "published" })
-        .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.id, agenda.lpPageId)))
+        .where(and(tenantPagesWhere(req, tenantId), eq(lpPagesTable.id, agenda.lpPageId)))
         .returning({ id: lpPagesTable.id, slug: lpPagesTable.slug });
       if (page) {
         await db
@@ -1740,6 +1741,7 @@ router.post("/agendas/:agendaId/publish", async (req, res): Promise<void> => {
       const conflict = await db
         .select({ id: lpPagesTable.id })
         .from(lpPagesTable)
+        // Slug uniqueness must see every page, private ones included.
         .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.slug, finalSlug)))
         .limit(1);
       if (conflict.length === 0) break;
@@ -1803,7 +1805,7 @@ router.get("/events/:eventId/analytics", async (req, res): Promise<void> => {
       )
       .leftJoin(
         lpPagesTable,
-        and(eq(lpPagesTable.id, salesEventAgendasTable.lpPageId), eq(lpPagesTable.tenantId, tenantId)),
+        and(eq(lpPagesTable.id, salesEventAgendasTable.lpPageId), tenantPagesWhere(req, tenantId)),
       )
       .where(and(eq(salesEventAgendasTable.tenantId, tenantId), eq(salesEventAgendasTable.eventId, eventId)));
 

@@ -18,6 +18,7 @@
  * have a stored snapshot; otherwise a friendly 409 tells the user what to do.
  */
 import { Router } from "express";
+import { tenantPagesWhere } from "../../lib/pagePrivacy";
 import { and, eq } from "drizzle-orm";
 import { db, lpPagesTable, tenantsTable } from "@workspace/db";
 import { getTenantId } from "../../middleware/requireAuth";
@@ -101,7 +102,7 @@ router.get("/lp/pages/:id/export-html", async (req, res): Promise<void> => {
     const [page] = await db
       .select({ slug: lpPagesTable.slug, status: lpPagesTable.status })
       .from(lpPagesTable)
-      .where(and(eq(lpPagesTable.id, id), eq(lpPagesTable.tenantId, tenantId)));
+      .where(and(eq(lpPagesTable.id, id), tenantPagesWhere(req, tenantId)));
     if (!page) {
       res.status(404).json({ error: "Page not found" });
       return;

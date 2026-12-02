@@ -42,7 +42,13 @@ export const SNAPSHOT_FIELDS = [
   "allowFollowing",
 ] as const satisfies readonly (keyof LpPage)[];
 
-export type PageSnapshot = Partial<Pick<LpPage, (typeof SNAPSHOT_FIELDS)[number]>>;
+/**
+ * `isPrivate` rides along in every snapshot but is deliberately NOT one of
+ * SNAPSHOT_FIELDS: it isn't content. Restoring an old version never changes
+ * who can see a page; it is only read to keep a deleted private page private
+ * (in the "recently deleted" list and when it is brought back).
+ */
+export type PageSnapshot = Partial<Pick<LpPage, (typeof SNAPSHOT_FIELDS)[number]>> & { isPrivate?: boolean | null };
 
 export type VersionReason = "save" | "checkpoint" | "restore" | "delete" | "publish" | "unpublish";
 
@@ -64,6 +70,7 @@ export function versionAuthor(req: Request): { by: string | null; viaClaude: boo
 export function snapshotOf(page: LpPage): PageSnapshot {
   const out: Record<string, unknown> = {};
   for (const k of SNAPSHOT_FIELDS) out[k] = page[k] ?? null;
+  out.isPrivate = page.isPrivate === true;
   return out as PageSnapshot;
 }
 

@@ -1,5 +1,6 @@
 // Programmatic Pages — DTR variables from real pages + bulk cloning
 import { Router } from "express";
+import { tenantPagesWhere } from "../../lib/pagePrivacy";
 import { db } from "@workspace/db";
 import { lpPagesTable, salesAccountsTable } from "@workspace/db";
 import { eq, and, inArray, sql } from "drizzle-orm";
@@ -41,7 +42,7 @@ router.get("/lp/programmatic/pages", async (req, res): Promise<void> => {
         status: lpPagesTable.status,
       })
       .from(lpPagesTable)
-      .where(eq(lpPagesTable.tenantId, tenantId))
+      .where(tenantPagesWhere(req, tenantId))
       .orderBy(lpPagesTable.title);
 
     // Enrich with variable count
@@ -81,7 +82,7 @@ router.get("/lp/programmatic/dtr-rules/:pageId", async (req, res): Promise<void>
     const [page] = await db
       .select({ id: lpPagesTable.id, title: lpPagesTable.title, slug: lpPagesTable.slug, pageVariables: lpPagesTable.pageVariables, blocks: lpPagesTable.blocks })
       .from(lpPagesTable)
-      .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.id, pageId)));
+      .where(and(tenantPagesWhere(req, tenantId), eq(lpPagesTable.id, pageId)));
 
     if (!page) {
       res.status(404).json({ error: "Page not found" });
@@ -156,7 +157,7 @@ router.put("/lp/programmatic/dtr-rules/:pageId", async (req, res): Promise<void>
     const [existing] = await db
       .select({ pageVariables: lpPagesTable.pageVariables })
       .from(lpPagesTable)
-      .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.id, pageId)));
+      .where(and(tenantPagesWhere(req, tenantId), eq(lpPagesTable.id, pageId)));
     if (!existing) {
       res.status(404).json({ error: "Page not found" });
       return;
@@ -172,7 +173,7 @@ router.put("/lp/programmatic/dtr-rules/:pageId", async (req, res): Promise<void>
     const [updated] = await db
       .update(lpPagesTable)
       .set({ pageVariables: nextVars })
-      .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.id, pageId)))
+      .where(and(tenantPagesWhere(req, tenantId), eq(lpPagesTable.id, pageId)))
       .returning({ id: lpPagesTable.id, pageVariables: lpPagesTable.pageVariables });
 
     if (!updated) {
@@ -198,7 +199,7 @@ router.get("/lp/programmatic/templates", async (req, res): Promise<void> => {
     const templates = await db
       .select({ id: lpPagesTable.id, title: lpPagesTable.title, slug: lpPagesTable.slug, templateLabel: lpPagesTable.templateLabel })
       .from(lpPagesTable)
-      .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.isTemplate, true)));
+      .where(and(tenantPagesWhere(req, tenantId), eq(lpPagesTable.isTemplate, true)));
 
     res.json(templates.map(t => ({ id: t.id, title: t.templateLabel || t.title, slug: t.slug })));
   } catch (err) {
@@ -220,7 +221,7 @@ router.get("/lp/programmatic/gift-sources", async (req, res): Promise<void> => {
       const [page] = await db
         .select({ id: lpPagesTable.id, title: lpPagesTable.title, blocks: lpPagesTable.blocks })
         .from(lpPagesTable)
-        .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.slug, slug)));
+        .where(and(tenantPagesWhere(req, tenantId), eq(lpPagesTable.slug, slug)));
       if (!page) continue;
       const blocks: Record<string, Record<string, unknown>> = {};
       for (const b of Array.isArray(page.blocks) ? (page.blocks as Array<{ type?: string; props?: Record<string, unknown> }>) : []) {
@@ -311,7 +312,7 @@ router.post("/lp/programmatic/publish-pages", async (req, res): Promise<void> =>
     const updated = await db
       .update(lpPagesTable)
       .set({ status: "published" })
-      .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.isTemplate, false), inArray(lpPagesTable.id, ids), eq(lpPagesTable.status, "draft")))
+      .where(and(tenantPagesWhere(req, tenantId), eq(lpPagesTable.isTemplate, false), inArray(lpPagesTable.id, ids), eq(lpPagesTable.status, "draft")))
       .returning({ id: lpPagesTable.id });
     for (const p of updated) triggerPublishedRender({ pageId: p.id, requestHost: getRequestHost(req) });
     syncGiftPagesToSheetSoon(tenantId, req);
@@ -370,7 +371,7 @@ router.post("/lp/programmatic/bulk-generate", async (req, res): Promise<void> =>
     const [template] = await db
       .select()
       .from(lpPagesTable)
-      .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.id, templateId)));
+      .where(and(tenantPagesWhere(req, tenantId), eq(lpPagesTable.id, templateId)));
 
     if (!template) {
       res.status(404).json({ error: "Template not found" });
@@ -514,7 +515,7 @@ router.post("/lp/programmatic/preview", async (req, res): Promise<void> => {
     const [page] = await db
       .select({ blocks: lpPagesTable.blocks, title: lpPagesTable.title })
       .from(lpPagesTable)
-      .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.id, pageId)));
+      .where(and(tenantPagesWhere(req, tenantId), eq(lpPagesTable.id, pageId)));
 
     if (!page) {
       res.status(404).json({ error: "Page not found" });

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { tenantPagesWhere } from "../../lib/pagePrivacy";
 import { eq, and, or, isNull, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { lpPagesTable, lpPageVisitsTable, salesLayoutDefaultsTable } from "@workspace/db";
@@ -464,6 +465,7 @@ router.post("/web-one-pager", async (req, res): Promise<void> => {
       const conflict = await db
         .select({ id: lpPagesTable.id })
         .from(lpPagesTable)
+        // Slug uniqueness must see every page, private ones included.
         .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.slug, finalSlug)))
         .limit(1);
       if (conflict.length === 0) break;
@@ -509,7 +511,7 @@ router.get("/web-one-pager/views/:pageId", async (req, res): Promise<void> => {
     const [page] = await db
       .select({ id: lpPagesTable.id })
       .from(lpPagesTable)
-      .where(and(eq(lpPagesTable.id, pageId), eq(lpPagesTable.tenantId, tenantId)))
+      .where(and(eq(lpPagesTable.id, pageId), tenantPagesWhere(req, tenantId)))
       .limit(1);
     if (!page) {
       res.status(404).json({ error: "Page not found" });

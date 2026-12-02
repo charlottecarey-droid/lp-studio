@@ -21,6 +21,7 @@
  * row stays anchored to external URLs.
  */
 import { Router, type Request, type Response } from "express";
+import { tenantPagesWhere } from "../../lib/pagePrivacy";
 import { and, eq } from "drizzle-orm";
 import { db, lpPagesTable } from "@workspace/db";
 import { requireAuth, getTenantId } from "../../middleware/requireAuth";
@@ -139,7 +140,7 @@ router.post(
       await db
         .update(lpPagesTable)
         .set({ styleOverrides, updatedAt: new Date() })
-        .where(and(eq(lpPagesTable.id, pageId), eq(lpPagesTable.tenantId, tenantId)));
+        .where(and(eq(lpPagesTable.id, pageId), tenantPagesWhere(req, tenantId)));
 
       res.json({ styleOverrides, sourceUrl: payload.sourceUrl, cached: payload.cached === true });
     } catch (err) {
@@ -200,7 +201,7 @@ router.patch(
     await db
       .update(lpPagesTable)
       .set({ styleOverrides: next, updatedAt: new Date() })
-      .where(and(eq(lpPagesTable.id, pageId), eq(lpPagesTable.tenantId, tenantId)));
+      .where(and(eq(lpPagesTable.id, pageId), tenantPagesWhere(req, tenantId)));
 
     res.json({ styleOverrides: next });
   },
@@ -225,7 +226,7 @@ router.delete(
     await db
       .update(lpPagesTable)
       .set({ styleOverrides: null, updatedAt: new Date() })
-      .where(and(eq(lpPagesTable.id, pageId), eq(lpPagesTable.tenantId, tenantId)));
+      .where(and(eq(lpPagesTable.id, pageId), tenantPagesWhere(req, tenantId)));
     res.json({ ok: true });
   },
 );

@@ -37,6 +37,7 @@ import { isRootSuperadminEmail } from "../../lib/rootSuperadmin";
 import { pickPageStyleOverrides } from "../../lib/page-style-overrides";
 import { tagTeamPhotosFromBlocks } from "../../lib/teamPhotoTagging";
 import { recordPageVersion, SNAPSHOT_FIELDS, versionAuthor } from "../../lib/pageVersions";
+import { canSeePrivatePages, visiblePagesSql, visiblePagesWhere } from "../../lib/pagePrivacy";
 
 /**
  * A fingerprint of a page's saved blocks (md5 of the stored jsonb text, so key order
@@ -271,7 +272,8 @@ router.get("/lp/pages", async (req, res): Promise<void> => {
     const pages = await db
       .select()
       .from(lpPagesTable)
-      .where(tagWhere ? and(eq(lpPagesTable.tenantId, tenantId), tagWhere) : eq(lpPagesTable.tenantId, tenantId))
+      // Private pages are left out for everyone but admins (lib/pagePrivacy.ts).
+      .where(and(eq(lpPagesTable.tenantId, tenantId), tagWhere, visiblePagesWhere(req.authUser)))
       // Order by true last-edited time (most recent first) so the default
       // server order matches intent even before the client re-sorts. The
       // client (dashboard + pages gallery) still sorts by updatedAt. (task #490)
@@ -406,6 +408,7 @@ router.get("/lp/templates", async (req, res): Promise<void> => {
     // microsite-button choice sync (Task #1448) shows the exact same set.
     const result = await listTemplatesForTenant(tenantId, {
       ownedOnly, salesMode, forMicrosite, includeTemplateId,
+      includePrivate: canSeePrivatePages(req.authUser),
     });
     res.json(result);
   } catch (err) {
@@ -506,6 +509,8 @@ router.post("/lp/pages", async (req, res): Promise<void> => {
             eq(lpPagesTable.isTemplate, true),
           ),
         ),
+        // A private page can't be used as a starting point by someone who can't see it.
+        visiblePagesWhere(req.authUser),
       )
     );
     if (source) {
@@ -738,6 +743,60 @@ router.post("/lp/pages", async (req, res): Promise<void> => {
   }
 });
 
+// ─── Private pages (migration 0177) ───────────────────────────────────────────
+//
+// POST /lp/pages/privacy  { pageIds: number[], isPrivate: boolean }
+//
+// Marks pages private or visible again, one page or many in a single request
+// (the Pages list's multi-select and the row menu both use it). Workspace
+// admins only. Scoped to the caller's workspace: ids from another workspace
+// are ignored, as are shared global templates (they belong to every workspace,
+// so "private to this workspace's admins" has no meaning for them).
+//
+// Deliberately a plain UPDATE of the one column: it must not bump updated_at
+// (the list is sorted by it), record a content version, or re-render a
+// published page. Privacy changes who sees the page in the app, nothing else.
+const MAX_PRIVACY_BATCH = 500;
+router.post("/lp/pages/privacy", async (req, res): Promise<void> => {
+  const tenantId = getTenantId(req, res); if (tenantId === null) return;
+  if (!canSeePrivatePages(req.authUser)) {
+    res.status(403).json({ error: "Only workspace admins can make pages private." });
+    return;
+  }
+  const { pageIds, isPrivate } = (req.body ?? {}) as { pageIds?: unknown; isPrivate?: unknown };
+  if (typeof isPrivate !== "boolean") {
+    res.status(400).json({ error: "isPrivate must be true or false" });
+    return;
+  }
+  if (!Array.isArray(pageIds) || pageIds.length === 0) {
+    res.status(400).json({ error: "pageIds must be a non-empty list of page ids" });
+    return;
+  }
+  if (pageIds.length > MAX_PRIVACY_BATCH) {
+    res.status(400).json({ error: `Select at most ${MAX_PRIVACY_BATCH} pages at a time` });
+    return;
+  }
+  if (!pageIds.every((n) => typeof n === "number" && Number.isInteger(n) && n > 0)) {
+    res.status(400).json({ error: "pageIds must be a non-empty list of page ids" });
+    return;
+  }
+  const ids = [...new Set(pageIds as number[])];
+  try {
+    const result = await pool.query(
+      `UPDATE lp_pages SET is_private = $1
+        WHERE tenant_id = $2 AND id = ANY($3::int[]) AND is_global = false
+        RETURNING id`,
+      [isPrivate, tenantId, ids],
+    );
+    const updated = result.rows.map((r: { id: number }) => r.id);
+    const done = new Set(updated);
+    res.json({ isPrivate, updated, skipped: ids.filter((id) => !done.has(id)) });
+  } catch (err) {
+    console.error("POST /lp/pages/privacy error:", String(err));
+    res.status(500).json({ error: "Couldn't update those pages. Try again." });
+  }
+});
+
 // ─── Pending Review queue (task #108) ─────────────────────────────────────────
 //
 // IMPORTANT: this `/lp/pages/pending-review` route MUST be declared BEFORE the
@@ -770,7 +829,7 @@ router.get("/lp/pages/pending-review", async (req, res): Promise<void> => {
         p.asana_task_id AS "asanaTaskId"
      FROM lp_pages p
      LEFT JOIN app_users u ON u.id = p.submitted_by_user_id
-     WHERE p.tenant_id = $1 AND p.status = 'pending_review'
+     WHERE p.tenant_id = $1 AND p.status = 'pending_review'${visiblePagesSql(req.authUser, "p")}
      ORDER BY p.submitted_for_review_at DESC`,
     [tenantId],
   );
@@ -1747,6 +1806,9 @@ router.post("/lp/pages/:pageId/clone", async (req, res): Promise<void> => {
           : [],
         createdBy: req.authUser?.email ?? null,
         ...(linkAccountId ? { accountId: linkAccountId } : {}),
+        // A copy of a private page stays private (only admins can reach this
+        // line for a private source; the guard 404s everyone else).
+        isPrivate: source.tenantId === tenantId && source.isPrivate === true,
       })
       .returning();
     // Best-effort: record that this workspace just used the source template so

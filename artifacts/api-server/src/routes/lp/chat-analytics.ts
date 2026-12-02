@@ -22,6 +22,7 @@
  *   - chat-flow bookings carry fields._bookingOrigin = "chat" (booking hook).
  */
 import { Router } from "express";
+import { tenantPagesWhere } from "../../lib/pagePrivacy";
 import OpenAI from "openai";
 import { db } from "@workspace/db";
 import { conversationsTable, conversationMessagesTable, lpPagesTable, lpLeadsTable } from "@workspace/db";
@@ -128,7 +129,7 @@ router.get("/lp/analytics/chat", async (req, res): Promise<void> => {
       ? await db
           .select({ id: lpPagesTable.id, title: lpPagesTable.title, slug: lpPagesTable.slug })
           .from(lpPagesTable)
-          .where(and(eq(lpPagesTable.tenantId, tenantId), inArray(lpPagesTable.id, pageIds)))
+          .where(and(tenantPagesWhere(req, tenantId), inArray(lpPagesTable.id, pageIds)))
       : [];
     const byPage = pageRows
       .map(p => ({ pageId: p.id, title: p.title, slug: p.slug, count: byPageCount.get(p.id) ?? 0 }))
@@ -195,7 +196,7 @@ router.get("/lp/analytics/chat/questions", async (req, res): Promise<void> => {
       ? await db
           .select({ id: lpPagesTable.id, title: lpPagesTable.title })
           .from(lpPagesTable)
-          .where(and(eq(lpPagesTable.tenantId, tenantId), inArray(lpPagesTable.id, pageIds)))
+          .where(and(tenantPagesWhere(req, tenantId), inArray(lpPagesTable.id, pageIds)))
       : [];
     const titleById = new Map(pageRows.map(p => [p.id, p.title]));
 

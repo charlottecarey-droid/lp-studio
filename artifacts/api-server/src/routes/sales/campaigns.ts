@@ -1,4 +1,5 @@
 import { getTenantId, requirePermission } from "../../middleware/requireAuth";
+import { tenantPagesWhere } from "../../lib/pagePrivacy";
 import { Router } from "express";
 import { eq, desc, and, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import { createHmac, timingSafeEqual, randomBytes } from "crypto";
@@ -750,7 +751,7 @@ router.post("/campaigns/:id/send", requirePermission("sales_campaigns"), async (
     if (campaignPageId) {
       const [pg] = await db.select({ id: lpPagesTable.id, status: lpPagesTable.status })
         .from(lpPagesTable)
-        .where(and(eq(lpPagesTable.id, campaignPageId), eq(lpPagesTable.tenantId, tenantId)));
+        .where(and(eq(lpPagesTable.id, campaignPageId), tenantPagesWhere(req, tenantId)));
       campaignPage = pg ?? null;
     }
     if (needsMicrosite) {
@@ -1837,7 +1838,7 @@ router.post("/send-test-email", async (req, res): Promise<void> => {
             .from(lpPagesTable)
             .where(and(
               eq(lpPagesTable.id, Number(pageId)),
-              eq(lpPagesTable.tenantId, tenantId),
+              tenantPagesWhere(req, tenantId),
             ));
           if (!pg) {
             res.status(400).json({ error: "Landing page not found for this tenant" });

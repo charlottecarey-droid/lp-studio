@@ -3,7 +3,8 @@
 //   GET  /lp/content-series/notify-status  (authed) — subscriber/pending counts
 //   POST /lp/content-series/notify         (authed) — manual send for one episode
 //   GET  /lp/content-series/unsubscribe    (public) — signed-token lead opt-out
-import { Router } from "express";
+import { Router, type Request } from "express";
+import { tenantPagesWhere } from "../../lib/pagePrivacy";
 import { eq, and } from "drizzle-orm";
 import { z } from "zod";
 import { db, lpPagesTable } from "@workspace/db";
@@ -23,6 +24,7 @@ const router = Router();
 
 /** Find an episode (and its series title) by key within a page's blocks. */
 async function resolveEpisode(
+  req: Request,
   tenantId: number,
   pageId: number,
   episodeKey: string,
@@ -30,7 +32,7 @@ async function resolveEpisode(
   const [page] = await db
     .select({ tenantId: lpPagesTable.tenantId, blocks: lpPagesTable.blocks })
     .from(lpPagesTable)
-    .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.id, pageId)));
+    .where(and(tenantPagesWhere(req, tenantId), eq(lpPagesTable.id, pageId)));
   if (!page) return null;
   for (const block of extractContentSeriesBlocks(page.blocks)) {
     const ep = block.episodes.find((e) => e.key === episodeKey);
@@ -57,7 +59,7 @@ router.get("/lp/content-series/notify-status", async (req, res): Promise<void> =
   const [page] = await db
     .select({ id: lpPagesTable.id })
     .from(lpPagesTable)
-    .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.id, pageId)));
+    .where(and(tenantPagesWhere(req, tenantId), eq(lpPagesTable.id, pageId)));
   if (!page) {
     res.status(404).json({ error: "Page not found" });
     return;
@@ -71,11 +73,11 @@ const SubscribersQuery = z.object({
 });
 
 /** Tenant-scope a page and 404 if it doesn't belong to the caller's tenant. */
-async function assertPageInTenant(tenantId: number, pageId: number): Promise<boolean> {
+async function assertPageInTenant(req: Request, tenantId: number, pageId: number): Promise<boolean> {
   const [page] = await db
     .select({ id: lpPagesTable.id })
     .from(lpPagesTable)
-    .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.id, pageId)));
+    .where(and(tenantPagesWhere(req, tenantId), eq(lpPagesTable.id, pageId)));
   return !!page;
 }
 
@@ -88,7 +90,7 @@ router.get("/lp/content-series/subscribers", async (req, res): Promise<void> => 
     return;
   }
   const { pageId } = parsed.data;
-  if (!(await assertPageInTenant(tenantId, pageId))) {
+  if (!(await assertPageInTenant(req, tenantId, pageId))) {
     res.status(404).json({ error: "Page not found" });
     return;
   }
@@ -119,7 +121,7 @@ router.get("/lp/content-series/subscribers.csv", async (req, res): Promise<void>
     return;
   }
   const { pageId } = parsed.data;
-  if (!(await assertPageInTenant(tenantId, pageId))) {
+  if (!(await assertPageInTenant(req, tenantId, pageId))) {
     res.status(404).json({ error: "Page not found" });
     return;
   }
@@ -156,7 +158,7 @@ router.post("/lp/content-series/notify", async (req, res): Promise<void> => {
     return;
   }
   const { pageId, episodeKey } = parsed.data;
-  const resolved = await resolveEpisode(tenantId, pageId, episodeKey);
+  const resolved = await resolveEpisode(req, tenantId, pageId, episodeKey);
   if (!resolved) {
     res.status(404).json({ error: "Episode not found on this page" });
     return;

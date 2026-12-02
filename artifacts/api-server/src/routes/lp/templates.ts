@@ -3,6 +3,7 @@
 // This file adds the enriched listing endpoint for the marketplace UI.
 
 import { Router } from "express";
+import { tenantPagesWhere } from "../../lib/pagePrivacy";
 import { eq, and, or, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
@@ -109,7 +110,7 @@ router.get("/lp/templates/enriched", async (req, res): Promise<void> => {
         and(
           eq(lpPagesTable.isTemplate, true),
           or(
-            eq(lpPagesTable.tenantId, tenantId),
+            tenantPagesWhere(req, tenantId),
             eq(lpPagesTable.isGlobal, true),
           ),
         ),
@@ -237,7 +238,7 @@ router.put("/lp/templates/:id/featured", async (req, res): Promise<void> => {
           eq(lpPagesTable.id, templateId),
           eq(lpPagesTable.isTemplate, true),
           or(
-            eq(lpPagesTable.tenantId, tenantId),
+            tenantPagesWhere(req, tenantId),
             eq(lpPagesTable.isGlobal, true),
           ),
         ),
@@ -295,7 +296,7 @@ router.get("/lp/templates/:id/preview", async (req, res): Promise<void> => {
           eq(lpPagesTable.id, id),
           eq(lpPagesTable.isTemplate, true),
           or(
-            eq(lpPagesTable.tenantId, tenantId),
+            tenantPagesWhere(req, tenantId),
             eq(lpPagesTable.isGlobal, true),
           ),
         ),
@@ -423,7 +424,7 @@ router.get("/lp/templates/manage", requirePermission("settings"), async (req, re
         .where(
           and(
             eq(lpPagesTable.isTemplate, true),
-            eq(lpPagesTable.tenantId, tenantId),
+            tenantPagesWhere(req, tenantId),
             eq(lpPagesTable.isGlobal, false),
           ),
         ),

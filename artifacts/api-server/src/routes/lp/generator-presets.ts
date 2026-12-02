@@ -37,6 +37,7 @@
 // decides whether it actually surfaces.
 
 import { Router } from "express";
+import { tenantPagesWhere } from "../../lib/pagePrivacy";
 import { and, asc, eq, isNull, or } from "drizzle-orm";
 import rateLimit from "express-rate-limit";
 import {
@@ -252,7 +253,7 @@ router.post(
           .where(
             and(
               eq(lpPagesTable.isTemplate, true),
-              or(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.isGlobal, true)),
+              or(tenantPagesWhere(req, tenantId), eq(lpPagesTable.isGlobal, true)),
             ),
           ),
         // The marketing preset(s) tying THIS slug — global ∪ tenant — so we can

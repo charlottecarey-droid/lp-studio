@@ -6,6 +6,7 @@
  * and the visitor routes live in ./rooms.ts.
  */
 import { Router, type Request, type Response } from "express";
+import { tenantPagesWhere } from "../../lib/pagePrivacy";
 import { db, lpPagesTable, lpPageVisitsTable, lpRoomAutocreateAccountsTable, lpRoomChoicesTable, lpRoomEventsTable, lpRoomMembersTable, lpRoomRequestsTable, lpRoomSettingsTable, lpRoomTaskStateTable, lpRoomViewsTable, salesAccountsTable } from "@workspace/db";
 import { and, desc, eq, gte, ilike, inArray, or, sql } from "drizzle-orm";
 import { getTenantId } from "../../middleware/requireAuth";
@@ -28,11 +29,11 @@ const router = Router();
 const DAY = 86_400_000;
 
 /** Every page in the workspace that carries the hub block. Templates are left out. */
-async function hubPages(tenantId: number) {
+async function hubPages(req: Request, tenantId: number) {
   return db
     .select({ id: lpPagesTable.id, title: lpPagesTable.title, slug: lpPagesTable.slug, status: lpPagesTable.status, blocks: lpPagesTable.blocks, accountId: lpPagesTable.accountId, sfdcAccountId: lpPagesTable.sfdcAccountId, createdBy: lpPagesTable.createdBy, updatedBy: lpPagesTable.updatedBy, createdAt: lpPagesTable.createdAt, updatedAt: lpPagesTable.updatedAt })
     .from(lpPagesTable)
-    .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.isTemplate, false), sql`${lpPagesTable.blocks} @> '[{"type":"room-workspace"}]'::jsonb`))
+    .where(and(tenantPagesWhere(req, tenantId), eq(lpPagesTable.isTemplate, false), sql`${lpPagesTable.blocks} @> '[{"type":"room-workspace"}]'::jsonb`))
     .orderBy(desc(lpPagesTable.updatedAt))
     .limit(500);
 }
@@ -58,7 +59,7 @@ router.get("/lp/partner-rooms", async (req: Request, res: Response): Promise<voi
   try {
     const tenantId = getTenantId(req, res);
     if (tenantId == null) return;
-    const everyPage = (await hubPages(tenantId)).filter((p) => pageIsRoom(p.blocks));
+    const everyPage = (await hubPages(req, tenantId)).filter((p) => pageIsRoom(p.blocks));
     // A retired hub is off the list unless the rep asks for the archive.
     const wantArchived = req.query.archived === "1";
     const archivedRows = everyPage.length ? await db.select({ pageId: lpRoomSettingsTable.pageId, archivedAt: lpRoomSettingsTable.archivedAt }).from(lpRoomSettingsTable).where(inArray(lpRoomSettingsTable.pageId, everyPage.map((p) => p.id))) : [];
@@ -177,7 +178,7 @@ router.post("/lp/partner-rooms", async (req: Request, res: Response): Promise<vo
       res.status(400).json({ error: "That account has no name to build a hub from." });
       return;
     }
-    const pages = (await hubPages(tenantId)).filter((p) => !/\(test\)\s*$/.test(p.title));
+    const pages = (await hubPages(req, tenantId)).filter((p) => !/\(test\)\s*$/.test(p.title));
     const settings = pages.length ? await db.select({ pageId: lpRoomSettingsTable.pageId, sfdcAccountId: lpRoomSettingsTable.sfdcAccountId }).from(lpRoomSettingsTable).where(inArray(lpRoomSettingsTable.pageId, pages.map((p) => p.id))) : [];
     const existing = pages.find((p) => accountOf({ accountId: p.accountId, sfdcAccountId: p.sfdcAccountId, name: roomPartnerName(p.blocks) || p.title }, settings.find((s) => s.pageId === p.id)?.sfdcAccountId ?? null, [account])?.id === account.id);
     if (existing) {
@@ -188,7 +189,7 @@ router.post("/lp/partner-rooms", async (req: Request, res: Response): Promise<vo
     if (!room) {
       // Someone (or the automatic reader) got there first: hand back theirs once it exists.
       const [row] = await db.select({ pageId: lpRoomAutocreateAccountsTable.pageId }).from(lpRoomAutocreateAccountsTable).where(and(eq(lpRoomAutocreateAccountsTable.tenantId, tenantId), eq(lpRoomAutocreateAccountsTable.accountKey, key))).limit(1);
-      const [page] = row?.pageId && row.pageId > 0 ? await db.select({ id: lpPagesTable.id }).from(lpPagesTable).where(and(eq(lpPagesTable.id, row.pageId), eq(lpPagesTable.tenantId, tenantId))).limit(1) : [];
+      const [page] = row?.pageId && row.pageId > 0 ? await db.select({ id: lpPagesTable.id }).from(lpPagesTable).where(and(eq(lpPagesTable.id, row.pageId), tenantPagesWhere(req, tenantId))).limit(1) : [];
       if (page) {
         res.json({ ok: true, pageId: page.id, existed: true });
         return;
@@ -227,7 +228,7 @@ router.get("/lp/partner-rooms/:pageId/performance", async (req: Request, res: Re
     const tenantId = getTenantId(req, res);
     if (tenantId == null) return;
     const pageId = Number(req.params.pageId);
-    const [page] = Number.isInteger(pageId) && pageId > 0 ? await db.select({ id: lpPagesTable.id, createdAt: lpPagesTable.createdAt }).from(lpPagesTable).where(and(eq(lpPagesTable.id, pageId), eq(lpPagesTable.tenantId, tenantId))).limit(1) : [];
+    const [page] = Number.isInteger(pageId) && pageId > 0 ? await db.select({ id: lpPagesTable.id, createdAt: lpPagesTable.createdAt }).from(lpPagesTable).where(and(eq(lpPagesTable.id, pageId), tenantPagesWhere(req, tenantId))).limit(1) : [];
     if (!page) {
       res.status(404).json({ error: "Not found" });
       return;
@@ -267,7 +268,7 @@ router.get("/lp/partner-rooms/:pageId/setup", async (req: Request, res: Response
     const tenantId = getTenantId(req, res);
     if (tenantId == null) return;
     const pageId = Number(req.params.pageId);
-    const [page] = Number.isInteger(pageId) && pageId > 0 ? await db.select({ id: lpPagesTable.id, title: lpPagesTable.title, slug: lpPagesTable.slug, status: lpPagesTable.status, blocks: lpPagesTable.blocks, accountId: lpPagesTable.accountId, sfdcAccountId: lpPagesTable.sfdcAccountId }).from(lpPagesTable).where(and(eq(lpPagesTable.id, pageId), eq(lpPagesTable.tenantId, tenantId))).limit(1) : [];
+    const [page] = Number.isInteger(pageId) && pageId > 0 ? await db.select({ id: lpPagesTable.id, title: lpPagesTable.title, slug: lpPagesTable.slug, status: lpPagesTable.status, blocks: lpPagesTable.blocks, accountId: lpPagesTable.accountId, sfdcAccountId: lpPagesTable.sfdcAccountId }).from(lpPagesTable).where(and(eq(lpPagesTable.id, pageId), tenantPagesWhere(req, tenantId))).limit(1) : [];
     if (!page || !pageIsRoom(page.blocks)) {
       res.status(404).json({ error: "Not found" });
       return;
@@ -307,7 +308,7 @@ async function hubPage(req: Request, res: Response): Promise<{ id: number; tenan
   const tenantId = getTenantId(req, res);
   if (tenantId == null) return null;
   const pageId = Number(req.params.pageId);
-  const [page] = Number.isInteger(pageId) && pageId > 0 ? await db.select({ id: lpPagesTable.id, status: lpPagesTable.status, slug: lpPagesTable.slug, blocks: lpPagesTable.blocks }).from(lpPagesTable).where(and(eq(lpPagesTable.id, pageId), eq(lpPagesTable.tenantId, tenantId))).limit(1) : [];
+  const [page] = Number.isInteger(pageId) && pageId > 0 ? await db.select({ id: lpPagesTable.id, status: lpPagesTable.status, slug: lpPagesTable.slug, blocks: lpPagesTable.blocks }).from(lpPagesTable).where(and(eq(lpPagesTable.id, pageId), tenantPagesWhere(req, tenantId))).limit(1) : [];
   if (!page || !pageIsRoom(page.blocks)) {
     res.status(404).json({ error: "Not found" });
     return null;
@@ -378,7 +379,7 @@ router.get("/lp/partner-hub-accounts", async (req: Request, res: Response): Prom
       .where(and(eq(salesAccountsTable.tenantId, tenantId), byId ? eq(salesAccountsTable.id, byId) : undefined, q && !byId ? or(ilike(salesAccountsTable.name, like), ilike(salesAccountsTable.displayName, like)) : undefined))
       .orderBy(desc(salesAccountsTable.updatedAt))
       .limit(25);
-    const pages = accounts.length ? (await hubPages(tenantId)).filter((p) => !/\(test\)\s*$/.test(p.title)) : [];
+    const pages = accounts.length ? (await hubPages(req, tenantId)).filter((p) => !/\(test\)\s*$/.test(p.title)) : [];
     const settings = pages.length ? await db.select({ pageId: lpRoomSettingsTable.pageId, sfdcAccountId: lpRoomSettingsTable.sfdcAccountId }).from(lpRoomSettingsTable).where(inArray(lpRoomSettingsTable.pageId, pages.map((p) => p.id))) : [];
     const hubOf = new Map<number, number>();
     for (const p of pages) {

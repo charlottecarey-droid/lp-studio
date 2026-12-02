@@ -172,8 +172,15 @@ function emitToJob(live: LiveJob, e: GenerationJobEvent): void {
   }
 }
 
-/** Start the job's generator in the background. Returns immediately. */
-export function startGenerationJob(id: string, tenantId: number, kind: GenerationJobKind, request: Record<string, unknown>): void {
+/**
+ * Start the job's generator in the background. Returns immediately.
+ *
+ * `seesPrivatePages` carries the submitter's standing on private pages
+ * (lib/pagePrivacy.ts) into the background run, where there is no session:
+ * only when true may the job use a private page or template as its source.
+ * Defaults to false, so a caller that doesn't say gets the non-admin view.
+ */
+export function startGenerationJob(id: string, tenantId: number, kind: GenerationJobKind, request: Record<string, unknown>, seesPrivatePages = false): void {
   const handler = handlers.get(kind);
   const live: LiveJob = { events: [], truncated: false, subscribers: new Set(), done: false };
   liveJobs.set(id, live);
@@ -253,7 +260,9 @@ export function startGenerationJob(id: string, tenantId: number, kind: Generatio
       query: { stream: "1" },
       params,
       headers: {},
-      authUser: { tenantId },
+      // isAdmin here only answers the private-pages filter; the handlers read
+      // nothing else from authUser but the tenant.
+      authUser: { tenantId, isAdmin: seesPrivatePages },
       on: () => req, // never fires "close": the job outlives any client
     } as unknown as Request;
     const res = {

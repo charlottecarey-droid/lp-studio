@@ -1,4 +1,5 @@
 import { getTenantId } from "../../middleware/requireAuth";
+import { tenantPagesWhere } from "../../lib/pagePrivacy";
 import { Router } from "express";
 import { randomBytes } from "crypto";
 import { eq, desc, and, or, isNotNull, sql, inArray } from "drizzle-orm";
@@ -554,7 +555,7 @@ router.get("/accounts/:id/microsites", async (req, res): Promise<void> => {
     // Path B: pages tagged with salesAccountId in pageVariables (scoped to tenant)
     const taggedPages = await db.select().from(lpPagesTable)
       .where(and(
-        eq(lpPagesTable.tenantId, tenantId),
+        tenantPagesWhere(req, tenantId),
         sql`${lpPagesTable.pageVariables}->>'salesAccountId' = ${String(accountId)}`
       ));
 
@@ -570,7 +571,7 @@ router.get("/accounts/:id/microsites", async (req, res): Promise<void> => {
       : undefined;
     const columnLinkedPages = await db.select().from(lpPagesTable)
       .where(and(
-        eq(lpPagesTable.tenantId, tenantId),
+        tenantPagesWhere(req, tenantId),
         eq(lpPagesTable.isTemplate, false),
         sfdcMatch
           ? or(eq(lpPagesTable.accountId, accountId), sfdcMatch)
@@ -592,7 +593,7 @@ router.get("/accounts/:id/microsites", async (req, res): Promise<void> => {
       const page = taggedPages.find(p => p.id === pageId) ??
         columnLinkedPages.find(p => p.id === pageId) ??
         (await db.select().from(lpPagesTable).where(
-          and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.id, pageId))
+          and(tenantPagesWhere(req, tenantId), eq(lpPagesTable.id, pageId))
         ))[0];
       if (!page) continue;
 

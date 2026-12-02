@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { visiblePagesWhere } from "../../lib/pagePrivacy";
 import { eq, desc, and } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { salesContactsTable, salesAccountsTable, salesHotlinksTable, salesBriefingsTable, lpPagesTable } from "@workspace/db";
@@ -828,6 +829,8 @@ router.post("/draft-email", requireAuth, async (req, res): Promise<void> => {
           eq(salesHotlinksTable.contactId, verifiedContactId),
           eq(salesHotlinksTable.isActive, true),
           eq(lpPagesTable.status, "published"),
+          // Never auto-insert a link to a private page for someone who can't see it.
+          visiblePagesWhere(req.authUser),
         ))
         .orderBy(desc(salesHotlinksTable.createdAt))
         .limit(1);

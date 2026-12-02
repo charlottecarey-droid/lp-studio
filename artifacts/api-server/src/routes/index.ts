@@ -28,6 +28,7 @@ import cspReportRouter from "./cspReport";
 import billingRouter from "./billing";
 import notificationsRouter from "./notifications";
 import { requireAuth } from "../middleware/requireAuth";
+import { privatePageGuard } from "../lib/pagePrivacy";
 import mcpRouter from "./mcp";
 
 const router: IRouter = Router();
@@ -99,6 +100,11 @@ router.use((req, _res, next) => {
   }
   return requireAuth(req, _res, next);
 });
+
+// Private pages: a logged-in non-admin whose request names a private page by
+// id (path, query string or JSON body) gets a 404, on every /lp and /sales
+// route below. No-op for anonymous (public) requests. See lib/pagePrivacy.ts.
+router.use(privatePageGuard);
 
 router.use(healthRouter);
 router.use(cspReportRouter);

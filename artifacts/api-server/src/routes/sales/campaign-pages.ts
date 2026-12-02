@@ -1,4 +1,5 @@
 import { getTenantId } from "../../middleware/requireAuth";
+import { tenantPagesWhere } from "../../lib/pagePrivacy";
 import { Router } from "express";
 import { randomBytes } from "crypto";
 import { eq, and, isNotNull, not, sql } from "drizzle-orm";
@@ -236,7 +237,7 @@ router.post("/campaign-pages/launch", async (req, res): Promise<void> => {
     }
 
     const [page] = await db.select().from(lpPagesTable)
-      .where(and(eq(lpPagesTable.id, Number(pageId)), eq(lpPagesTable.tenantId, tenantId)));
+      .where(and(eq(lpPagesTable.id, Number(pageId)), tenantPagesWhere(req, tenantId)));
     if (!page) {
       res.status(404).json({ error: "Page not found" });
       return;

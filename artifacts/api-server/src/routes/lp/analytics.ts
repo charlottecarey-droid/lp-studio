@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { tenantPagesWhere, visiblePagesSqlFor } from "../../lib/pagePrivacy";
 import { db } from "@workspace/db";
 import { lpSessionsTable, lpPageVisitsTable, lpPagesTable, lpLeadsTable, lpEventsTable, lpVariantsTable, lpTestsTable, lpFormsTable } from "@workspace/db";
 import { sql, eq, and, inArray } from "drizzle-orm";
@@ -100,7 +101,7 @@ router.get("/lp/analytics/locations", async (req, res): Promise<void> => {
         .from(lpPageVisitsTable)
         .innerJoin(lpPagesTable, eq(lpPagesTable.id, lpPageVisitsTable.pageId))
         .where(and(
-          eq(lpPagesTable.tenantId, tenantId),
+          tenantPagesWhere(req, tenantId),
           sql`${lpPageVisitsTable.city} is not null`,
         ))
         .groupBy(
@@ -169,7 +170,7 @@ router.get("/lp/analytics/countries", async (req, res): Promise<void> => {
         .from(lpPageVisitsTable)
         .innerJoin(lpPagesTable, eq(lpPagesTable.id, lpPageVisitsTable.pageId))
         .where(and(
-          eq(lpPagesTable.tenantId, tenantId),
+          tenantPagesWhere(req, tenantId),
           sql`${lpPageVisitsTable.country} is not null`,
         ))
         .groupBy(lpPageVisitsTable.country, lpPageVisitsTable.countryCode),
@@ -217,7 +218,7 @@ router.get("/lp/analytics/traffic", async (req, res): Promise<void> => {
       .from(lpPageVisitsTable)
       .innerJoin(lpPagesTable, eq(lpPagesTable.id, lpPageVisitsTable.pageId))
       .where(and(
-        eq(lpPagesTable.tenantId, tenantId),
+        tenantPagesWhere(req, tenantId),
         sql`${lpPageVisitsTable.createdAt} > ${dateFilter}`,
       ))
       .groupBy(sql`${lpPageVisitsTable.createdAt}::date`)
@@ -286,7 +287,7 @@ router.get("/lp/analytics/pages", async (req, res): Promise<void> => {
     const pages = await db
       .select({ id: lpPagesTable.id, title: lpPagesTable.title, slug: lpPagesTable.slug, status: lpPagesTable.status })
       .from(lpPagesTable)
-      .where(eq(lpPagesTable.tenantId, tenantId));
+      .where(tenantPagesWhere(req, tenantId));
 
     if (pages.length === 0) {
       res.json([]);
@@ -460,7 +461,7 @@ router.get("/lp/analytics/resources", async (req, res): Promise<void> => {
           ROUND(AVG(m.max_pct))::int AS "avgWatchPct",
           MAX(e.created_at) AS "lastAt"
         FROM lp_asset_events e
-        LEFT JOIN lp_pages p ON p.id = e.page_id
+        LEFT JOIN lp_pages p ON p.id = e.page_id${sql.raw(visiblePagesSqlFor(req, "p"))}
         LEFT JOIN LATERAL (
           SELECT MAX(pr.value) AS max_pct FROM lp_asset_events pr
           WHERE pr.page_id = e.page_id AND pr.asset_key = e.asset_key AND pr.session_id = e.session_id AND pr.action = 'progress'
@@ -484,7 +485,7 @@ router.get("/lp/analytics/resources", async (req, res): Promise<void> => {
           COUNT(*) FILTER (WHERE e.action = 'search' AND e.value = 0)::int AS "searchMisses",
           MAX(e.created_at) AS "lastAt"
         FROM lp_asset_events e
-        LEFT JOIN lp_pages p ON p.id = e.page_id
+        LEFT JOIN lp_pages p ON p.id = e.page_id${sql.raw(visiblePagesSqlFor(req, "p"))}
         WHERE e.tenant_id = ${tenantId} AND e.created_at >= ${since} ${pageFilter}
         GROUP BY e.page_id
         ORDER BY "opened" DESC, "downloads" DESC
@@ -583,7 +584,7 @@ router.get("/lp/analytics/resources", async (req, res): Promise<void> => {
           (SELECT ROUND(AVG(s.secs))::int FROM s WHERE s.page_id = r.page_id AND s.asset_key = r.asset_key AND s.secs IS NOT NULL) AS "avgReadSeconds",
           MAX(r.created_at) AS "lastAt"
         FROM r
-        LEFT JOIN lp_pages p ON p.id = r.page_id
+        LEFT JOIN lp_pages p ON p.id = r.page_id${sql.raw(visiblePagesSqlFor(req, "p"))}
         GROUP BY r.page_id, r.asset_key
         ORDER BY "readers" DESC, "lastAt" DESC
         LIMIT 50
@@ -669,7 +670,7 @@ router.get("/lp/analytics/resources/people/:leadId", async (req, res): Promise<v
     const events = await db.execute(sql`
       SELECT e.id, e.page_id AS "pageId", p.title AS "pageTitle", p.slug AS "pageSlug", e.asset_key AS "assetKey", e.asset_title AS "assetTitle", e.asset_kind AS "assetKind", e.action, e.value, e.detail, e.created_at AS "at"
       FROM lp_asset_events e
-      LEFT JOIN lp_pages p ON p.id = e.page_id
+      LEFT JOIN lp_pages p ON p.id = e.page_id${sql.raw(visiblePagesSqlFor(req, "p"))}
       LEFT JOIN lp_leads l ON l.id = ${leadId} AND l.tenant_id = e.tenant_id
       WHERE e.tenant_id = ${tenantId} AND e.created_at >= ${since} AND e.action <> 'seen'
         AND (e.lead_id = ${leadId} OR (e.lead_id IS NULL AND l.session_id IS NOT NULL AND e.session_id = l.session_id))
@@ -701,7 +702,7 @@ router.get("/lp/analytics/overview", async (req, res): Promise<void> => {
       .from(lpPageVisitsTable)
       .innerJoin(lpPagesTable, eq(lpPagesTable.id, lpPageVisitsTable.pageId))
       .where(and(
-        eq(lpPagesTable.tenantId, tenantId),
+        tenantPagesWhere(req, tenantId),
         sql`${lpPageVisitsTable.createdAt} > ${dateFilter}`,
       ));
 
@@ -713,7 +714,7 @@ router.get("/lp/analytics/overview", async (req, res): Promise<void> => {
       .from(lpPageVisitsTable)
       .innerJoin(lpPagesTable, eq(lpPagesTable.id, lpPageVisitsTable.pageId))
       .where(and(
-        eq(lpPagesTable.tenantId, tenantId),
+        tenantPagesWhere(req, tenantId),
         sql`${lpPageVisitsTable.createdAt} > ${prevDateFilter}`,
         sql`${lpPageVisitsTable.createdAt} <= ${dateFilter}`,
       ));
@@ -755,7 +756,7 @@ router.get("/lp/analytics/overview", async (req, res): Promise<void> => {
         published: sql<number>`count(*) filter (where ${lpPagesTable.status} = 'published')::int`,
       })
       .from(lpPagesTable)
-      .where(eq(lpPagesTable.tenantId, tenantId));
+      .where(tenantPagesWhere(req, tenantId));
 
     // Marketo ghost-submit telemetry. Hidden Forms2 submits emit
     // `ghost_submit_attempted` events when fired and `ghost_submit_failed`
@@ -876,7 +877,7 @@ router.get("/lp/analytics/ghost-submits", async (req, res): Promise<void> => {
     const tenantPages = await db
       .select({ id: lpPagesTable.id, title: lpPagesTable.title, slug: lpPagesTable.slug })
       .from(lpPagesTable)
-      .where(eq(lpPagesTable.tenantId, tenantId));
+      .where(tenantPagesWhere(req, tenantId));
 
     if (tenantPages.length === 0) {
       res.json([]);
@@ -1044,7 +1045,7 @@ router.get("/lp/analytics/bookings", async (req, res): Promise<void> => {
       ? await db
           .select({ id: lpPagesTable.id, title: lpPagesTable.title, slug: lpPagesTable.slug })
           .from(lpPagesTable)
-          .where(and(eq(lpPagesTable.tenantId, tenantId), inArray(lpPagesTable.id, pageIds)))
+          .where(and(tenantPagesWhere(req, tenantId), inArray(lpPagesTable.id, pageIds)))
       : [];
     const byPage = pageRows
       .map(p => ({ pageId: p.id, title: p.title, slug: p.slug, count: byPageCount.get(p.id) ?? 0 }))

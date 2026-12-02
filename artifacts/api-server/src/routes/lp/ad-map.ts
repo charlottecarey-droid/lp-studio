@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { tenantPagesWhere } from "../../lib/pagePrivacy";
 import { getTenantId } from "../../middleware/requireAuth";
 import { db } from "@workspace/db";
 import { lpPageVisitsTable, lpPagesTable, lpLeadsTable } from "@workspace/db";
@@ -36,7 +37,7 @@ router.get("/lp/ad-map", async (req, res): Promise<void> => {
     const pages = await db
       .select({ id: lpPagesTable.id, title: lpPagesTable.title, slug: lpPagesTable.slug })
       .from(lpPagesTable)
-      .where(eq(lpPagesTable.tenantId, tenantId));
+      .where(tenantPagesWhere(req, tenantId));
 
     const pageMap = new Map(pages.map(p => [p.id, p]));
 
@@ -69,7 +70,7 @@ router.get("/lp/ad-map", async (req, res): Promise<void> => {
       })
       .from(lpPageVisitsTable)
       .innerJoin(lpPagesTable, eq(lpPageVisitsTable.pageId, lpPagesTable.id))
-      .where(eq(lpPagesTable.tenantId, tenantId))
+      .where(tenantPagesWhere(req, tenantId))
       .groupBy(lpPageVisitsTable.pageId);
 
     const visitsByPage = new Map(visitCounts.map(r => [r.pageId, Number(r.visits)]));

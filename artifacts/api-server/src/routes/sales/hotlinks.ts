@@ -1,4 +1,5 @@
 import { getTenantId } from "../../middleware/requireAuth";
+import { tenantPagesWhere } from "../../lib/pagePrivacy";
 import { Router } from "express";
 import { randomBytes } from "crypto";
 import rateLimit from "express-rate-limit";
@@ -140,7 +141,7 @@ router.get("/microsites/overview", async (req, res): Promise<void> => {
         ),
       ))
       .where(and(
-        eq(lpPagesTable.tenantId, tenantId),
+        tenantPagesWhere(req, tenantId),
         eq(lpPagesTable.isTemplate, false),
       ))
       .orderBy(salesAccountsTable.name, desc(lpPagesTable.updatedAt));
@@ -290,7 +291,7 @@ router.get("/pages/overview", async (req, res): Promise<void> => {
         ),
       ))
       .where(and(
-        eq(lpPagesTable.tenantId, tenantId),
+        tenantPagesWhere(req, tenantId),
         eq(lpPagesTable.isTemplate, false),
       ))
       .orderBy(desc(lpPagesTable.updatedAt));
@@ -466,7 +467,7 @@ router.get("/pages/:pageId/engagement", async (req, res): Promise<void> => {
     const [page] = await db
       .select({ id: lpPagesTable.id })
       .from(lpPagesTable)
-      .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.id, pageId)));
+      .where(and(tenantPagesWhere(req, tenantId), eq(lpPagesTable.id, pageId)));
     if (!page) {
       res.status(404).json({ error: "Page not found" });
       return;
@@ -626,7 +627,7 @@ router.get("/hotlinks", async (req, res): Promise<void> => {
       // Verify the page belongs to this tenant before returning its hotlinks.
       const [ownedPage] = await db.select({ id: lpPagesTable.id })
         .from(lpPagesTable)
-        .where(and(eq(lpPagesTable.id, Number(pageId)), eq(lpPagesTable.tenantId, tenantId)))
+        .where(and(eq(lpPagesTable.id, Number(pageId)), tenantPagesWhere(req, tenantId)))
         .limit(1);
       if (!ownedPage) { res.json([]); return; }
       hotlinks = await db.select().from(salesHotlinksTable)
@@ -658,7 +659,7 @@ router.get("/hotlinks", async (req, res): Promise<void> => {
           .from(lpPagesTable)
           .where(and(
             inArray(lpPagesTable.id, pageIds),
-            eq(lpPagesTable.tenantId, tenantId),
+            tenantPagesWhere(req, tenantId),
           ));
         const pageById = new Map(pageRows.map(p => [p.id, p]));
         hotlinks = hotlinks.map(h => {
@@ -709,7 +710,7 @@ router.post("/hotlinks", async (req, res): Promise<void> => {
       .from(lpPagesTable)
       .where(and(
         eq(lpPagesTable.id, Number(pageId)),
-        eq(lpPagesTable.tenantId, tenantId),
+        tenantPagesWhere(req, tenantId),
       ))
       .limit(1);
     if (!pageRow) {
@@ -761,7 +762,7 @@ router.delete("/hotlinks", async (req, res): Promise<void> => {
     const ownedPageIds = await db
       .select({ id: lpPagesTable.id })
       .from(lpPagesTable)
-      .where(eq(lpPagesTable.tenantId, tenantId));
+      .where(tenantPagesWhere(req, tenantId));
     const ownedSet = new Set(ownedPageIds.map(p => p.id));
 
     const safeIds = ids.filter(id => typeof id === "number");
@@ -797,7 +798,7 @@ router.delete("/hotlinks/page/:pageId", async (req, res): Promise<void> => {
     const pages = await db
       .select({ id: lpPagesTable.id })
       .from(lpPagesTable)
-      .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.id, pageId)));
+      .where(and(tenantPagesWhere(req, tenantId), eq(lpPagesTable.id, pageId)));
     if (pages.length === 0) {
       res.status(404).json({ error: "Page not found" });
       return;
@@ -830,7 +831,7 @@ router.post("/hotlinks/bulk", async (req, res): Promise<void> => {
       .from(lpPagesTable)
       .where(and(
         eq(lpPagesTable.id, Number(pageId)),
-        eq(lpPagesTable.tenantId, tenantId),
+        tenantPagesWhere(req, tenantId),
       ))
       .limit(1);
     if (!pageRow) {

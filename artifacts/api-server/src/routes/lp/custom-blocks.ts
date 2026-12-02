@@ -1,4 +1,5 @@
 import { getTenantId } from "../../middleware/requireAuth";
+import { visiblePagesSqlFor } from "../../lib/pagePrivacy";
 import type { AuthUser } from "../../middleware/requireAuth";
 import { Router, type Request, type Response, type NextFunction } from "express";
 import { db, pool } from "@workspace/db";
@@ -167,7 +168,7 @@ router.get("/lp/custom-blocks/:id/usage", requireManageBlocks(), async (req, res
       sql`WITH RECURSIVE walk(page_id, page_title, page_status, node) AS (
             SELECT id, title, status, jsonb_array_elements(blocks)
             FROM lp_pages
-            WHERE tenant_id = ${tenantId}
+            WHERE tenant_id = ${tenantId}${sql.raw(visiblePagesSqlFor(req))}
               AND jsonb_typeof(blocks) = 'array'
           UNION ALL
             SELECT page_id, page_title, page_status,

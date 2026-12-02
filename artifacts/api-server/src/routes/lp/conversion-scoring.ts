@@ -1,5 +1,6 @@
 // Conversion Scoring — real data from lpEvents, lpHeatmapEvents, lpPageVisits, lpLeads, lpPages
 import { Router } from "express";
+import { tenantPagesWhere } from "../../lib/pagePrivacy";
 import { db } from "@workspace/db";
 import {
   lpPagesTable,
@@ -706,7 +707,7 @@ router.get("/lp/conversion-scoring/pages", async (req, res): Promise<void> => {
     const pages = await db
       .select({ id: lpPagesTable.id, title: lpPagesTable.title, slug: lpPagesTable.slug, status: lpPagesTable.status })
       .from(lpPagesTable)
-      .where(eq(lpPagesTable.tenantId, tenantId))
+      .where(tenantPagesWhere(req, tenantId))
       .orderBy(lpPagesTable.title);
 
     res.json(pages);
@@ -733,7 +734,7 @@ router.get("/lp/conversion-scoring/:pageId", async (req, res): Promise<void> => 
     const [page] = await db
       .select()
       .from(lpPagesTable)
-      .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.id, pageId)));
+      .where(and(tenantPagesWhere(req, tenantId), eq(lpPagesTable.id, pageId)));
     if (!page) {
       res.status(404).json({ error: "Page not found" });
       return;

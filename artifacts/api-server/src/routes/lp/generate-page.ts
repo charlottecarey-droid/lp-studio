@@ -1,4 +1,5 @@
 import { Router, type Request, type Response } from "express";
+import { tenantPagesWhere } from "../../lib/pagePrivacy";
 import OpenAI from "openai";
 import { db, pool } from "@workspace/db";
 import { aiGenerationLogTable, lpBrandSettingsTable, lpMediaTable, lpPagesTable, tenantsTable } from "@workspace/db";
@@ -8834,7 +8835,7 @@ export const generatePageHandler = async (req: Request, res: Response): Promise<
   ) {
     try {
       const intentVisibility = tenantId !== null
-        ? or(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.isGlobal, true))
+        ? or(tenantPagesWhere(req, tenantId), eq(lpPagesTable.isGlobal, true))
         : eq(lpPagesTable.isGlobal, true);
       const intentCandidates = await db
         .select({
@@ -8964,7 +8965,7 @@ export const generatePageHandler = async (req: Request, res: Response): Promise<
     }
     try {
       const visibility = tenantId !== null
-        ? or(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.isGlobal, true))
+        ? or(tenantPagesWhere(req, tenantId), eq(lpPagesTable.isGlobal, true))
         : eq(lpPagesTable.isGlobal, true);
       // A template source must be marked `isTemplate`; a page-rewrite source is
       // any page the tenant can see (still tenant/global-scoped via visibility).

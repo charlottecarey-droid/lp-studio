@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { tenantPagesWhere } from "../../lib/pagePrivacy";
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { lpPagesTable, lpBrandSettingsTable, lpPageAdCopyRunsTable } from "@workspace/db";
@@ -272,7 +273,7 @@ router.get("/lp/pages/:id/ad-copy/runs", requireAuth, async (req, res): Promise<
   if (!Number.isFinite(pageId)) { res.status(400).json({ error: "invalid page id" }); return; }
 
   const owner = await db.select({ id: lpPagesTable.id }).from(lpPagesTable)
-    .where(and(eq(lpPagesTable.id, pageId), eq(lpPagesTable.tenantId, tenantId))).limit(1);
+    .where(and(eq(lpPagesTable.id, pageId), tenantPagesWhere(req, tenantId))).limit(1);
   if (owner.length === 0) { res.status(404).json({ error: "page not found" }); return; }
 
   const rows = await db.select({
@@ -317,7 +318,7 @@ router.post("/lp/pages/:id/ad-copy", requireAuth, aiLightLimiter, aiLightHourlyL
   if (channels.length === 0) { res.status(400).json({ error: "no valid channels" }); return; }
 
   const pageRows = await db.select().from(lpPagesTable)
-    .where(and(eq(lpPagesTable.id, pageId), eq(lpPagesTable.tenantId, tenantId))).limit(1);
+    .where(and(eq(lpPagesTable.id, pageId), tenantPagesWhere(req, tenantId))).limit(1);
   if (pageRows.length === 0) { res.status(404).json({ error: "page not found" }); return; }
   const page = pageRows[0];
 
