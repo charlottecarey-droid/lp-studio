@@ -3,7 +3,7 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { lpPagesTable, salesAccountsTable } from "@workspace/db";
 import { eq, and, inArray, sql } from "drizzle-orm";
-import { listGiftPages, syncGiftPagesToSheet, syncGiftPagesToSheetSoon, GIFT_SOURCE_SLUGS } from "../../lib/giftPagesSheet";
+import { listGiftPages, syncGiftPagesToSheet, syncGiftPagesToSheetSoon, syncGiftPagesToSheetThrottled, GIFT_SOURCE_SLUGS } from "../../lib/giftPagesSheet";
 import { getTenantId } from "../../middleware/requireAuth";
 import { requirePlanFeature } from "../../middleware/requirePlanFeature";
 import { userCanPublish } from "./pages";
@@ -269,6 +269,7 @@ router.get("/lp/programmatic/gift-pages", async (req, res): Promise<void> => {
     if (tenantId === null) return;
     const origin = await getTenantOutboundOrigin(tenantId, req).catch(() => "");
     const rows = await listGiftPages(tenantId, origin);
+    syncGiftPagesToSheetThrottled(tenantId, req); // keeps the tracking-sheet tab fresh without a button
     res.json(rows.map(({ formId: _f, sf: _s, ...r }) => r));
   } catch (err) {
     console.error("GET /lp/programmatic/gift-pages error:", err);

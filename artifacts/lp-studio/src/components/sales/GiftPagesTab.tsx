@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { Check, Copy, ExternalLink, Loader2, Pencil, Table2 } from "lucide-react";
+import { Check, Copy, ExternalLink, Loader2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -29,8 +29,6 @@ export function GiftPagesTab() {
   const [copied, setCopied] = useState<number | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [reload, setReload] = useState(0);
-  const [syncing, setSyncing] = useState(false);
-  const [syncMsg, setSyncMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const me = (user?.email ?? "").toLowerCase();
   const domain = resolveEffectiveMicrositeDomain(domainContext, user);
 
@@ -65,16 +63,6 @@ export function GiftPagesTab() {
     finally { setPublishing(false); }
   };
 
-  const syncSheet = async () => {
-    setSyncing(true); setSyncMsg(null);
-    try {
-      const r = await fetch("/api/lp/programmatic/gift-pages/sync-sheet", { method: "POST" });
-      const body = (await r.json().catch(() => ({}))) as { synced?: number; error?: string };
-      setSyncMsg(r.ok ? { ok: true, text: `Updated the "Gifting Landing Pages" tab (${body.synced ?? 0} pages).` } : { ok: false, text: body.error ?? "Couldn't update the spreadsheet." });
-    } catch { setSyncMsg({ ok: false, text: "Couldn't update the spreadsheet." }); }
-    finally { setSyncing(false); }
-  };
-
   if (!rows && !error) return <div className="flex justify-center py-10"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
 
   return (
@@ -92,12 +80,8 @@ export function GiftPagesTab() {
           <label className="flex items-center gap-2 text-sm text-muted-foreground">
             <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} /> Only mine
           </label>
-          <Button size="sm" variant="outline" className="gap-1.5" disabled={syncing} title="Rewrite the Gifting Landing Pages tab of the gifting spreadsheet with every gift page" onClick={() => void syncSheet()}>
-            {syncing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Table2 className="h-3.5 w-3.5" />}Update spreadsheet
-          </Button>
         </div>
       </div>
-      {syncMsg && <div className={cn("rounded-md border px-3 py-2 text-sm", syncMsg.ok ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-red-200 bg-red-50 text-red-700")}>{syncMsg.text}</div>}
       {error && <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
       {drafts.length > 0 && (
         <div className="flex items-center justify-between gap-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">

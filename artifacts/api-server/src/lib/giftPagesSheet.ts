@@ -115,3 +115,12 @@ export async function syncGiftPagesToSheet(tenantId: number, req: Request): Prom
 export function syncGiftPagesToSheetSoon(tenantId: number, req: Request): void {
   void syncGiftPagesToSheet(tenantId, req).catch((err) => console.error("[gift-pages-sheet] sync failed:", err));
 }
+
+const lastThrottledSync = new Map<number, number>();
+/** Like syncGiftPagesToSheetSoon, but at most once every 5 minutes per tenant: for a page load that should keep the tab fresh. */
+export function syncGiftPagesToSheetThrottled(tenantId: number, req: Request): void {
+  const now = Date.now();
+  if (now - (lastThrottledSync.get(tenantId) ?? 0) < 5 * 60_000) return;
+  lastThrottledSync.set(tenantId, now);
+  syncGiftPagesToSheetSoon(tenantId, req);
+}
