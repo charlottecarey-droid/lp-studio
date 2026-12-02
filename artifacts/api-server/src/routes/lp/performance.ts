@@ -2,6 +2,8 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import { lpPagesTable, lpVariantsTable, lpEventsTable, lpHeatmapEventsTable, lpPageVisitsTable } from "@workspace/db";
 import { eq, and, sql, inArray } from "drizzle-orm";
+import { getTenantId } from "../../middleware/requireAuth";
+import { tenantPagesWhere } from "../../lib/pagePrivacy";
 
 const router = Router();
 
@@ -15,7 +17,20 @@ const router = Router();
 router.get("/lp/pages/performance/batch", async (req, res): Promise<void> => {
   try {
     const idsParam = (req.query.ids as string) || "";
-    const pageIds = idsParam.split(",").map(Number).filter(n => !isNaN(n) && n > 0);
+    const requestedIds = [...new Set(idsParam.split(",").map(Number).filter(n => Number.isInteger(n) && n > 0))].slice(0, 1000);
+    if (requestedIds.length === 0) {
+      res.json([]);
+      return;
+    }
+    const tenantId = getTenantId(req, res); if (tenantId === null) return;
+    // Only this workspace's pages (and, for non-admins, not private ones).
+    // Ids that belong elsewhere are dropped, as if they did not exist.
+    const ownRows = await db
+      .select({ id: lpPagesTable.id })
+      .from(lpPagesTable)
+      .where(and(tenantPagesWhere(req, tenantId), inArray(lpPagesTable.id, requestedIds)));
+    const own = new Set(ownRows.map(r => r.id));
+    const pageIds = requestedIds.filter(id => own.has(id));
     if (pageIds.length === 0) {
       res.json([]);
       return;
@@ -165,8 +180,9 @@ router.get("/lp/pages/:pageId/performance", async (req, res): Promise<void> => {
     const days = Math.max(1, Math.min(365, parseInt((req.query.days as string) || "30", 10) || 30));
     const dateFilter = sql`now() - make_interval(days => ${days})`;
 
-    // 1. Get the page
-    const [page] = await db.select().from(lpPagesTable).where(eq(lpPagesTable.id, pageId));
+    // 1. Get the page (this workspace's only)
+    const tenantId = getTenantId(req, res); if (tenantId === null) return;
+    const [page] = await db.select().from(lpPagesTable).where(and(tenantPagesWhere(req, tenantId), eq(lpPagesTable.id, pageId)));
     if (!page) {
       res.status(404).json({ error: "Page not found" });
       return;

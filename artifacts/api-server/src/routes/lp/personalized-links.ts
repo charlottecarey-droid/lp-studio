@@ -1,5 +1,6 @@
 import { getTenantId } from "../../middleware/requireAuth";
-import { Router } from "express";
+import { Router, type Request } from "express";
+import { visiblePagesSqlFor } from "../../lib/pagePrivacy";
 import { randomBytes } from "crypto";
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
@@ -44,6 +45,17 @@ interface LinkWithPage extends LinkRow {
   page_title: string;
   page_slug: string;
   microsite_domain: string | null;
+}
+
+/**
+ * True when `pageId` is a page of this workspace that the caller may see
+ * (private pages are hidden from non-admins). Raw-SQL twin of `tenantPagesWhere`.
+ */
+async function pageInTenant(req: Request, tenantId: number, pageId: number): Promise<boolean> {
+  const r = await db.execute(sql`
+    SELECT 1 FROM lp_pages WHERE id = ${pageId} AND tenant_id = ${tenantId}${sql.raw(visiblePagesSqlFor(req))} LIMIT 1
+  `);
+  return r.rows.length > 0;
 }
 
 function generateToken(): string {
@@ -310,7 +322,12 @@ router.get("/lp/page-alert-emails", async (req, res): Promise<void> => {
     res.status(400).json({ error: "pageId query param is required" });
     return;
   }
+  const tenantId = getTenantId(req, res); if (tenantId === null) return;
   try {
+    if (!(await pageInTenant(req, tenantId, pageId))) {
+      res.status(404).json({ error: "Page not found" });
+      return;
+    }
     const result = await db.execute(sql`SELECT id, email FROM lp_page_alert_emails WHERE page_id = ${pageId} ORDER BY created_at`);
     res.json(result.rows);
   } catch (err) {
@@ -329,7 +346,12 @@ router.post("/lp/page-alert-emails", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Valid email is required" });
     return;
   }
+  const tenantId = getTenantId(req, res); if (tenantId === null) return;
   try {
+    if (!Number.isInteger(pageId) || !(await pageInTenant(req, tenantId, pageId))) {
+      res.status(404).json({ error: "Page not found" });
+      return;
+    }
     const result = await db.execute(sql`
       INSERT INTO lp_page_alert_emails (page_id, email)
       VALUES (${pageId}, ${email.trim().toLowerCase()})
@@ -353,7 +375,13 @@ router.delete("/lp/page-alert-emails/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Invalid id" });
     return;
   }
-  await db.execute(sql`DELETE FROM lp_page_alert_emails WHERE id = ${id}`);
+  const tenantId = getTenantId(req, res); if (tenantId === null) return;
+  // Only an alert on one of this workspace's (visible) pages can be removed.
+  await db.execute(sql`
+    DELETE FROM lp_page_alert_emails
+    WHERE id = ${id}
+      AND page_id IN (SELECT id FROM lp_pages WHERE tenant_id = ${tenantId}${sql.raw(visiblePagesSqlFor(req))})
+  `);
   res.json({ success: true });
 });
 

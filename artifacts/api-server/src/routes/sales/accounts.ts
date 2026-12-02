@@ -653,6 +653,18 @@ router.post("/accounts/:id/microsites", async (req, res): Promise<void> => {
       return;
     }
 
+    // Verify the page belongs to this tenant too (and is visible to the caller)
+    const pageIdNum = Number(pageId);
+    const [page] = Number.isInteger(pageIdNum) && pageIdNum > 0
+      ? await db.select({ id: lpPagesTable.id })
+          .from(lpPagesTable)
+          .where(and(tenantPagesWhere(req, tenantId), eq(lpPagesTable.id, pageIdNum)))
+      : [];
+    if (!page) {
+      res.status(404).json({ error: "Page not found" });
+      return;
+    }
+
     // Get all contacts for this account that have an email
     const contacts = await db.select().from(salesContactsTable)
       .where(eq(salesContactsTable.accountId, accountId));
