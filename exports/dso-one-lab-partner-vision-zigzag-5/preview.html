@@ -1508,6 +1508,11 @@ section&gt;.wrap.wrap{border-color:transparent!important}
 /* v5: pillar cards darken on hover; they will link to the pillar pages */
 .pgx .pl{cursor:pointer;transition:background-color .25s ease,transform .35s ease!important}
 @media (hover:hover){.pgx .pl:hover{background:#E6E7E1!important}}
+/* v5: Visibility view buttons read like the other cards&#x27; bullets; a lime ring marks the active view */
+.pgx .pick button,.pgx .pick button.on{color:rgba(0,58,48,.82)!important}
+.pgx .pick button::before{background:var(--green)!important}
+.pgx .pick button.on::before{box-shadow:0 0 0 4px rgba(199,231,56,.75)!important}
+@media (hover:hover){.pgx .pick button:hover strong{text-decoration:underline;text-underline-offset:3px}}
 /* v5: scanner and cart footage lifted so the hardware reads clearly */
 #r4 .pm&gt;video{filter:brightness(1.22) contrast(1.04)}
 &lt;/style&gt;
