@@ -983,6 +983,8 @@ html{background:#fff!important}
 .stories .cards.br .im{aspect-ratio:auto;height:260px}
 .stories .card .im.cover{position:relative;background:#001E19}
 .stories .card .im.cover{background:radial-gradient(120% 90% at 85% 0%,#0B5A4B 0%,#003A30 45%,#001E19 100%)}
+.stories .card .im.cover>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.stories .card .im.cover::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(0,30,25,.88),rgba(0,30,25,.25) 55%,rgba(0,30,25,0) 80%)}
 .stories .card .cv .pl{display:grid;place-items:center;width:44px;height:44px;margin-bottom:18px;border-radius:50%;background:#C7E738;color:#003A30}
 .stories .card .cv .pl svg{margin-left:2px}
 .stories .card .cv{position:absolute;left:22px;right:22px;bottom:20px;z-index:1;color:#fff}
@@ -1088,7 +1090,7 @@ html{background:#fff!important}
     </div>
     <div class="cards br reveal">
       <a class="card feat" href="https://partners.meetdandy.com/dso-briefing-room" target="_blank" rel="noopener">
-        <div class="im cover"><div class="cv"><span class="pl"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span><small>Podcast · Hosted by Joe Lynch</small><strong>The Margin Line</strong></div></div>
+        <div class="im cover"><img src="https://lp.meetdandy.com/api/storage/objects/uploads/e6edc2ad-53f1-49ff-9979-a44efc26b1bb" alt="The Margin Line podcast studio" loading="lazy"><div class="cv"><span class="pl"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span><small>Podcast · Hosted by Joe Lynch</small><strong>The Margin Line</strong></div></div>
         <span class="by">Podcast</span>
         <h4>The Margin Line: Conversations with DSO leaders.</h4>
         <p class="st">Founders and operators from Apex Dental Partners, Dental Care Alliance, Enable Dental and LADD Dental Group on how they run and grow their groups.</p>
