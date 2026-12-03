@@ -417,6 +417,15 @@ export function giftEmailTemplate(audience: GiftAudience, opts: { firstName?: st
   };
 }
 
+/** Stands in for the recipient's first name in a message written once for many people (Send all). */
+export const FIRST_NAME_TOKEN = "{{first_name}}";
+
+/** Put one recipient's first name into a shared message; no name reads "there", never a blank. */
+export function fillFirstName(text: string, firstName: string | null | undefined): string {
+  const first = (firstName ?? "").trim().split(/\s+/)[0] ?? "";
+  return text.replace(/\{\{\s*first_name\s*\}\}/gi, first && !first.includes("@") ? first : "there");
+}
+
 export const LINK_EXPORT_HEADER = ["first_name", "last_name", "company", "email", "rep_email", "status", "link", "preview_image", "email_html"];
 
 /**

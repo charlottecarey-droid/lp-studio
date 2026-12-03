@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLinksCsv, giftEmailTemplate, LINK_EXPORT_HEADER, planRepSave, allGifts, applyWizardDefaults, changeGiftsOnPage, pickedKeysOnPage, buildGiftProps, composeSource, fixCountCopy, majorityTier, giftNames, giftSourceLabel, manualRow, parseWizardCsv, wizardCsvTemplate } from "./gift-wizard";
+import { buildLinksCsv, giftEmailTemplate, fillFirstName, FIRST_NAME_TOKEN, LINK_EXPORT_HEADER, planRepSave, allGifts, applyWizardDefaults, changeGiftsOnPage, pickedKeysOnPage, buildGiftProps, composeSource, fixCountCopy, majorityTier, giftNames, giftSourceLabel, manualRow, parseWizardCsv, wizardCsvTemplate } from "./gift-wizard";
 
 const source = {
   "gift-hero": { headline: "Pick the gift", envelopeIntro: false, kicker: "Happy holidays from Dandy", tagFrom: "From your Dandy team" },
@@ -174,6 +174,16 @@ describe("gift email templates", () => {
     expect(t.message.startsWith("Hi there,")).toBe(true);
     expect(t.message).not.toContain("Pick the one");
     expect(giftEmailTemplate("customer", { firstName: "ada@example.com", giftCount: 1 }).message.startsWith("Hi there,")).toBe(true);
+  });
+});
+
+describe("one message for many recipients", () => {
+  it("writes the template with a name token, then fills it per person", () => {
+    const t = giftEmailTemplate("customer", { firstName: FIRST_NAME_TOKEN, giftCount: 2 });
+    expect(t.message.startsWith("Hi {{first_name}},")).toBe(true);
+    expect(fillFirstName(t.message, "Ada Lovelace").startsWith("Hi Ada,")).toBe(true);
+    expect(fillFirstName(t.message, "").startsWith("Hi there,")).toBe(true);
+    expect(fillFirstName("Hey {{ First_Name }}!", "Sam")).toBe("Hey Sam!");
   });
 });
 

@@ -20,7 +20,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { sendPageEmail, useGoogleMail } from "@/lib/google-mail";
 import { mergeTeamMembers, teamMemberCalendar, type TeamMember } from "@/pages/builder/property-panels/GiftPanels";
 import {
-  GIFT_TIERS, MAX_PICKED_GIFTS, planRepSave, WIZARD_COLUMNS, allGifts, applyWizardDefaults, buildGiftProps, buildLinksCsv, giftEmailTemplate, composeSource, manualRow, majorityTier,
+  GIFT_TIERS, MAX_PICKED_GIFTS, planRepSave, WIZARD_COLUMNS, allGifts, applyWizardDefaults, buildGiftProps, buildLinksCsv, giftEmailTemplate, fillFirstName, FIRST_NAME_TOKEN, composeSource, manualRow, majorityTier,
   parseWizardCsv, wizardCsvTemplate,
   type RawLibraryRow, type RepForm, type GiftAudience, type GiftLayoutChoice, type GiftSourceBlocks, type GiftTierId, type WizardRow,
 } from "@/lib/gift-wizard";
@@ -250,6 +250,51 @@ export default function SalesGifting() {
     setDraft(null);
   };
 
+  // Send all: one message, each recipient's first name dropped in, sent a few seconds apart so it
+  // doesn't look automated. Runs in this tab, so the rep keeps the page open until it finishes.
+  const BULK_GAP_MS = 3000;
+  const [bulk, setBulk] = useState<{ subject: string; message: string; phase: "review" | "sending" | "done"; done: number; total: number; failed: Array<{ name: string; error: string }>; stopped: string } | null>(null);
+  const bulkCancel = useRef(false);
+  const bulkTargets = () => (result?.data.created ?? [])
+    .filter((c) => c.status === "published" && !sentIds.includes(c.id) && (result?.rows[c.index]?.variables.email ?? "").trim())
+    .map((c) => ({ c, v: result!.rows[c.index]!.variables }));
+  const openBulk = () => {
+    const t = giftEmailTemplate(audience, { firstName: FIRST_NAME_TOKEN, giftCount: pickedGifts.length });
+    setBulk({ ...t, phase: "review", done: 0, total: bulkTargets().length, failed: [], stopped: "" });
+  };
+  const runBulk = async () => {
+    if (!bulk || bulk.phase !== "review") return;
+    const targets = bulkTargets();
+    const { subject, message } = bulk;
+    bulkCancel.current = false;
+    setBulk({ ...bulk, phase: "sending", done: 0, total: targets.length, failed: [], stopped: "" });
+    let stopped = "";
+    for (let i = 0; i < targets.length; i++) {
+      if (bulkCancel.current) { stopped = "Stopped. The rest were not sent."; break; }
+      const { c, v } = targets[i];
+      const name = [v.first_name, v.last_name].filter(Boolean).join(" ") || v.email || c.slug;
+      const error = await sendPageEmail({ pageId: c.id, to: (v.email ?? "").trim(), subject: fillFirstName(subject, v.first_name).trim(), message: fillFirstName(message, v.first_name), pageUrl: linkOf(c), imageUrl: previews[c.id]?.imageUrl ?? "", linkLabel: previews[c.id]?.linkLabel ?? "" });
+      if (error) {
+        setBulk((b) => (b ? { ...b, done: i + 1, failed: [...b.failed, { name, error }] } : b));
+        // Google refusing the account will refuse every one after it too.
+        if (/connect google/i.test(error)) { stopped = "Stopped: Google needs reconnecting. The rest were not sent."; break; }
+      } else {
+        setSentIds((ids) => [...ids, c.id]);
+        setBulk((b) => (b ? { ...b, done: i + 1 } : b));
+      }
+      if (i < targets.length - 1) await new Promise((r) => setTimeout(r, BULK_GAP_MS));
+    }
+    setBulk((b) => (b ? { ...b, phase: "done", stopped } : b));
+  };
+  const bulkSending = bulk?.phase === "sending";
+  // Closing the tab mid-run would silently drop the rest, so ask first.
+  useEffect(() => {
+    if (!bulkSending) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [bulkSending]);
+
   const [outreachFields, setOutreachFields] = useState(false);
   const linksCsv = () => {
     if (!result) return;
@@ -298,6 +343,7 @@ export default function SalesGifting() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {canPublish && data.created.some((c) => c.status !== "published") && <Button variant="outline" onClick={publishAll} disabled={publishing} className="gap-1.5">{publishing && <Loader2 className="w-4 h-4 animate-spin" />}Publish all</Button>}
+              {canSendMail && bulkTargets().length > 1 && <Button variant="outline" onClick={openBulk} disabled={previewsDone < data.created.length} title={previewsDone < data.created.length ? "Preparing the page pictures. Ready in a moment." : "Send every published page from your Gmail"} className="gap-1.5"><Mail className="w-4 h-4" />Send all ({bulkTargets().length})</Button>}
               <Button variant="outline" onClick={linksCsv} className="gap-1.5"><Download className="w-4 h-4" />Download links (CSV)</Button>
               <Button variant="outline" onClick={() => { reset(); setView("pages"); }} className="gap-1.5"><Gift className="w-4 h-4" />See my gift pages</Button>
               <Button onClick={reset}>Start another</Button>
@@ -364,6 +410,38 @@ export default function SalesGifting() {
             })}
             {data.failed.map((f) => <div key={`${f.index}-${f.slug}`} className="px-4 py-3 text-sm text-red-700">{f.slug || `Row ${f.index + 1}`}: {f.error}</div>)}
           </Card>
+          <Dialog open={bulk !== null} onOpenChange={(open) => { if (!open && !bulkSending) setBulk(null); }}>
+            <DialogContent className="max-w-lg">
+              <DialogHeader>
+                <DialogTitle>{bulk?.phase === "review" ? `Send to ${bulk.total} people` : bulk?.phase === "sending" ? `Sending ${Math.min(bulk.done + 1, bulk.total)} of ${bulk.total}` : "Finished sending"}</DialogTitle>
+                <DialogDescription>{bulk?.phase === "review" ? "Each email goes from your own Gmail, one at a time, a few seconds apart." : bulk?.phase === "sending" ? "Keep this page open until it finishes." : `${(bulk?.done ?? 0) - (bulk?.failed.length ?? 0)} sent${bulk?.failed.length ? `, ${bulk.failed.length} not sent` : ""}.`}</DialogDescription>
+              </DialogHeader>
+              {bulk?.phase === "review" && (
+                <div className="space-y-3">
+                  <label className="block space-y-1 text-xs font-medium text-muted-foreground">Subject<Input value={bulk.subject} onChange={(e) => setBulk({ ...bulk, subject: e.target.value })} maxLength={200} /></label>
+                  <label className="block space-y-1 text-xs font-medium text-muted-foreground">Message<Textarea value={bulk.message} onChange={(e) => setBulk({ ...bulk, message: e.target.value })} rows={8} maxLength={5000} /></label>
+                  <p className="text-xs leading-relaxed text-muted-foreground"><span className="font-mono">{FIRST_NAME_TOKEN}</span> becomes each person's first name. Their own page picture and link go under the message. Drafts, pages already sent and rows with no email are skipped.</p>
+                </div>
+              )}
+              {bulk && bulk.phase !== "review" && (
+                <div className="space-y-3">
+                  <div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-foreground transition-all" style={{ width: `${bulk.total ? (bulk.done / bulk.total) * 100 : 0}%` }} /></div>
+                  {bulk.stopped && <Notice tone="amber">{bulk.stopped}</Notice>}
+                  {bulk.failed.length > 0 && (
+                    <div className="max-h-40 space-y-1 overflow-y-auto rounded-lg border p-3 text-xs">
+                      {bulk.failed.map((f, i) => <div key={i}><span className="font-medium">{f.name}:</span> <span className="text-muted-foreground">{f.error}</span></div>)}
+                    </div>
+                  )}
+                  {bulk.phase === "done" && bulk.failed.length > 0 && <p className="text-xs text-muted-foreground">The ones that didn't send still have a Send button on their row.</p>}
+                </div>
+              )}
+              <DialogFooter>
+                {bulk?.phase === "review" && <><Button variant="ghost" onClick={() => setBulk(null)}>Cancel</Button><Button onClick={() => void runBulk()} disabled={!bulk.subject.trim() || bulk.total === 0} className="gap-1.5"><Mail className="h-4 w-4" />Send {bulk.total} emails</Button></>}
+                {bulk?.phase === "sending" && <Button variant="outline" onClick={() => { bulkCancel.current = true; }}>Stop</Button>}
+                {bulk?.phase === "done" && <Button onClick={() => setBulk(null)}>Done</Button>}
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
           <Dialog open={draft !== null} onOpenChange={(open) => { if (!open && !sending) setDraft(null); }}>
             <DialogContent className="max-w-lg">
               <DialogHeader>
