@@ -107,11 +107,18 @@ export function AtelierGiftForm({ props, brand, pageId, variantId, onFieldChange
           </p>
         </div>
       )}
-      <AtelierInput {...ctl} id="address" label="Shipping address" autoComplete="street-address" required />
+      <div className="grid gap-6 sm:grid-cols-[1fr_150px]">
+        <AtelierInput {...ctl} id="address" label="Shipping address" autoComplete="address-line1" required />
+        <AtelierInput {...ctl} id="address2" label="Suite / unit" autoComplete="address-line2" />
+      </div>
       <div className="grid gap-6 sm:grid-cols-[1fr_88px_120px]">
         <AtelierInput {...ctl} id="city" label="City" autoComplete="address-level2" required />
         <AtelierInput {...ctl} id="state" label="State" autoComplete="address-level1" required />
         <AtelierInput {...ctl} id="zip" label="ZIP" autoComplete="postal-code" required />
+      </div>
+      <div className="grid gap-6 sm:grid-cols-[180px_1fr]">
+        <AtelierInput {...ctl} id="phone" label="Phone" type="tel" autoComplete="tel" />
+        <AtelierInput {...ctl} id="notes" label="Delivery notes" />
       </div>
     </div>
   );

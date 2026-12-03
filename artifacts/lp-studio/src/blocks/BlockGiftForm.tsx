@@ -17,7 +17,7 @@ import type { GiftLayout } from "./gift/atelier-theme";
  * the gift (radio tiles; names come from the gift picker on the same page, or
  * from `options` here; a page with one gift just names it), an optional size,
  * who it is for (one "Sending to" line when the page was made for one person,
- * else name + email), and the shipping address. A sparkly success state. Posts to the shared /api/lp/leads pipeline with label-keyed
+ * else name + email), and the shipping address, plus optional suite, phone and delivery notes. A sparkly success state. Posts to the shared /api/lp/leads pipeline with label-keyed
  * fields (so the lead's name/email/company land in their columns) and the
  * page's UTM attribution, so a rep's `?utm_content=<rep>` link tags the lead.
  * -------------------------------------------------------------------------- */
@@ -204,11 +204,18 @@ function ClassicGiftForm({ props, brand, pageId, variantId, onFieldChange }: Pro
           <button type="button" onClick={editIdentity} className="text-[13px] underline underline-offset-2" style={{ color: pal.creamMuted }}>Change</button>
         </p>
       )}
-      <GiftInput {...ctl} id="address" label="Shipping address" autoComplete="street-address" placeholder="123 Main St, Suite 400" required />
+      <div className="grid gap-4 sm:grid-cols-[1fr_160px]">
+        <GiftInput {...ctl} id="address" label="Shipping address" autoComplete="address-line1" placeholder="123 Main St" required />
+        <GiftInput {...ctl} id="address2" label="Suite / unit" autoComplete="address-line2" placeholder="Suite 400" />
+      </div>
       <div className="grid gap-4 sm:grid-cols-[1fr_96px_128px]">
         <GiftInput {...ctl} id="city" label="City" autoComplete="address-level2" placeholder="Austin" required />
         <GiftInput {...ctl} id="state" label="State" autoComplete="address-level1" placeholder="TX" required />
         <GiftInput {...ctl} id="zip" label="ZIP" autoComplete="postal-code" placeholder="78701" required />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-[200px_1fr]">
+        <GiftInput {...ctl} id="phone" label="Phone" type="tel" autoComplete="tel" placeholder="(555) 000-0000" />
+        <GiftInput {...ctl} id="notes" label="Delivery notes" placeholder="Front desk, business hours only, etc." />
       </div>
     </div>
   );

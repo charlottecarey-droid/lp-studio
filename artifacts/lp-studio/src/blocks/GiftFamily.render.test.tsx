@@ -135,8 +135,8 @@ describe("gift-form — one short step on a cream card", () => {
     expect(html.match(/data-gift-choice=/g)).toHaveLength(2);
     expect(html).toContain("Send my gift");
     expect(html).toContain('type="submit"');
-    for (const id of ["gift-firstName", "gift-email", "gift-address", "gift-city", "gift-state", "gift-zip"]) expect(html).toContain(`id="${id}"`);
-    for (const gone of ["gift-company", "gift-role", "gift-phone", "gift-address2", "gift-notes"]) expect(html).not.toContain(`id="${gone}"`);
+    for (const id of ["gift-firstName", "gift-email", "gift-address", "gift-address2", "gift-city", "gift-state", "gift-zip", "gift-phone", "gift-notes"]) expect(html).toContain(`id="${id}"`);
+    for (const gone of ["gift-company", "gift-role"]) expect(html).not.toContain(`id="${gone}"`);
   });
 
   it("a page made for one person shows one Sending to line instead of the name and email fields", () => {

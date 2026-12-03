@@ -179,7 +179,7 @@ export function useGiftForm(props: GiftFormBlockProps, opts: { pageId?: number; 
       // Not asked for any more; the keys stay so the order sheet's columns keep lining up.
       [props.companyLabel || "Company"]: values.company ?? "",
       Role: "",
-      Phone: "",
+      Phone: values.phone ?? "",
       "Shipping address": values.address ?? "",
       "Suite / unit": values.address2 ?? "",
       City: values.city ?? "",
