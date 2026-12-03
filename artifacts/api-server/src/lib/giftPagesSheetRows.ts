@@ -9,6 +9,8 @@ export interface GiftPageRow {
   createdAt: Date; updatedAt: Date; orders: number; url?: string; formId?: number;
   /** The recipient email the rep entered, and its Salesforce match (null when none). */
   recipientEmail?: string; sf?: SfdcMatch | null;
+  /** The recipient's first name the rep entered, for the email greeting. */
+  recipientFirstName?: string;
 }
 
 /** Rows of the tab, one per page, aligned with GIFT_PAGES_HEADER. */

@@ -215,7 +215,7 @@ export function ComposeButtons({
   name?: string | null;
   email?: string | null;
   onCompose: (target: ComposeTarget) => void;
-  variant?: "icon" | "row";
+  variant?: "icon" | "row" | "button";
 }) {
   const target = useMailClient();
   const who = name || email || "this contact";
@@ -236,6 +236,13 @@ export function ComposeButtons({
       >
         <Icon className="w-3.5 h-3.5" />
       </button>
+    );
+  }
+  if (variant === "button") {
+    return (
+      <Button size="sm" variant="outline" className="gap-1.5" disabled={disabled} title={title} onClick={() => onCompose(target)}>
+        <Icon className="w-3.5 h-3.5" />{target === "gmail" ? "Open in Gmail" : "Open in email"}
+      </Button>
     );
   }
   return (

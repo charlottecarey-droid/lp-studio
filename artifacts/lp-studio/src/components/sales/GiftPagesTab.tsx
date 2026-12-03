@@ -7,11 +7,12 @@ import { cn } from "@/lib/utils";
 import { useAuth, resolveEffectiveMicrositeDomain } from "@/context/AuthContext";
 import { getLpPageUrl } from "@/lib/utils";
 import { GiftChangeDialog } from "@/components/sales/GiftChangeDialog";
+import { ComposeButtons, useEmailPreviewCopy, useOutreachTemplates } from "@/components/sales/EmailPreviewModal";
 
 interface GiftPageRow {
   id: number; slug: string; title: string; status: string; createdBy: string | null;
   createdAt: string; updatedAt: string; orders: number; url?: string;
-  recipientEmail?: string; sfContactId?: string; sfAccountId?: string;
+  recipientEmail?: string; recipientFirstName?: string; sfContactId?: string; sfAccountId?: string;
 }
 
 const STATUS_STYLE: Record<string, string> = {
@@ -19,6 +20,7 @@ const STATUS_STYLE: Record<string, string> = {
   draft: "bg-amber-100 text-amber-800",
   pending_review: "bg-blue-100 text-blue-800",
 };
+const GIFT_EMAIL_TITLE = "A holiday gift for you";
 const statusLabel = (s: string) => (s === "pending_review" ? "In review" : s.charAt(0).toUpperCase() + s.slice(1));
 
 /** Every page the gifting wizard made, with its status, so a rep can see what is live and what still needs publishing. */
@@ -32,6 +34,9 @@ export function GiftPagesTab() {
   const [publishing, setPublishing] = useState(false);
   const [reload, setReload] = useState(0);
   const [changing, setChanging] = useState<GiftPageRow | null>(null);
+  // Same email preview + "open a draft" pair as the wizard's results list.
+  const outreach = useOutreachTemplates();
+  const { busyKey, copiedKey, copyPreview } = useEmailPreviewCopy(outreach);
   const me = (user?.email ?? "").toLowerCase();
   const domain = resolveEffectiveMicrositeDomain(domainContext, user);
 
@@ -122,10 +127,21 @@ export function GiftPagesTab() {
                   {new Date(r.createdAt).toLocaleDateString()} · {r.createdBy ?? "unknown"} · {r.orders === 0 ? "no order yet" : `${r.orders} order${r.orders === 1 ? "" : "s"}`}
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
                 <Button size="sm" variant="outline" className="gap-1.5" onClick={() => { void navigator.clipboard?.writeText(linkOf(r)); setCopied(r.id); setTimeout(() => setCopied(null), 1500); }}>
                   {copied === r.id ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}{copied === r.id ? "Copied" : "Copy link"}
                 </Button>
+                <Button size="sm" variant="outline" className="gap-1.5" disabled={busyKey !== null} title="Copy a clickable preview of the page to paste into an email" onClick={() => void copyPreview({ key: `p${r.id}`, pageId: r.id, pageUrl: linkOf(r), title: GIFT_EMAIL_TITLE })}>
+                  {busyKey === `p${r.id}` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : copiedKey === `p${r.id}` ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedKey === `p${r.id}` ? "Copied" : "Email preview"}
+                </Button>
+                <ComposeButtons
+                  variant="button"
+                  disabled={busyKey !== null}
+                  name={r.recipientFirstName}
+                  email={r.recipientEmail}
+                  onCompose={(target) => void copyPreview({ key: `p${r.id}`, pageId: r.id, pageUrl: linkOf(r), title: GIFT_EMAIL_TITLE, compose: { target, to: r.recipientEmail, firstName: r.recipientFirstName } })}
+                />
                 <Button size="sm" variant="outline" className="gap-1.5" title="Choose different gifts for this page" onClick={() => setChanging(r)}><Gift className="h-3.5 w-3.5" />Change gifts</Button>
                 <Link href={`/builder/${r.id}`}><Button size="sm" variant="outline" className="gap-1.5"><Pencil className="h-3.5 w-3.5" />Edit</Button></Link>
                 {r.status === "published" && <a href={linkOf(r)} target="_blank" rel="noreferrer" aria-label="Open page"><ExternalLink className="h-4 w-4 text-muted-foreground" /></a>}

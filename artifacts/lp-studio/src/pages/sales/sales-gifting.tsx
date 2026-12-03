@@ -308,7 +308,7 @@ export default function SalesGifting() {
             <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">How to send these</div>
             <ul className="mt-2.5 space-y-2 text-sm leading-relaxed text-muted-foreground">
               <li className="flex gap-2.5"><Copy className="mt-1 h-3.5 w-3.5 shrink-0" /><span><span className="font-medium text-foreground">Email preview</span> copies a clickable screenshot of the page that you can paste into your email (⌘V). Clicking the screenshot opens their private link.</span></li>
-              <li className="flex gap-2.5">{mailClient === "gmail" ? <Send className="mt-1 h-3.5 w-3.5 shrink-0" /> : <SquarePen className="mt-1 h-3.5 w-3.5 shrink-0" />}<span><span className="font-medium text-foreground">Send icon</span> opens a new email in {mailClient === "gmail" ? "Gmail" : "your email app"} addressed to the recipient, ready for you to paste the preview into.</span></li>
+              <li className="flex gap-2.5">{mailClient === "gmail" ? <Send className="mt-1 h-3.5 w-3.5 shrink-0" /> : <SquarePen className="mt-1 h-3.5 w-3.5 shrink-0" />}<span><span className="font-medium text-foreground">{mailClient === "gmail" ? "Open in Gmail" : "Open in email"}</span> opens a new email in {mailClient === "gmail" ? "Gmail" : "your email app"} addressed to the recipient, ready for you to paste the preview into.</span></li>
               {canSendMail && <li className="flex gap-2.5"><Mail className="mt-1 h-3.5 w-3.5 shrink-0" /><span><span className="font-medium text-foreground">Send button</span> emails the page from your own Gmail, right here. You can edit the message before it goes.</span></li>}
             </ul>
             <details className="group mt-3 border-t pt-3 text-sm text-muted-foreground">
@@ -350,6 +350,7 @@ export default function SalesGifting() {
                       {copiedKey === `p${c.id}` ? "Copied" : "Email preview"}
                     </Button>
                     <ComposeButtons
+                      variant="button"
                       disabled={busyKey !== null}
                       name={[v.first_name, v.last_name].filter(Boolean).join(" ")}
                       email={v.email}
