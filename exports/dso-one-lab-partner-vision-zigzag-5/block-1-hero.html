@@ -523,5 +523,6 @@ var co=new IntersectionObserver(function(en){en.forEach(function(x){if(!x.isInte
 [].forEach.call(d.querySelectorAll('.stats b,.hl b'),function(b){co.observe(b);});
 })();</script>
 <script>(function(){var r=document.querySelector('.lrow');if(!r)return;var kids=[].slice.call(r.children);var n=window.innerWidth>980?3:1;for(var j=0;j<n;j++){kids.forEach(function(k){var c=k.cloneNode(true);c.setAttribute('aria-hidden','true');c.alt='';r.appendChild(c);});}r.classList.add('mq');})();</script>
+<script>(function(){function post(){var b=document.body;if(!b)return;var v=Math.ceil(b.getBoundingClientRect().height);if(v>0){try{parent.postMessage({__lpCustomHtmlHeight:v},"*");}catch(_){}}}function later(){requestAnimationFrame(function(){setTimeout(post,0);});}try{new ResizeObserver(later).observe(document.body);}catch(_){}window.addEventListener("load",later);if(document.fonts&&document.fonts.ready){document.fonts.ready.then(later);}setTimeout(post,150);setTimeout(post,650);setTimeout(post,1600);})();</script>
 </body>
 </html>

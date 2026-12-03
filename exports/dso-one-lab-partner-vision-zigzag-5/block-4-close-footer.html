@@ -394,5 +394,6 @@ var lo=new IntersectionObserver(function(en){en.forEach(function(x){x.target.cla
 var co=new IntersectionObserver(function(en){en.forEach(function(x){if(!x.isIntersecting)return;co.unobserve(x.target);var el=x.target,m=el.textContent.match(/^(\D*)(\d+(?:\.\d+)?)([\s\S]*)$/);if(!m)return;var to=parseFloat(m[2]),dec=(m[2].split('.')[1]||'').length,t0=null;function f(t){if(!t0)t0=t;var p=Math.min(1,(t-t0)/1400),e=1-Math.pow(1-p,3);el.textContent=m[1]+(to*e).toFixed(dec)+m[3];if(p<1)requestAnimationFrame(f);}requestAnimationFrame(f);});},{threshold:.6});
 [].forEach.call(d.querySelectorAll('.stats b,.hl b'),function(b){co.observe(b);});
 })();</script>
+<script>(function(){function post(){var b=document.body;if(!b)return;var v=Math.ceil(b.getBoundingClientRect().height);if(v>0){try{parent.postMessage({__lpCustomHtmlHeight:v},"*");}catch(_){}}}function later(){requestAnimationFrame(function(){setTimeout(post,0);});}try{new ResizeObserver(later).observe(document.body);}catch(_){}window.addEventListener("load",later);if(document.fonts&&document.fonts.ready){document.fonts.ready.then(later);}setTimeout(post,150);setTimeout(post,650);setTimeout(post,1600);})();</script>
 </body>
 </html>

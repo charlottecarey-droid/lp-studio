@@ -1292,5 +1292,6 @@ else{var o=T[k];h=head(o.t)+'<div class="hv-r hv-h">'+o.c.map(function(x){return
 box.innerHTML=h;var g=box.querySelector('.hv-go');if(g)g.addEventListener('click',function(){show(g.getAttribute('data-to'));});
 [].forEach.call(pick.children,function(b){b.classList.toggle('on',b.getAttribute('data-v')===k);});}
 [].forEach.call(pick.children,function(b){b.addEventListener('click',function(){show(b.getAttribute('data-v'));});});show('trend');})();</script>
+<script>(function(){function post(){var b=document.body;if(!b)return;var v=Math.ceil(b.getBoundingClientRect().height);if(v>0){try{parent.postMessage({__lpCustomHtmlHeight:v},"*");}catch(_){}}}function later(){requestAnimationFrame(function(){setTimeout(post,0);});}try{new ResizeObserver(later).observe(document.body);}catch(_){}window.addEventListener("load",later);if(document.fonts&&document.fonts.ready){document.fonts.ready.then(later);}setTimeout(post,150);setTimeout(post,650);setTimeout(post,1600);})();</script>
 </body>
 </html>
