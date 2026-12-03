@@ -117,7 +117,7 @@ export function GiftPagesTab() {
       ) : (
         <Card className="divide-y">
           {visible.map((r) => (
-            <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+            <div key={r.id} className="space-y-2.5 px-4 py-3.5">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="truncate text-sm font-medium">{r.title}</span>
@@ -127,7 +127,7 @@ export function GiftPagesTab() {
                   {new Date(r.createdAt).toLocaleDateString()} · {r.createdBy ?? "unknown"} · {r.orders === 0 ? "no order yet" : `${r.orders} order${r.orders === 1 ? "" : "s"}`}
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button size="sm" variant="outline" className="gap-1.5" onClick={() => { void navigator.clipboard?.writeText(linkOf(r)); setCopied(r.id); setTimeout(() => setCopied(null), 1500); }}>
                   {copied === r.id ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}{copied === r.id ? "Copied" : "Copy link"}
                 </Button>
@@ -142,9 +142,15 @@ export function GiftPagesTab() {
                   email={r.recipientEmail}
                   onCompose={(target) => void copyPreview({ key: `p${r.id}`, pageId: r.id, pageUrl: linkOf(r), title: GIFT_EMAIL_TITLE, compose: { target, to: r.recipientEmail, firstName: r.recipientFirstName } })}
                 />
-                <Button size="sm" variant="outline" className="gap-1.5" title="Choose different gifts for this page" onClick={() => setChanging(r)}><Gift className="h-3.5 w-3.5" />Change gifts</Button>
-                <Link href={`/builder/${r.id}`}><Button size="sm" variant="outline" className="gap-1.5"><Pencil className="h-3.5 w-3.5" />Edit</Button></Link>
-                {r.status === "published" && <a href={linkOf(r)} target="_blank" rel="noreferrer" aria-label="Open page"><ExternalLink className="h-4 w-4 text-muted-foreground" /></a>}
+                {r.status === "published" && (
+                  <a href={linkOf(r)} target="_blank" rel="noreferrer">
+                    <Button size="sm" variant="outline" className="gap-1.5" title="Open the live page in a new tab"><ExternalLink className="h-3.5 w-3.5" />View page</Button>
+                  </a>
+                )}
+                <div className="ml-auto flex items-center gap-1">
+                  <Button size="sm" variant="ghost" className="gap-1.5" title="Choose different gifts for this page" onClick={() => setChanging(r)}><Gift className="h-3.5 w-3.5" />Change gifts</Button>
+                  <Link href={`/builder/${r.id}`}><Button size="sm" variant="ghost" className="gap-1.5"><Pencil className="h-3.5 w-3.5" />Edit</Button></Link>
+                </div>
               </div>
             </div>
           ))}
