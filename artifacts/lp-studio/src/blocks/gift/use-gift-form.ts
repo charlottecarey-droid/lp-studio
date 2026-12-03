@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { usePageContext } from "@/lib/page-context";
 import { buildAttributionBody, resolveHiddenValue } from "@/lib/global-form-submission";
 import { safeNavigate } from "@/lib/safe-url";
@@ -27,8 +27,15 @@ export function prefillValues(props: Pick<GiftFormBlockProps, "prefillFirstName"
 }
 export type GiftFormStatus = "idle" | "loading" | "success" | "error";
 
+const REQUIRED = ["gift", "firstName", "lastName", "email", "address", "city", "state", "zip"];
+
+/** Older pages still say "Three quick steps." in the form's intro; the form is one short step now. */
+export function shortFormCopy(s: string | undefined): string {
+  return (s ?? "").replace(/\s*three quick steps\.\s*/i, " ").trim();
+}
+
 /**
- * State, validation and submission for the three-step gift form, shared by
+ * State, validation and submission for the one-step gift form, shared by
  * both layouts (Classic and Atelier) so they capture leads identically:
  * label-keyed fields + UTM attribution POSTed to /api/lp/leads.
  */
@@ -53,7 +60,6 @@ export function useGiftForm(props: GiftFormBlockProps, opts: { pageId?: number; 
   const sizes = (fallback ? (fallback.kind === "swag" ? fallback.sizeOptions : []) : (props.sizeOptions ?? [])).map((s) => s.trim()).filter(Boolean);
   const askSize = sizes.length > 0;
 
-  const [step, setStep] = useState(0);
   const [values, setValues] = useState<GiftFormValues>(() => prefillValues(props));
   // Prefill can arrive after mount (builder edits, hydration): fill only the
   // fields the visitor hasn't typed into.
@@ -120,8 +126,8 @@ export function useGiftForm(props: GiftFormBlockProps, opts: { pageId?: number; 
     return () => { alive = false; };
   }, [ownAllSoldOut, props.formId, pageIdForStatus]);
 
-  // The picker's choice (or a ?gift= deep link) pre-fills step one.
-  const gift = selection.selected || values.gift || "";
+  // The picker's choice (or a ?gift= deep link) fills the gift; a page with one gift needs no choosing.
+  const gift = selection.selected || values.gift || (options.length === 1 ? options[0] : "");
   useEffect(() => {
     if (typeof window === "undefined" || selection.selected || options.length === 0) return;
     const fromUrl = readGiftFromSearch(window.location.search, options);
@@ -139,45 +145,29 @@ export function useGiftForm(props: GiftFormBlockProps, opts: { pageId?: number; 
     set("gift", name);
   };
 
-  const requiredByStep: string[][] = useMemo(
-    () => [
-      ["gift"],
-      ["firstName", "lastName", "email", ...((props.askCompany ?? true) ? ["company"] : [])],
-      ["address", "city", "state", "zip"],
-    ],
-    [props.askCompany],
-  );
+  // A page made for one person already knows who they are: show one "Sending to" line
+  // instead of the name and email fields, until they ask to change it.
+  const pre = prefillValues(props);
+  const identityKnown = !!(pre.firstName && pre.lastName && pre.email);
+  const [identityOpen, setIdentityOpen] = useState(false);
+  const showIdentity = !identityKnown || identityOpen;
 
-  const validate = (s: number): boolean => {
+  const validate = (): boolean => {
     const next: Record<string, string> = {};
-    for (const key of requiredByStep[s]) {
+    for (const key of REQUIRED) {
       const v = key === "gift" ? gift : (values[key] ?? "");
       if (!v.trim()) next[key] = key === "gift" ? "Pick one to continue." : "Required";
     }
-    if (s === 1 && values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) next.email = "Enter a valid email address.";
+    if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) next.email = "Enter a valid email address.";
+    if (next.firstName || next.lastName || next.email) setIdentityOpen(true);
     setErrors(next);
     return Object.keys(next).length === 0;
-  };
-
-  const goNext = () => {
-    if (isEditor) return;
-    if (!validate(step)) return;
-    setStep((s) => Math.min(2, s + 1));
-  };
-  const goBack = () => setStep((s) => Math.max(0, s - 1));
-  const goTo = (s: number) => {
-    if (isEditor) return;
-    // Only allow jumping back, or forward through steps that validate.
-    if (s <= step) { setStep(s); return; }
-    for (let i = step; i < s; i++) if (!validate(i)) { setStep(i); return; }
-    setStep(s);
   };
 
   const submit = async (e?: React.FormEvent) => {
     e?.preventDefault();
     if (isEditor) return;
-    if (step < 2) { goNext(); return; }
-    if (!validate(2)) return;
+    if (!validate()) return;
     setStatus("loading");
     const pid = opts.pageId ?? ctx.pageId;
     const nativeFields: Record<string, string> = {
@@ -186,9 +176,10 @@ export function useGiftForm(props: GiftFormBlockProps, opts: { pageId?: number; 
       "First name": values.firstName ?? "",
       "Last name": values.lastName ?? "",
       Email: values.email ?? "",
-      ...((props.askCompany ?? true) ? { [props.companyLabel || "Company"]: values.company ?? "" } : {}),
-      ...((props.askRole ?? true) ? { Role: values.role ?? "" } : {}),
-      ...((props.askPhone ?? true) ? { Phone: values.phone ?? "" } : {}),
+      // Not asked for any more; the keys stay so the order sheet's columns keep lining up.
+      [props.companyLabel || "Company"]: values.company ?? "",
+      Role: "",
+      Phone: "",
       "Shipping address": values.address ?? "",
       "Suite / unit": values.address2 ?? "",
       City: values.city ?? "",
@@ -222,7 +213,6 @@ export function useGiftForm(props: GiftFormBlockProps, opts: { pageId?: number; 
           if (info.error === "already_ordered") { setOrdered({ gift: info.gift ?? gift }); setStatus("idle"); return; }
           if (info.error === "gift_sold_out") {
             setSoldOut([...getGiftSelection().soldOut, info.gift ?? gift]);
-            setStep(0);
             setErrors({ gift: "That gift was just claimed. Please pick another." });
             setStatus("idle");
             return;
@@ -239,5 +229,5 @@ export function useGiftForm(props: GiftFormBlockProps, opts: { pageId?: number; 
     }
   };
 
-  return { options, details, sizes, askSize, step, values, errors, status, gift, set, chooseGift, goNext, goBack, goTo, submit, shipped, ordered, allSoldOut };
+  return { options, details, sizes, askSize, values, errors, status, gift, set, chooseGift, submit, shipped, ordered, allSoldOut, identityKnown, showIdentity, editIdentity: () => setIdentityOpen(true) };
 }

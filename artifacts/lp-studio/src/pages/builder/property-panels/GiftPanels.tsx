@@ -439,26 +439,14 @@ export function GiftFormPanel({ props, onChange, onApplyLayoutToAll }: { props: 
           <ListField label="Summary lines (Label: value)" hint="Shown under the chosen gift, like an order summary." value={props.summaryLines ?? []} onChange={(v) => update({ summaryLines: v })} />
         </PanelSection>
       )}
-      <PanelSection title="Step 1 — the gift" defaultOpen>
+      <PanelSection title="The gift" defaultOpen>
         <Field label="Question"><Input value={props.giftLabel ?? ""} onChange={(e) => update({ giftLabel: e.target.value })} className="h-8 text-xs" /></Field>
         <ListField label="Gift names (blank = use the gift picker's)" hint="Leave empty so the names stay in one place — the picker above the form." value={props.options ?? []} onChange={(v) => update({ options: v })} />
         <Field label="Size question (blank = none)"><Input value={props.sizeLabel ?? ""} onChange={(e) => update({ sizeLabel: e.target.value })} className="h-8 text-xs" placeholder="Size (if it applies)" /></Field>
         <ListField label="Sizes" value={props.sizeOptions ?? []} onChange={(v) => update({ sizeOptions: v })} />
       </PanelSection>
-      <PanelSection title="Step 2 — about you">
-        <div className="flex items-center justify-between py-1"><span className="text-xs">Ask for company</span><Switch checked={props.askCompany ?? true} onCheckedChange={(v) => update({ askCompany: v })} /></div>
-        <Field label="Company label"><Input value={props.companyLabel ?? ""} onChange={(e) => update({ companyLabel: e.target.value })} className="h-8 text-xs" placeholder="Company" /></Field>
-        <div className="flex items-center justify-between py-1"><span className="text-xs">Ask for role</span><Switch checked={props.askRole ?? true} onCheckedChange={(v) => update({ askRole: v })} /></div>
-        <div className="flex items-center justify-between py-1"><span className="text-xs">Ask for phone</span><Switch checked={props.askPhone ?? true} onCheckedChange={(v) => update({ askPhone: v })} /></div>
-      </PanelSection>
-      <PanelSection title="Step titles and buttons">
-        <div className="grid grid-cols-3 gap-2">
-          <Field label="Step 1"><Input value={props.stepOneTitle ?? ""} onChange={(e) => update({ stepOneTitle: e.target.value })} className="h-8 text-xs" /></Field>
-          <Field label="Step 2"><Input value={props.stepTwoTitle ?? ""} onChange={(e) => update({ stepTwoTitle: e.target.value })} className="h-8 text-xs" /></Field>
-          <Field label="Step 3"><Input value={props.stepThreeTitle ?? ""} onChange={(e) => update({ stepThreeTitle: e.target.value })} className="h-8 text-xs" /></Field>
-        </div>
+      <PanelSection title="Button">
         <Field label="Submit button"><Input value={props.submitText ?? ""} onChange={(e) => update({ submitText: e.target.value })} className="h-8 text-xs" /></Field>
-        <ListField label="“What happens next” lines (beside the card)" value={props.nextSteps ?? []} onChange={(v) => update({ nextSteps: v })} />
       </PanelSection>
       <PanelSection title="Pre-fill and tracking">
         <div className="grid grid-cols-2 gap-2">

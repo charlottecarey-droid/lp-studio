@@ -47,7 +47,7 @@ const PROSPECT_COPY: Record<string, GiftBlockProps> = {
   },
   "gift-form": {
     kicker: "Accept your gift",
-    subheadline: "Three quick steps. No follow-up required.",
+    subheadline: "No follow-up required.",
     submitText: "Accept my gift",
     consentText: "We'll only use these details to ship your gift.",
     successMessage: "Thank you, and happy holidays. Your gift ships before the holidays.",

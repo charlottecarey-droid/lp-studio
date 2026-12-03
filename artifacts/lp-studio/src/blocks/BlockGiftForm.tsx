@@ -1,11 +1,11 @@
 import { motion, useReducedMotion } from "framer-motion";
-import { ArrowLeft, ArrowRight, Check, Gift, Loader2, MapPin, Sparkles, User } from "lucide-react";
+import { Check, Gift, Loader2, Sparkles } from "lucide-react";
 import type { BrandConfig } from "@/lib/brand-config";
 import { useAnimInitial, useStaticRender } from "@/lib/reveal-fallback";
 import { InlineText } from "@/components/InlineText";
 import { INVITE_BODY, INVITE_PILL_CLASS, displayStyle, pillStyle } from "@/lib/invite-theme";
 import { GIFT_CSS, GiftKicker, SparkleField, resolveGiftPalette, type GiftPalette } from "./gift/gift-theme";
-import { useGiftForm, type GiftFormStatus, type GiftFormValues } from "./gift/use-gift-form";
+import { shortFormCopy, useGiftForm, type GiftFormStatus, type GiftFormValues } from "./gift/use-gift-form";
 import { cn } from "@/lib/utils";
 import { AtelierGiftForm } from "./gift/AtelierGiftForm";
 import type { GiftLayout } from "./gift/atelier-theme";
@@ -13,13 +13,11 @@ import type { GiftLayout } from "./gift/atelier-theme";
 /* ----------------------------------------------------------------------------
  * Gift Form — type "gift-form"
  *
- * The three-step claim form of the holiday gift page, on a cream card:
- *   1. Your pick — radio tiles of the gifts (names come from the gift picker
- *      on the same page, or from `options` here), plus an optional size.
- *   2. About you — name, work email, company, role, phone.
- *   3. Where to send it — street, suite, city, state, ZIP, delivery notes.
- * A gold ribbon progress bar, Back/Next, per-step validation, and a sparkly
- * success state. Posts to the shared /api/lp/leads pipeline with label-keyed
+ * The claim form of the holiday gift page, one short step on a cream card:
+ * the gift (radio tiles; names come from the gift picker on the same page, or
+ * from `options` here; a page with one gift just names it), an optional size,
+ * who it is for (one "Sending to" line when the page was made for one person,
+ * else name + email), and the shipping address. A sparkly success state. Posts to the shared /api/lp/leads pipeline with label-keyed
  * fields (so the lead's name/email/company land in their columns) and the
  * page's UTM attribution, so a rep's `?utm_content=<rep>` link tags the lead.
  * -------------------------------------------------------------------------- */
@@ -40,6 +38,7 @@ export interface GiftFormBlockProps {
   /** Size choices; blank = no size question. */
   sizeLabel?: string;
   sizeOptions?: string[];
+  /** No longer asked for (the form is one short step); kept so saved pages still load. */
   askPhone?: boolean;
   askRole?: boolean;
   askCompany?: boolean;
@@ -81,8 +80,8 @@ interface Props {
 export const GIFT_FORM_DEFAULT_PROPS: GiftFormBlockProps = {
   kicker: "Claim your gift",
   headline: "Tell us where\nto send it.",
-  subheadline: "Three quick steps. We'll confirm once it ships.",
-  nextSteps: ["Pick your gift", "Tell us who you are", "Give us a shipping address"],
+  subheadline: "It takes a minute. We'll confirm once it ships.",
+  nextSteps: [],
   options: [],
   giftLabel: "Which gift would you like?",
   sizeLabel: "",
@@ -107,8 +106,6 @@ export const GIFT_FORM_DEFAULT_PROPS: GiftFormBlockProps = {
 type Values = GiftFormValues;
 type Status = GiftFormStatus;
 
-const STEP_ICONS = [Gift, User, MapPin] as const;
-
 export function BlockGiftForm(p: Props) {
   return p.props.layout === "atelier" ? <AtelierGiftForm {...p} /> : <ClassicGiftForm {...p} />;
 }
@@ -119,15 +116,11 @@ function ClassicGiftForm({ props, brand, pageId, variantId, onFieldChange }: Pro
   const anim = useAnimInitial();
   const pal = resolveGiftPalette(props, brand);
   const isEditor = !!onFieldChange;
-  const { options, sizes, askSize, step, values, errors, status, gift, set, chooseGift, goNext, goBack, submit, shipped, ordered, allSoldOut } = useGiftForm(props, { pageId, variantId, isEditor });
-  const nextSteps = (props.nextSteps ?? []).filter(Boolean).slice(0, 4);
-  const stepTitles = [props.stepOneTitle || "Your pick", props.stepTwoTitle || "About you", props.stepThreeTitle || "Where to send it"];
+  const { options, sizes, askSize, values, errors, status, gift, set, chooseGift, submit, shipped, ordered, allSoldOut, identityKnown, showIdentity, editIdentity } = useGiftForm(props, { pageId, variantId, isEditor });
+  const subheadline = shortFormCopy(props.subheadline);
 
   const field = (key: keyof GiftFormBlockProps) =>
     onFieldChange ? (v: string) => onFieldChange({ ...props, [key]: v as GiftFormBlockProps[typeof key] }) : undefined;
-  const updateNextStep = onFieldChange
-    ? (i: number, v: string) => onFieldChange({ ...props, nextSteps: nextSteps.map((s, idx) => (idx === i ? v : s)) })
-    : undefined;
 
   const inputStyle: React.CSSProperties = { background: "#FFFFFF", border: `1px solid ${pal.creamLine}`, color: pal.creamInk, fontFamily: INVITE_BODY };
   const inputCls = "gift-field w-full rounded-xl px-4 py-3 text-[15px] outline-none transition-shadow";
@@ -136,8 +129,16 @@ function ClassicGiftForm({ props, brand, pageId, variantId, onFieldChange }: Pro
 
   const ctl = { values, errors, set, pal, status };
 
-  const stepOne = (
-    <div className="flex flex-col gap-5">
+  const giftFields = (
+    <div className="flex flex-col gap-4">
+      {options.length === 1 ? (
+        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[15px] font-medium" data-gift-choice={options[0]} data-gift-on="true">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.22em]" style={{ color: pal.creamMuted }}>
+            <InlineText as="span" value={props.giftLabel || "Your gift"} onUpdate={field("giftLabel")} />
+          </span>
+          {options[0]}
+        </p>
+      ) : (
       <fieldset>
         <legend className={labelCls} style={{ color: pal.creamMuted }}>
           <InlineText as="span" value={props.giftLabel || "Which gift would you like?"} onUpdate={field("giftLabel")} />
@@ -156,7 +157,7 @@ function ClassicGiftForm({ props, brand, pageId, variantId, onFieldChange }: Pro
                   key={name}
                   data-gift-choice={name}
                   data-gift-on={on ? "true" : "false"}
-                  className="relative flex cursor-pointer items-center gap-3 rounded-xl px-4 py-3.5 text-[14px] font-medium transition-shadow"
+                  className="relative flex cursor-pointer items-center gap-3 rounded-xl px-4 py-2.5 text-[14px] font-medium transition-shadow"
                   style={{ background: "#FFFFFF", color: pal.creamInk, boxShadow: on ? `0 0 0 2px ${pal.accent}` : `0 0 0 1px ${pal.creamLine}` }}
                 >
                   <input type="radio" name="gift" value={name} checked={on} onChange={() => chooseGift(name)} className="sr-only" disabled={isEditor} />
@@ -171,6 +172,7 @@ function ClassicGiftForm({ props, brand, pageId, variantId, onFieldChange }: Pro
         )}
         {errors.gift && <span className={errCls} style={{ color: "#B23B3B" }}>{errors.gift}</span>}
       </fieldset>
+      )}
       {askSize && (
         <div>
           <label htmlFor="gift-size" className={labelCls} style={{ color: pal.creamMuted }}>{props.sizeLabel || "Size"}</label>
@@ -183,47 +185,40 @@ function ClassicGiftForm({ props, brand, pageId, variantId, onFieldChange }: Pro
     </div>
   );
 
-  const stepTwo = (
+  const fullName = [values.firstName, values.lastName].filter(Boolean).join(" ");
+  const detailFields = (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <GiftInput {...ctl} id="firstName" label="First name" autoComplete="given-name" placeholder="Jane" required />
-        <GiftInput {...ctl} id="lastName" label="Last name" autoComplete="family-name" placeholder="Smith" required />
-      </div>
-      <GiftInput {...ctl} id="email" label="Work email" type="email" autoComplete="email" placeholder="jane@company.com" required />
-      {(props.askCompany ?? true) && <GiftInput {...ctl} id="company" label={props.companyLabel || "Company"} autoComplete="organization" placeholder="Your organization" required />}
-      <div className="grid gap-4 sm:grid-cols-2">
-        {(props.askRole ?? true) && <GiftInput {...ctl} id="role" label="Role" autoComplete="organization-title" placeholder="Chief Operating Officer" />}
-        {(props.askPhone ?? true) && <GiftInput {...ctl} id="phone" label="Phone" type="tel" autoComplete="tel" placeholder="(555) 000-0000" />}
-      </div>
-    </div>
-  );
-
-  const stepThree = (
-    <div className="flex flex-col gap-4">
-      <GiftInput {...ctl} id="address" label="Shipping address" autoComplete="street-address" placeholder="123 Main St" required />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <GiftInput {...ctl} id="address2" label="Suite / unit" placeholder="Suite 400" />
+      {showIdentity ? (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <GiftInput {...ctl} id="firstName" label="First name" autoComplete="given-name" placeholder="Jane" required />
+            <GiftInput {...ctl} id="lastName" label="Last name" autoComplete="family-name" placeholder="Smith" required />
+          </div>
+          <GiftInput {...ctl} id="email" label="Email" type="email" autoComplete="email" placeholder="jane@company.com" required />
+        </>
+      ) : (
+        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[14px]" data-gift-identity="known" style={{ color: pal.creamInk }}>
+          <span className="text-[10px] font-semibold uppercase tracking-[0.22em]" style={{ color: pal.creamMuted }}>Sending to</span>
+          <span className="font-medium">{fullName}</span>
+          <span style={{ color: pal.creamMuted }}>{values.email}</span>
+          <button type="button" onClick={editIdentity} className="text-[13px] underline underline-offset-2" style={{ color: pal.creamMuted }}>Change</button>
+        </p>
+      )}
+      <GiftInput {...ctl} id="address" label="Shipping address" autoComplete="street-address" placeholder="123 Main St, Suite 400" required />
+      <div className="grid gap-4 sm:grid-cols-[1fr_96px_128px]">
         <GiftInput {...ctl} id="city" label="City" autoComplete="address-level2" placeholder="Austin" required />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
         <GiftInput {...ctl} id="state" label="State" autoComplete="address-level1" placeholder="TX" required />
         <GiftInput {...ctl} id="zip" label="ZIP" autoComplete="postal-code" placeholder="78701" required />
       </div>
-      <div>
-        <label htmlFor="gift-notes" className={labelCls} style={{ color: pal.creamMuted }}>Delivery notes</label>
-        <textarea id="gift-notes" name="notes" rows={2} value={values.notes ?? ""} onChange={(e) => set("notes", e.target.value)} placeholder="Front desk, business hours only, etc." className={inputCls} style={inputStyle} disabled={status === "loading"} />
-      </div>
     </div>
   );
-
-  const steps = [stepOne, stepTwo, stepThree];
 
   return (
     <section id={props.anchorId || "redeem"} className="relative overflow-hidden" style={{ background: pal.bg, color: pal.text, fontFamily: INVITE_BODY }}>
       <style>{`${GIFT_CSS} .gift-field::placeholder{color:${pal.creamMuted};opacity:.6} .gift-field:focus{box-shadow:0 0 0 2px ${pal.accent}}`}</style>
       <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(60% 70% at 85% 100%, ${pal.goldSoft} 0%, transparent 70%)` }} />
       {!reduced && !staticRender && <SparkleField palette={pal} count={5} />}
-      <div className="relative mx-auto grid w-full max-w-page grid-cols-1 gap-12 px-6 py-20 lg:grid-cols-12 lg:gap-16 lg:px-10 lg:py-28">
+      <div className="relative mx-auto grid w-full max-w-page grid-cols-1 gap-10 px-6 py-14 lg:grid-cols-12 lg:gap-16 lg:px-10 lg:py-20">
         <div className="flex flex-col gap-6 lg:col-span-5">
           {(props.kicker || isEditor) && <GiftKicker palette={pal} align="left"><InlineText as="span" value={props.kicker ?? ""} onUpdate={field("kicker")} /></GiftKicker>}
           {(props.headline || isEditor) && (
@@ -231,25 +226,10 @@ function ClassicGiftForm({ props, brand, pageId, variantId, onFieldChange }: Pro
               <InlineText as="span" value={props.headline ?? ""} onUpdate={field("headline")} multiline />
             </h2>
           )}
-          {(props.subheadline || isEditor) && (
+          {(subheadline || isEditor) && (
             <p className="max-w-[44ch] text-[15px] leading-relaxed" style={{ color: pal.muted }}>
-              <InlineText as="span" value={props.subheadline ?? ""} onUpdate={field("subheadline")} multiline />
+              <InlineText as="span" value={subheadline} onUpdate={field("subheadline")} multiline />
             </p>
-          )}
-          {nextSteps.length > 0 && (
-            <ol className="mt-2 flex flex-col gap-3">
-              {nextSteps.map((s, i) => {
-                const Icon = STEP_ICONS[Math.min(i, STEP_ICONS.length - 1)];
-                return (
-                  <li key={i} className="flex items-center gap-4 text-[14px]" style={{ color: i <= step ? pal.text : pal.muted }}>
-                    <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{ background: i <= step ? pal.gold : "transparent", color: i <= step ? pal.creamInk : pal.gold, boxShadow: i <= step ? "none" : `inset 0 0 0 1px ${pal.goldSoft}` }}>
-                      <Icon className="h-4 w-4" strokeWidth={2} aria-hidden />
-                    </span>
-                    <InlineText as="span" value={s} onUpdate={updateNextStep ? (v) => updateNextStep(i, v) : undefined} />
-                  </li>
-                );
-              })}
-            </ol>
           )}
         </div>
 
@@ -270,45 +250,18 @@ function ClassicGiftForm({ props, brand, pageId, variantId, onFieldChange }: Pro
           ) : status === "success" ? (
             <SuccessState palette={pal} headline={props.successHeadline || "It's on its way."} message={props.successMessage || ""} gift={gift} reduced={reduced} />
           ) : (
-            <form onSubmit={(e) => void submit(e)} noValidate data-gift-step={step + 1} className="flex flex-col gap-6">
-              {/* Step header + ribbon progress */}
-              <div>
-                <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-[0.22em]" style={{ color: pal.creamMuted }}>
-                  <span>Step {step + 1} of 3</span>
-                  <span style={{ color: pal.creamInk }}>
-                    <InlineText as="span" value={stepTitles[step]} onUpdate={field(step === 0 ? "stepOneTitle" : step === 1 ? "stepTwoTitle" : "stepThreeTitle")} />
-                  </span>
-                </div>
-                <div className="mt-3 grid grid-cols-3 gap-1.5" aria-hidden="true">
-                  {[0, 1, 2].map((i) => (
-                    <span key={i} className="h-1.5 rounded-full" style={{ background: i <= step ? `linear-gradient(90deg, ${pal.gold}, #F3E2B4)` : pal.creamLine }} />
-                  ))}
-                </div>
-              </div>
-
-              {steps[step]}
+            <form onSubmit={(e) => void submit(e)} noValidate data-gift-form="short" className="flex flex-col gap-5">
+              {giftFields}
+              {detailFields}
 
               {status === "error" && (
                 <p className="rounded-xl px-4 py-3 text-[13px]" style={{ background: "#FBE9E9", color: "#8A2B2B" }}>Something went wrong sending that. Please try again.</p>
               )}
 
-              <div className="flex flex-col-reverse items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
-                {step > 0 ? (
-                  <button type="button" onClick={goBack} className={cn(INVITE_PILL_CLASS, "!min-h-[44px]")} style={{ background: "transparent", color: pal.creamInk, border: `1px solid ${pal.creamLine}` }}>
-                    <ArrowLeft className="h-4 w-4" aria-hidden /> Back
-                  </button>
-                ) : <span />}
-                {step < 2 ? (
-                  <button type="button" onClick={goNext} className={cn(INVITE_PILL_CLASS, "!min-h-[48px] sm:min-w-[180px]")} style={pillStyle(pal)}>
-                    Next <ArrowRight className="h-4 w-4" aria-hidden />
-                  </button>
-                ) : (
-                  <button type="submit" disabled={status === "loading"} className={cn(INVITE_PILL_CLASS, "!min-h-[48px] disabled:opacity-70 sm:min-w-[180px]")} style={pillStyle(pal)}>
-                    {status === "loading" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Gift className="h-4 w-4" aria-hidden />}
-                    <InlineText as="span" value={props.submitText || "Send my gift"} onUpdate={field("submitText")} />
-                  </button>
-                )}
-              </div>
+              <button type="submit" disabled={status === "loading"} className={cn(INVITE_PILL_CLASS, "!min-h-[48px] disabled:opacity-70 sm:min-w-[180px] sm:self-end")} style={pillStyle(pal)}>
+                {status === "loading" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Gift className="h-4 w-4" aria-hidden />}
+                <InlineText as="span" value={props.submitText || "Send my gift"} onUpdate={field("submitText")} />
+              </button>
 
               {(props.consentText || isEditor) && (
                 <p className="text-[11px] leading-relaxed" style={{ color: pal.creamMuted }}>

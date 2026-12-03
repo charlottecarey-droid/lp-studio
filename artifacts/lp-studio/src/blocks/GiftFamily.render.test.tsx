@@ -127,16 +127,32 @@ describe("gift-picker — one card per gift", () => {
   });
 });
 
-describe("gift-form — three steps on a cream card", () => {
-  it("renders step one with the block's own gift names, a 3-segment ribbon and Next (never Submit) on step one", () => {
+describe("gift-form — one short step on a cream card", () => {
+  it("shows the gift names, the address fields and the submit button together, with no steps", () => {
     const html = render(BlockGiftForm as never, { ...defaultsFor("gift-form"), options: ["Alpha", "Beta"] }, true);
-    expect(html).toContain('data-gift-step="1"');
-    expect(html).toContain("Step 1 of 3");
+    expect(html).toContain('data-gift-form="short"');
+    expect(html).not.toContain("Step 1 of 3");
     expect(html.match(/data-gift-choice=/g)).toHaveLength(2);
-    expect(html).toContain("Alpha");
-    expect(html).not.toContain("Send my gift");
-    expect(html).toContain("Next");
-    expect(html).not.toContain('type="submit"');
+    expect(html).toContain("Send my gift");
+    expect(html).toContain('type="submit"');
+    for (const id of ["gift-firstName", "gift-email", "gift-address", "gift-city", "gift-state", "gift-zip"]) expect(html).toContain(`id="${id}"`);
+    for (const gone of ["gift-company", "gift-role", "gift-phone", "gift-address2", "gift-notes"]) expect(html).not.toContain(`id="${gone}"`);
+  });
+
+  it("a page made for one person shows one Sending to line instead of the name and email fields", () => {
+    for (const layout of ["classic", "atelier"]) {
+      const html = render(BlockGiftForm as never, { ...defaultsFor("gift-form"), layout, options: ["Alpha"], prefillFirstName: "Jane", prefillLastName: "Smith", prefillEmail: "jane@acme.com" });
+      expect(html).toContain('data-gift-identity="known"');
+      expect(html).toContain("jane@acme.com");
+      expect(html).not.toMatch(/id="(gift|atl)-firstName"/);
+      expect(html).toMatch(/id="(gift|atl)-address"/);
+    }
+  });
+
+  it("drops the old three-steps wording from pages that still carry it", () => {
+    const html = render(BlockGiftForm as never, { ...defaultsFor("gift-form"), options: ["A"], subheadline: "Three quick steps. No follow-up required." });
+    expect(html).not.toContain("Three quick steps");
+    expect(html).toContain("No follow-up required.");
   });
 
   it("falls back to the names the picker registered when the form lists none", () => {
@@ -234,7 +250,7 @@ describe("Atelier layout — light luxury variant of every gift block", () => {
     expect(html).toContain("selection");
   });
 
-  it("form: selection summary with the chosen gift and summary lines, numbered step tabs, Continue (no submit) on step one", () => {
+  it("form: selection summary with the chosen gift and summary lines, one short step with a submit button", () => {
     registerGiftOptions(["Alpha", "Beta"], { Alpha: { imageUrl: "/images/alpha.webp", caption: "The alpha one." } });
     selectGift("Alpha");
     const html = render(BlockGiftForm as never, { ...defaultsFor("gift-form"), layout: "atelier" });
@@ -243,10 +259,9 @@ describe("Atelier layout — light luxury variant of every gift block", () => {
     expect(html).toMatch(/<img[^>]*src="\/images\/alpha\.webp"/);
     expect(html).toContain("The alpha one.");
     expect(html).toContain("Complimentary");
-    expect(html).toContain('aria-current="step"');
+    expect(html).not.toContain('aria-current="step"');
     expect(html.match(/data-gift-choice=/g)).toHaveLength(2);
-    expect(html).toContain("Continue");
-    expect(html).not.toContain('type="submit"');
+    expect(html).toContain('type="submit"');
   });
 
   it("note: a ribbon-tied letter with bow, tag and serif signature", () => {

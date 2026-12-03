@@ -167,7 +167,7 @@ export const LEAD_CAPTURE_TYPES = new Set([
   "glow-form-hero",
   // Invite family reservation form.
   "invite-reserve",
-  // Holiday Gift family three-step claim form.
+  // Holiday Gift family claim form.
   "gift-form",
   // DSO Page family close with its inline lead form.
   "forest-close",
