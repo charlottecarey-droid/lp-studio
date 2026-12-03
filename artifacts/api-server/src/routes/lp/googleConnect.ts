@@ -6,10 +6,16 @@
  *   GET    /lp/google/callback    PUBLIC: Google redirects here; who is
  *                                 connecting comes from the signed state
  *   DELETE /lp/google/connection  disconnect (rooms reading through it stop)
+ *   POST   /lp/google/send-page-email  send a page's link + preview from the
+ *                                 member's own Gmail (needs the optional send
+ *                                 permission, asked for with auth-url?mail=1)
  */
 import { Router, type IRouter, type Request, type Response } from "express";
-import { and, eq } from "drizzle-orm";
-import { db, lpGoogleConnectionsTable, lpRoomSettingsTable } from "@workspace/db";
+import { and, desc, eq, sql } from "drizzle-orm";
+import { db, lpGoogleConnectionsTable, lpPagesTable, lpRoomSettingsTable, salesContactsTable, salesEmailSendsTable, salesHotlinksTable, salesSignalsTable } from "@workspace/db";
+import { broadcastSignal } from "../sales/signals";
+import { sfdcService } from "../../lib/sfdc-service";
+import { buildPageEmailMime, canSendMail, isEmailAddress, isWebUrl, sendGmail } from "../../lib/gmailSend";
 import { getTenantId } from "../../middleware/requireAuth";
 import { encryptCredential } from "../../lib/encryption";
 import { getRequestHost } from "../../lib/requestHost";
@@ -36,14 +42,14 @@ router.get("/lp/google/status", async (req: Request, res: Response): Promise<voi
     if (tenantId == null) return;
     const userId = req.authUser?.userId;
     const [row] = userId ? await db.select().from(lpGoogleConnectionsTable).where(mine(tenantId, userId)).limit(1) : [];
-    res.json({ configured: googleWorkspaceConfigured(), setup: googleWorkspaceConfigured() ? googleWorkspaceSetup() : null, connection: row ? { id: row.id, googleEmail: row.googleEmail, status: row.status, lastError: row.lastError } : null });
+    res.json({ configured: googleWorkspaceConfigured(), setup: googleWorkspaceConfigured() ? googleWorkspaceSetup() : null, connection: row ? { id: row.id, googleEmail: row.googleEmail, status: row.status, lastError: row.lastError } : null, canSendMail: canSendMail(row) });
   } catch (err) {
     req.log.error({ err }, "google status failed");
     res.status(500).json({ error: "Could not check the Google connection" });
   }
 });
 
-router.get("/lp/google/auth-url", (req: Request, res: Response): void => {
+router.get("/lp/google/auth-url", async (req: Request, res: Response): Promise<void> => {
   const tenantId = getTenantId(req, res);
   if (tenantId == null) return;
   const user = req.authUser;
@@ -64,7 +70,14 @@ router.get("/lp/google/auth-url", (req: Request, res: Response): void => {
   const host = getRequestHost(req);
   const local = host.startsWith("localhost") || host.startsWith("127.");
   const returnTo = `${local ? "http" : "https"}://${host}${safeReturnPath(req.query.returnTo)}`;
-  res.json({ url: googleConsentUrl(signConnectState({ tenantId, userId: user.userId, email: user.email.toLowerCase(), returnTo })) });
+  // Ask for the send permission when the member is setting up sending, and keep asking once they
+  // have it, so reconnecting from a hub's Calendar tab never quietly drops it.
+  let mail = req.query.mail === "1";
+  if (!mail) {
+    const [row] = await db.select({ scopes: lpGoogleConnectionsTable.scopes, status: lpGoogleConnectionsTable.status }).from(lpGoogleConnectionsTable).where(mine(tenantId, user.userId)).limit(1).catch(() => []);
+    mail = canSendMail(row);
+  }
+  res.json({ url: googleConsentUrl(signConnectState({ tenantId, userId: user.userId, email: user.email.toLowerCase(), returnTo }), { mail }) });
 });
 
 /** Send the browser back to where the member started, with the outcome in the query string. */
@@ -123,6 +136,71 @@ router.delete("/lp/google/connection", async (req: Request, res: Response): Prom
   } catch (err) {
     req.log.error({ err }, "google disconnect failed");
     res.status(500).json({ error: "Could not disconnect Google" });
+  }
+});
+
+const text = (v: unknown, max: number): string => (typeof v === "string" ? v.slice(0, max) : "");
+
+router.post("/lp/google/send-page-email", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const tenantId = getTenantId(req, res);
+    if (tenantId == null) return;
+    const userId = req.authUser?.userId;
+    if (!userId) {
+      res.status(401).json({ error: "Sign in first" });
+      return;
+    }
+    const pageId = Number(req.body?.pageId);
+    const to = text(req.body?.to, 254).trim();
+    const subject = text(req.body?.subject, 200).trim();
+    const message = text(req.body?.message, 5000);
+    const pageUrl = text(req.body?.pageUrl, 2000).trim();
+    const imageUrl = text(req.body?.imageUrl, 2000).trim();
+    if (!Number.isInteger(pageId) || !isEmailAddress(to) || !subject || !isWebUrl(pageUrl) || (imageUrl && !isWebUrl(imageUrl))) {
+      res.status(400).json({ error: "A page, a valid recipient email, a subject and the page link are required." });
+      return;
+    }
+    const [page] = await db.select({ id: lpPagesTable.id, status: lpPagesTable.status }).from(lpPagesTable).where(and(eq(lpPagesTable.id, pageId), eq(lpPagesTable.tenantId, tenantId))).limit(1);
+    if (!page) {
+      res.status(404).json({ error: "Page not found" });
+      return;
+    }
+    // Never email a link that shows "not found".
+    if (page.status !== "published") {
+      res.status(409).json({ error: "Publish this page before sending it." });
+      return;
+    }
+    const [conn] = await db.select().from(lpGoogleConnectionsTable).where(mine(tenantId, userId)).limit(1);
+    if (!canSendMail(conn)) {
+      res.status(409).json({ error: "Connect Google with sending turned on in Settings first.", reconnect: true });
+      return;
+    }
+    const sent = await sendGmail(conn!.id, buildPageEmailMime({ to, subject, message, pageUrl, imageUrl, linkLabel: text(req.body?.linkLabel, 120) }));
+    if (!sent.ok) {
+      req.log.warn({ connectionId: conn!.id, reason: sent.reason }, "gmail page send failed");
+      res.status(sent.reason === "reconnect" ? 409 : 502).json({ error: sent.error, reconnect: sent.reason === "reconnect" });
+      return;
+    }
+    res.json({ ok: true, from: conn!.googleEmail });
+
+    // Activity log, after the reply: the email is already out, so a logging hiccup must not look like a failed send.
+    void (async () => {
+      const [link] = await db.select({ id: salesHotlinksTable.id, contactId: salesHotlinksTable.contactId }).from(salesHotlinksTable).where(and(eq(salesHotlinksTable.tenantId, tenantId), eq(salesHotlinksTable.pageId, pageId), eq(salesHotlinksTable.isActive, true))).orderBy(desc(salesHotlinksTable.createdAt)).limit(1);
+      const [contact] = link?.contactId
+        ? await db.select().from(salesContactsTable).where(and(eq(salesContactsTable.id, link.contactId), eq(salesContactsTable.tenantId, tenantId))).limit(1)
+        : await db.select().from(salesContactsTable).where(and(eq(salesContactsTable.tenantId, tenantId), sql`lower(${salesContactsTable.email}) = ${to.toLowerCase()}`)).limit(1);
+      if (!contact) return;
+      await db.insert(salesEmailSendsTable).values({ contactId: contact.id, hotlinkId: link?.id ?? null, email: to, status: "sent", sentAt: new Date(), metadata: { via: "gmail", pageId, gmailMessageId: sent.messageId, sentBy: conn!.googleEmail } });
+      const [sig] = await db.insert(salesSignalsTable).values({ tenantId, accountId: contact.accountId, contactId: contact.id, hotlinkId: link?.id ?? null, type: "email_sent", source: subject, metadata: { single: true, via: "gmail", pageId } }).returning();
+      if (sig) broadcastSignal(sig);
+      if (contact.salesforceId) {
+        const sf = await sfdcService.getActiveConnection(tenantId);
+        if (sf) await sfdcService.logEmailActivity(sf.id, { contactSalesforceId: contact.salesforceId, subject });
+      }
+    })().catch((err) => req.log.warn({ err, pageId }, "gmail page send: activity log failed"));
+  } catch (err) {
+    req.log.error({ err }, "gmail page send failed");
+    if (!res.headersSent) res.status(500).json({ error: "Could not send the email" });
   }
 });
 

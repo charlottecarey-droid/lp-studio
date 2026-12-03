@@ -185,6 +185,13 @@ function SettingsMenuItems({ hasPerm, user, isActive }: {
             <span>Use in Claude</span>
           </DropdownMenuItem>
         </Link>
+        {/* Personal, every member: connect your own Gmail to send gift pages (Settings → Gmail). */}
+        <Link href="/settings/gmail">
+          <DropdownMenuItem className={`gap-2.5 cursor-pointer rounded-md mx-0.5 ${isActive("/settings/gmail") ? "bg-accent" : ""}`} data-testid="menu-send-from-gmail">
+            <Mail className="w-4 h-4 text-muted-foreground" />
+            <span>Send from Gmail</span>
+          </DropdownMenuItem>
+        </Link>
         {(hasPerm("settings") || user?.isAdmin) && (
           <Link href="/settings/integrations">
             <DropdownMenuItem className="gap-2.5 cursor-pointer rounded-md mx-0.5">

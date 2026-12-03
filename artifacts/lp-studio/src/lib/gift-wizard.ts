@@ -395,6 +395,28 @@ export interface LinkExportItem {
   linkLabel: string;
 }
 
+/**
+ * The email a rep sends with a gift page (the Send button on the wizard's
+ * results). Short on purpose: the page carries the note and the gifts, and the
+ * page picture + link sit right under this text, so each ends on a colon.
+ * The rep can edit both parts before sending.
+ */
+export function giftEmailTemplate(audience: GiftAudience, opts: { firstName?: string | null; giftCount: number }): { subject: string; message: string } {
+  const first = (opts.firstName ?? "").trim().split(/\s+/)[0] ?? "";
+  const hi = `Hi ${first && !first.includes("@") ? first : "there"},`;
+  const claim = opts.giftCount === 1 ? "Just tell us where to send it. It takes about a minute:" : "Pick the one you'd like and tell us where to send it. It takes about a minute:";
+  if (audience === "prospect") {
+    return {
+      subject: "A small holiday gift, no strings attached",
+      message: `${hi}\n\nHappy holidays. I wanted to send you a small gift as a thank-you for the work you do. There's no catch, and no follow-up required.\n\n${claim}`,
+    };
+  }
+  return {
+    subject: "A holiday thank-you from me to you",
+    message: `${hi}\n\nThank you for being such a great partner this year. I wanted to send you a holiday gift to say it properly.\n\n${claim}`,
+  };
+}
+
 export const LINK_EXPORT_HEADER = ["first_name", "last_name", "company", "email", "rep_email", "status", "link", "preview_image", "email_html"];
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLinksCsv, LINK_EXPORT_HEADER, planRepSave, allGifts, applyWizardDefaults, changeGiftsOnPage, pickedKeysOnPage, buildGiftProps, composeSource, fixCountCopy, majorityTier, giftNames, giftSourceLabel, manualRow, parseWizardCsv, wizardCsvTemplate } from "./gift-wizard";
+import { buildLinksCsv, giftEmailTemplate, LINK_EXPORT_HEADER, planRepSave, allGifts, applyWizardDefaults, changeGiftsOnPage, pickedKeysOnPage, buildGiftProps, composeSource, fixCountCopy, majorityTier, giftNames, giftSourceLabel, manualRow, parseWizardCsv, wizardCsvTemplate } from "./gift-wizard";
 
 const source = {
   "gift-hero": { headline: "Pick the gift", envelopeIntro: false, kicker: "Happy holidays from Dandy", tagFrom: "From your Dandy team" },
@@ -152,6 +152,28 @@ describe("a single picked gift", () => {
       expect(out["gift-picker"].chooseText).toBe("Claim this gift");
       expect(String(out["gift-hero"].subheadline)).not.toMatch(/choose|pick/i);
     }
+  });
+});
+
+describe("gift email templates", () => {
+  it("has different wording for customers and prospects", () => {
+    const customer = giftEmailTemplate("customer", { firstName: "Ada", giftCount: 3 });
+    const prospect = giftEmailTemplate("prospect", { firstName: "Ada", giftCount: 3 });
+    expect(customer.subject).not.toBe(prospect.subject);
+    expect(customer.message).toContain("partner this year");
+    expect(prospect.message).toContain("no follow-up required");
+    for (const t of [customer, prospect]) {
+      expect(t.message.startsWith("Hi Ada,\n\n")).toBe(true);
+      expect(t.message.endsWith(":")).toBe(true);
+      expect(t.message).toContain("Pick the one");
+      expect(t.subject + t.message).not.toMatch(/\{\{|—/);
+    }
+  });
+  it("doesn't ask them to pick when there is one gift, and greets a missing name plainly", () => {
+    const t = giftEmailTemplate("prospect", { firstName: "", giftCount: 1 });
+    expect(t.message.startsWith("Hi there,")).toBe(true);
+    expect(t.message).not.toContain("Pick the one");
+    expect(giftEmailTemplate("customer", { firstName: "ada@example.com", giftCount: 1 }).message.startsWith("Hi there,")).toBe(true);
   });
 });
 

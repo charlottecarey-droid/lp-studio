@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
-import { Check, CheckCircle2, ChevronRight, Copy, Download, Gift, Loader2, Pencil, Send, SquarePen, Upload, AlertCircle, ExternalLink } from "lucide-react";
+import { Check, CheckCircle2, ChevronRight, Copy, Download, Gift, Loader2, Mail, Pencil, Send, SquarePen, Upload, AlertCircle, ExternalLink } from "lucide-react";
 import { SalesLayout } from "@/components/layout/sales-layout";
 import { GiftPagePreview } from "@/components/sales/GiftPagePreview";
 import { GiftAllocationCard } from "@/components/sales/GiftAllocationCard";
@@ -16,9 +16,11 @@ import { useAuth, resolveEffectiveMicrositeDomain } from "@/context/AuthContext"
 import { getLpPageUrl, cn } from "@/lib/utils";
 import { ComposeButtons, useEmailPreviewCopy, useMailClient, useOutreachTemplates } from "@/components/sales/EmailPreviewModal";
 import { ImagePicker } from "@/components/ImagePicker";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { sendPageEmail, useGoogleMail } from "@/lib/google-mail";
 import { mergeTeamMembers, teamMemberCalendar, type TeamMember } from "@/pages/builder/property-panels/GiftPanels";
 import {
-  GIFT_TIERS, MAX_PICKED_GIFTS, planRepSave, WIZARD_COLUMNS, allGifts, applyWizardDefaults, buildGiftProps, buildLinksCsv, composeSource, manualRow, majorityTier,
+  GIFT_TIERS, MAX_PICKED_GIFTS, planRepSave, WIZARD_COLUMNS, allGifts, applyWizardDefaults, buildGiftProps, buildLinksCsv, giftEmailTemplate, composeSource, manualRow, majorityTier,
   parseWizardCsv, wizardCsvTemplate,
   type RawLibraryRow, type RepForm, type GiftAudience, type GiftLayoutChoice, type GiftSourceBlocks, type GiftTierId, type WizardRow,
 } from "@/lib/gift-wizard";
@@ -225,6 +227,29 @@ export default function SalesGifting() {
   const GIFT_EMAIL_TITLE = "A holiday gift for you";
   const mailClient = useMailClient();
 
+  // Send from the rep's own Gmail. Offered only once they have connected Google with sending on (Settings → Gmail).
+  const canSendMail = useGoogleMail().data?.canSendMail ?? false;
+  const [draft, setDraft] = useState<{ pageId: number; pageUrl: string; name: string; to: string; subject: string; message: string } | null>(null);
+  const [sending, setSending] = useState(false);
+  const [sendErr, setSendErr] = useState("");
+  const [sentIds, setSentIds] = useState<number[]>([]);
+  const openDraft = (c: { id: number; slug: string; url?: string }, v: Record<string, string | undefined>) => {
+    const pageUrl = linkOf(c);
+    // Customer or prospect wording, from the wizard's "Who is it for?" choice. The link rides under the message as the preview card.
+    const { subject, message } = giftEmailTemplate(audience, { firstName: v.first_name, giftCount: pickedGifts.length });
+    setSendErr("");
+    setDraft({ pageId: c.id, pageUrl, name: [v.first_name, v.last_name].filter(Boolean).join(" "), to: v.email ?? "", subject, message });
+  };
+  const sendDraft = async () => {
+    if (!draft || sending) return;
+    setSending(true); setSendErr("");
+    const error = await sendPageEmail({ pageId: draft.pageId, to: draft.to.trim(), subject: draft.subject.trim(), message: draft.message, pageUrl: draft.pageUrl, imageUrl: previews[draft.pageId]?.imageUrl ?? "", linkLabel: previews[draft.pageId]?.linkLabel ?? "" });
+    setSending(false);
+    if (error) { setSendErr(error); return; }
+    setSentIds((ids) => [...ids, draft.pageId]);
+    setDraft(null);
+  };
+
   const [outreachFields, setOutreachFields] = useState(false);
   const linksCsv = () => {
     if (!result) return;
@@ -284,6 +309,7 @@ export default function SalesGifting() {
             <ul className="mt-2.5 space-y-2 text-sm leading-relaxed text-muted-foreground">
               <li className="flex gap-2.5"><Copy className="mt-1 h-3.5 w-3.5 shrink-0" /><span><span className="font-medium text-foreground">Email preview</span> copies a clickable screenshot of the page that you can paste into your email (⌘V). Clicking the screenshot opens their private link.</span></li>
               <li className="flex gap-2.5">{mailClient === "gmail" ? <Send className="mt-1 h-3.5 w-3.5 shrink-0" /> : <SquarePen className="mt-1 h-3.5 w-3.5 shrink-0" />}<span><span className="font-medium text-foreground">Send icon</span> opens a new email in {mailClient === "gmail" ? "Gmail" : "your email app"} addressed to the recipient, ready for you to paste the preview into.</span></li>
+              {canSendMail && <li className="flex gap-2.5"><Mail className="mt-1 h-3.5 w-3.5 shrink-0" /><span><span className="font-medium text-foreground">Send button</span> emails the page from your own Gmail, right here. You can edit the message before it goes.</span></li>}
             </ul>
             <details className="group mt-3 border-t pt-3 text-sm text-muted-foreground">
               <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium uppercase tracking-wider hover:text-foreground [&::-webkit-details-marker]:hidden"><ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" />Advanced</summary>
@@ -315,6 +341,9 @@ export default function SalesGifting() {
                     : <Link href={`/builder/${c.id}`} title="Open in the builder" className="group min-w-0">{label}</Link>}
                   <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
                     <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", live ? "bg-emerald-50 text-emerald-700" : "bg-muted text-muted-foreground")}>{live ? "Published" : c.status === "pending_review" ? "In review" : "Draft"}</span>
+                    {canSendMail && (sentIds.includes(c.id)
+                      ? <span className="inline-flex items-center gap-1 px-1 text-xs font-medium text-emerald-700"><Check className="h-3.5 w-3.5" />Sent</span>
+                      : <Button size="sm" disabled={!live} title={live ? "Send this page from your Gmail" : "Publish this page before sending it"} onClick={() => openDraft(c, v)} className="gap-1.5"><Mail className="h-3.5 w-3.5" />Send</Button>)}
                     <Button size="sm" variant="outline" onClick={() => navigator.clipboard?.writeText(linkOf(c))}>Copy link</Button>
                     <Button size="sm" variant="outline" disabled={busyKey !== null} title="Copy a clickable preview of the page to paste into an email" onClick={() => void copyPreview({ key: `p${c.id}`, pageId: c.id, pageUrl: linkOf(c), title: GIFT_EMAIL_TITLE })} className="gap-1.5">
                       {busyKey === `p${c.id}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : copiedKey === `p${c.id}` ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
@@ -334,6 +363,32 @@ export default function SalesGifting() {
             })}
             {data.failed.map((f) => <div key={`${f.index}-${f.slug}`} className="px-4 py-3 text-sm text-red-700">{f.slug || `Row ${f.index + 1}`}: {f.error}</div>)}
           </Card>
+          <Dialog open={draft !== null} onOpenChange={(open) => { if (!open && !sending) setDraft(null); }}>
+            <DialogContent className="max-w-lg">
+              <DialogHeader>
+                <DialogTitle>Send{draft?.name ? ` to ${draft.name}` : ""}</DialogTitle>
+                <DialogDescription>This goes from your own Gmail and shows up in your Sent folder.</DialogDescription>
+              </DialogHeader>
+              {draft && (
+                <div className="space-y-3">
+                  <label className="block space-y-1 text-xs font-medium text-muted-foreground">To<Input type="email" value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} placeholder="name@practice.com" /></label>
+                  <label className="block space-y-1 text-xs font-medium text-muted-foreground">Subject<Input value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} maxLength={200} /></label>
+                  <label className="block space-y-1 text-xs font-medium text-muted-foreground">Message<Textarea value={draft.message} onChange={(e) => setDraft({ ...draft, message: e.target.value })} rows={8} maxLength={5000} /></label>
+                  <div className="rounded-lg border bg-muted/40 p-3">
+                    {previews[draft.pageId]?.imageUrl
+                      ? <img src={previews[draft.pageId].imageUrl} alt="" className="w-full max-w-[280px] rounded-md border" />
+                      : <div className="text-xs text-muted-foreground">{previewsDone < data.created.length ? "The page picture is still being prepared. Send now and the email carries the link alone." : "No page picture for this one, so the email carries the link alone."}</div>}
+                    <div className="mt-2 text-xs text-muted-foreground">The picture and a link to their page go under your message.</div>
+                  </div>
+                  {sendErr && <Notice tone="red">{sendErr}</Notice>}
+                </div>
+              )}
+              <DialogFooter>
+                <Button variant="ghost" onClick={() => setDraft(null)} disabled={sending}>Cancel</Button>
+                <Button onClick={() => void sendDraft()} disabled={sending || !draft?.to.trim() || !draft?.subject.trim()} className="gap-1.5">{sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}Send</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </div>
       </SalesLayout>
     );

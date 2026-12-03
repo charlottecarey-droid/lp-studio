@@ -12,9 +12,10 @@ import { AlertRecipientsContent } from "./AlertRecipients";
 import { TemplateSettingsContent } from "./TemplateSettingsPage";
 import { IntegrationsSettingsContent } from "./IntegrationsSettingsPage";
 import { ClaudeConnectorContent } from "./ClaudeConnectorPage";
+import { GmailSendingContent } from "./GmailSendingPage";
 import { AutomaticRoomsSection, StandardFilesManager } from "@/components/analytics/PageRoomPanel";
 
-type TabId = "general" | "domain" | "seo" | "scoring" | "templates" | "integrations" | "hubs" | "email" | "claude";
+type TabId = "general" | "domain" | "seo" | "scoring" | "templates" | "integrations" | "hubs" | "email" | "claude" | "gmail";
 type EmailSubTab = "templates" | "sending" | "recipients" | "preferences";
 
 const TABS: { id: TabId; label: string; path: string; adminOnly: boolean }[] = [
@@ -32,6 +33,8 @@ const TABS: { id: TabId; label: string; path: string; adminOnly: boolean }[] = [
   { id: "email", label: "Email", path: "/settings/email", adminOnly: false },
   // Personal: each member connects their own Claude (routes/mcp.ts).
   { id: "claude", label: "Claude", path: "/settings/claude", adminOnly: false },
+  // Personal: each member connects their own Gmail to send from (routes/lp/googleConnect.ts).
+  { id: "gmail", label: "Gmail", path: "/settings/gmail", adminOnly: false },
 ];
 
 // Map a settings URL to the active tab + (for Email) sub-tab. Old, separate
@@ -45,6 +48,7 @@ function resolveRoute(location: string): { tab: TabId; emailSub: EmailSubTab } {
   if (location.startsWith("/settings/integrations")) return { tab: "integrations", emailSub: "templates" };
   if (location.startsWith("/settings/partnerships")) return { tab: "hubs", emailSub: "templates" };
   if (location.startsWith("/settings/claude")) return { tab: "claude", emailSub: "templates" };
+  if (location.startsWith("/settings/gmail")) return { tab: "gmail", emailSub: "templates" };
   if (location.startsWith("/settings/notifications")) return { tab: "email", emailSub: "preferences" };
   if (location.startsWith("/settings/email/sending")) return { tab: "email", emailSub: "sending" };
   if (location.startsWith("/settings/email/recipients")) return { tab: "email", emailSub: "recipients" };
@@ -63,7 +67,7 @@ export default function SettingsPage() {
   // Non-admins can only see the Email tab (for personal Preferences). If they
   // deep-link into an admin-only tab, bounce them to their preferences. The
   // server re-checks every admin endpoint regardless.
-  if (!canManage && tab !== "email" && tab !== "claude") {
+  if (!canManage && tab !== "email" && tab !== "claude" && tab !== "gmail") {
     return <Redirect to="/settings/notifications" />;
   }
   // A non-admin on the Email tab is forced onto the Preferences sub-tab.
@@ -116,6 +120,7 @@ export default function SettingsPage() {
 
         {/* Tab content */}
         {tab === "claude" && <ClaudeConnectorContent />}
+        {tab === "gmail" && <GmailSendingContent />}
         {tab === "general" && <GeneralContent />}
         {tab === "domain" && <DomainContent />}
         {tab === "seo" && <SeoContent />}

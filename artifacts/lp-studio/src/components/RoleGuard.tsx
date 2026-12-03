@@ -20,7 +20,7 @@ export function RoleGuard({ children }: { children: React.ReactNode }) {
     const isSalesRoute = location === "/sales" || location.startsWith("/sales/");
     // Personal pages every member uses, whatever their side of the app: the
     // Claude connector consent screen and its settings tab.
-    if (location.startsWith("/connect/") || location.startsWith("/settings/claude")) return;
+    if (location.startsWith("/connect/") || location.startsWith("/settings/claude") || location.startsWith("/settings/gmail")) return;
 
     if (hasSales && !hasMarketing && !isSalesRoute) {
       navigate("/sales");

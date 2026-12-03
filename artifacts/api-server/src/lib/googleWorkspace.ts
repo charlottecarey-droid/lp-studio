@@ -20,6 +20,8 @@ import { decryptCredential } from "./encryption";
 import { logger } from "./logger";
 
 export const GOOGLE_WORKSPACE_SCOPES = ["openid", "email", "https://www.googleapis.com/auth/calendar.events.readonly", "https://www.googleapis.com/auth/documents.readonly"];
+/** Optional extra, asked for only when a member sets up sending from Settings: send-only, no mailbox reading. */
+export const GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send";
 /** The two a room cannot work without. */
 export const REQUIRED_SCOPES = GOOGLE_WORKSPACE_SCOPES.slice(2);
 
@@ -134,12 +136,12 @@ export function safeReturnPath(raw: unknown): string {
   return /^\/(?![/\\])[^\\\s]{0,500}$/.test(v) ? v : "/";
 }
 
-export function googleConsentUrl(state: string): string {
+export function googleConsentUrl(state: string, opts: { mail?: boolean } = {}): string {
   const q = new URLSearchParams({
     client_id: client().id,
     redirect_uri: googleWorkspaceRedirectUri(),
     response_type: "code",
-    scope: GOOGLE_WORKSPACE_SCOPES.join(" "),
+    scope: [...GOOGLE_WORKSPACE_SCOPES, ...(opts.mail ? [GMAIL_SEND_SCOPE] : [])].join(" "),
     access_type: "offline",
     // Always ask, so Google returns a refresh token even when the member connected before.
     prompt: "consent",

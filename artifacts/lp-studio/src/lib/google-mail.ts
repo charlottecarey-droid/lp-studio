@@ -1,0 +1,50 @@
+/**
+ * The signed-in member's own Google connection, as far as sending email goes.
+ * Sending from Gmail is set up in Settings → Gmail; surfaces that offer a Send
+ * button show it only when `canSendMail` is true.
+ * Server: artifacts/api-server/src/routes/lp/googleConnect.ts.
+ */
+import { useQuery } from "@tanstack/react-query";
+
+export interface GoogleMailStatus {
+  /** Google is set up on this server at all. */
+  configured: boolean;
+  connection: { googleEmail: string; status: string; lastError: string | null } | null;
+  /** Connected AND the member allowed "Send email". */
+  canSendMail: boolean;
+}
+
+export function useGoogleMail() {
+  return useQuery({
+    queryKey: ["google-connection"],
+    queryFn: async (): Promise<GoogleMailStatus> => {
+      const r = await fetch("/api/lp/google/status");
+      if (!r.ok) throw new Error("status");
+      const j = (await r.json()) as Partial<GoogleMailStatus>;
+      return { configured: !!j.configured, connection: j.connection ?? null, canSendMail: !!j.canSendMail, ...j } as GoogleMailStatus;
+    },
+    staleTime: 60_000,
+  });
+}
+
+export interface PageEmailInput {
+  pageId: number;
+  to: string;
+  subject: string;
+  message: string;
+  pageUrl: string;
+  imageUrl: string;
+  linkLabel: string;
+}
+
+/** Send one page email from the member's Gmail. Resolves to an error message, or null when it went out. */
+export async function sendPageEmail(input: PageEmailInput): Promise<string | null> {
+  try {
+    const r = await fetch("/api/lp/google/send-page-email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
+    if (r.ok) return null;
+    const j = (await r.json().catch(() => ({}))) as { error?: string };
+    return j.error ?? "Couldn't send the email. Try again.";
+  } catch {
+    return "Couldn't reach LP Studio. Check your connection and try again.";
+  }
+}

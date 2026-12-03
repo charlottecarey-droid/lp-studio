@@ -353,6 +353,7 @@ function AppRouter() {
         <Route path="/settings/templates" component={SettingsPage} />
         <Route path="/settings/notifications" component={SettingsPage} />
         <Route path="/settings/claude" component={SettingsPage} />
+        <Route path="/settings/gmail" component={SettingsPage} />
         {/* Claude connector consent screen (OAuth); AuthGate signs the rep in first. */}
         <Route path="/connect/claude" component={ClaudeConnectPage} />
         <Route path="/settings/email/sending" component={SettingsPage} />
