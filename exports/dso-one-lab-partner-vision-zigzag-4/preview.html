@@ -1436,9 +1436,9 @@ section&gt;.wrap.wrap{border-color:transparent!important}
 }
 /* v5 refinement: vertical rhythm — heading sits ~20% closer to the cards; the video section no longer carries extra space above and below */
 .pgx&gt;.wrap.wrap{padding-top:42px!important}
-.voice&gt;.wrap.wrap{padding-top:72px!important;padding-bottom:36px!important}
-@media (max-width:980px){.pgx&gt;.wrap.wrap{padding-top:36px!important}.voice&gt;.wrap.wrap{padding-top:56px!important;padding-bottom:32px!important}}
-@media (max-width:640px){.pgx&gt;.wrap.wrap{padding-top:18px!important}.voice&gt;.wrap.wrap{padding-top:44px!important;padding-bottom:28px!important}}
+.voice&gt;.wrap.wrap{padding-top:72px!important;padding-bottom:107px!important}
+@media (max-width:980px){.pgx&gt;.wrap.wrap{padding-top:36px!important}.voice&gt;.wrap.wrap{padding-top:56px!important;padding-bottom:83px!important}}
+@media (max-width:640px){.pgx&gt;.wrap.wrap{padding-top:18px!important}.voice&gt;.wrap.wrap{padding-top:44px!important;padding-bottom:67px!important}}
 &lt;/style&gt;
 &lt;script&gt;document.documentElement.classList.add(&#x27;js&#x27;);&lt;/script&gt;
 &lt;/head&gt;
@@ -2648,6 +2648,12 @@ html{background:#fff!important}
 @media (max-width:980px){.quotes{padding:0 0 96px!important}.qcard{padding:52px 44px 44px}}
 @media (max-width:640px){.quotes{padding:0 0 64px!important}.qcard{padding:34px 24px 28px}.qcard .words{font-size:24px}.qcard .wby{margin-top:20px;font-size:16px}.qdots{margin-top:24px}}
 @media (prefers-reduced-motion:reduce){.qs .q,.qs .q.on{transition:none}}
+
+/* v5 refinement: a divider line between the Enable Dental video and &quot;Where are you today?&quot;, with equal space above and below */
+#start{padding-top:0!important}
+#start&gt;.wrap::before{content:&quot;&quot;;display:block;height:1px;margin-bottom:88px;background:var(--line)}
+@media (max-width:980px){#start&gt;.wrap::before{margin-bottom:64px}}
+@media (max-width:640px){#start&gt;.wrap::before{margin-bottom:48px}}
 &lt;/style&gt;
 &lt;script&gt;document.documentElement.classList.add(&#x27;js&#x27;);&lt;/script&gt;
 &lt;/head&gt;

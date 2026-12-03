@@ -926,6 +926,12 @@ html{background:#fff!important}
 @media (max-width:980px){.quotes{padding:0 0 96px!important}.qcard{padding:52px 44px 44px}}
 @media (max-width:640px){.quotes{padding:0 0 64px!important}.qcard{padding:34px 24px 28px}.qcard .words{font-size:24px}.qcard .wby{margin-top:20px;font-size:16px}.qdots{margin-top:24px}}
 @media (prefers-reduced-motion:reduce){.qs .q,.qs .q.on{transition:none}}
+
+/* v5 refinement: a divider line between the Enable Dental video and "Where are you today?", with equal space above and below */
+#start{padding-top:0!important}
+#start>.wrap::before{content:"";display:block;height:1px;margin-bottom:88px;background:var(--line)}
+@media (max-width:980px){#start>.wrap::before{margin-bottom:64px}}
+@media (max-width:640px){#start>.wrap::before{margin-bottom:48px}}
 </style>
 <script>document.documentElement.classList.add('js');</script>
 </head>
