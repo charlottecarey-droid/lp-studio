@@ -977,16 +977,8 @@ section>.wrap.wrap{border-color:transparent!important}
 .hv .note{margin-top:8px!important;font-size:11px!important}
 @media (max-width:640px){.hv{padding:16px 14px 12px!important}.hv .hv-c{min-height:130px}.hv .hv-f:nth-of-type(2){display:none}.hv .hv-k{gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}.hv .hv-k em{white-space:normal!important}.hv .hv-k>div{padding:8px}.hv .hv-k b{font-size:20px;margin-right:0}.hv .hv-k em{display:block}.hv .hv-b span{width:11px}.hv .hv-r{font-size:12px;grid-template-columns:1.4fr .8fr 1fr .7fr}}
 /* v5: pillar cards darken on hover; they will link to the pillar pages */
-.pgx .pl{cursor:pointer;transition:background-color .25s ease,transform .35s ease!important}
-@media (hover:hover){
-  .pgx .pl:hover{background:#003A30!important}
-  .pgx .pl .pb .pn,.pgx .pl .pb h3,.pgx .pl .pb>p,.pgx .pl .pb li,.pgx .pl .pb strong,.pgx .pl .pb a,.pgx .pl .pick button{transition:color .25s ease,border-color .25s ease}
-  .pgx .pl:hover .pb h3,.pgx .pl:hover .pb strong{color:#fff!important}
-  .pgx .pl:hover .pb .pn{color:#C7E738!important}
-  .pgx .pl:hover .pb>p,.pgx .pl:hover .pb li,.pgx .pl:hover .pick button,.pgx .pl:hover .pick button.on{color:rgba(255,255,255,.82)!important}
-  .pgx .pl:hover .pb a{color:#fff!important;border-color:rgba(255,255,255,.5)!important;text-decoration-color:rgba(255,255,255,.5)!important}
-  .pgx .pl:hover .ticks li::before,.pgx .pl:hover .pick button::before{background:#C7E738!important}
-}
+.pgx .pl{cursor:pointer;transition:background-color .25s ease,box-shadow .25s ease,transform .35s ease!important}
+@media (hover:hover){.pgx .pl:hover{background:#fff!important;box-shadow:0 0 0 1px rgba(0,58,48,.14),0 18px 40px -24px rgba(0,58,48,.35)}}
 /* v5: Visibility view buttons read like the other cards' bullets */
 .pgx .pick button,.pgx .pick button.on{color:rgba(0,58,48,.82)!important}
 .pgx .pick button::before{background:var(--green)!important}
