@@ -974,8 +974,6 @@ html{background:#fff!important}
 @media (max-width:980px){.stories{padding-top:96px!important}}
 @media (max-width:640px){.stories{padding-top:64px!important}}
 
-/* v5: the quote band is gone, so the Briefing Room follows the stage switcher directly */
-.stories{padding-top:0!important}
 /* v5: Briefing Room and proof — one featured research card and two customer results */
 .stories .head .link{display:inline-flex;margin-top:22px}
 .stories .cards.br{grid-template-columns:1.45fr 1fr 1fr}
@@ -1051,6 +1049,29 @@ html{background:#fff!important}
   </div>
 </section>
 
+<section class="tq" id="quotes">
+  <div class="wrap">
+    <div class="tq-head">
+      <div class="tq-txt">
+        <h2>From DSO leaders who made the switch</h2>
+        <p class="lead">See why leading DSOs choose to partner with Dandy.</p>
+      </div>
+      <div class="tq-nav">
+        <button type="button" class="tq-prev" id="tqPrev" aria-label="Previous quote" disabled><svg aria-hidden="true" fill="none" viewBox="0 0 18 18"><path d="M7 3.75 12.25 9 7 14.25" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg></button>
+        <button type="button" class="tq-next" id="tqNext" aria-label="Next quote"><svg aria-hidden="true" fill="none" viewBox="0 0 18 18"><path d="M7 3.75 12.25 9 7 14.25" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg></button>
+      </div>
+    </div>
+  </div>
+  <div class="tq-track" id="tqTrack">
+        <div class="tq-card tq-m"><div class="tq-in"><p class="tq-q">“Dandy values education, technology, and people. That's what makes them a true partner and not just another lab.”</p><p class="tq-by">Dr. Layla Lohmann, Founder and Clinical Director, Apex Dental Partners</p></div></div>
+        <div class="tq-card tq-l"><div class="tq-in"><p class="tq-q">“Dandy has completely changed the way we manage our lab work. With Dandy, we get: top-quality products, hands-on support, and faster delivery than we’ve ever experienced. From initial training to day-to-day operations, they’ve acted as a true partner helping us grow with confidence.”</p><p class="tq-by">Dr. Bob Stefanski, Chief Dental Officer, My Community Dental Centers</p></div></div>
+        <div class="tq-card tq-s"><div class="tq-in"><p class="tq-q">“Dandy is the easiest pathway to lab consolidation without forcing doctors to switch.”</p><p class="tq-by">Dr. Michael Fooshée, Chief Clinical Operations Officer, Apex Dental Partners</p></div></div>
+        <div class="tq-card tq-m"><div class="tq-in"><p class="tq-q">“With other national lab brands, you’re looking at $40,000 to $75,000 just to have a scanner. With Dandy, there’s zero cost to bring it in and a lab credit to try it out.”</p><p class="tq-by">Dr. Brad Eller, Director of Clinical Development, Apex Dental Partners</p></div></div>
+        <div class="tq-card tq-m"><div class="tq-in"><p class="tq-q">“The training you guys give is incredible. The onboarding has been incredible. The whole experience has been incredible.”</p><p class="tq-by">Dr. Trey Mueller, Chief Clinical Officer, Dental Care Alliance</p></div></div>
+        <div class="tq-card tq-m"><div class="tq-in"><p class="tq-q">“The turnaround has been amazing… they’ve changed the mindset for so many providers to go in and try dentures with the time savings.”</p><p class="tq-by">Jamie Dunkley, Division President, Dental Care Alliance</p></div></div>
+        <div class="tq-card tq-m"><div class="tq-in"><p class="tq-q">“You can go onto the Dandy Hub and it has all of your metrics, your KPIs, your remakes, all your offices. Nobody else has that.”</p><p class="tq-by">Dan Gast, VP of Procurement, Dental Care Alliance</p></div></div>
+  </div>
+</section>
 
 <section class="stories" id="results">
   <div class="wrap">
@@ -1066,22 +1087,21 @@ html{background:#fff!important}
         <div class="im cover"><video autoplay muted loop playsinline preload="metadata" src="https://ent.meetdandy.com/videos/scan-arch-rotate.mp4" aria-label="A rotating 3D intraoral scan"></video><div class="cv"><small>Dandy enterprise research · 2027</small><strong>The Consolidation Gap</strong></div></div>
         <span class="by">2027 research report</span>
         <h4>The Consolidation Gap: The 2027 State of Dental Lab Consolidation Report</h4>
-        <p class="st">What 115 senior lab decision-makers at DSOs told us about consolidating their lab networks.</p>
+        <p class="st">What senior lab decision-makers at emerging DSOs told us about consolidating their lab networks.</p>
         <span class="go">Explore the research <span class="arrow">→</span></span>
       </a>
       <a class="card" href="https://www.meetdandy.com/customer-stories/dca-hub-and-insights/" target="_blank" rel="noopener">
-        <div class="im"><img src="https://images.prismic.io/dandy/3gOTveB733kf5p6e_DCACaseStudy_Landing-Page_1296x880_042026.jpg?auto=format,compress&w=900" alt="Dental Care Alliance" loading="lazy"></div>
+        <div class="im"><img src="https://images.prismic.io/dandy/X0pFERD-NkoTDTsW_Cooper-DCA_LE_upscale_gentle-1.jpg?auto=format,compress&w=900" alt="A Dental Care Alliance clinician treating a patient" loading="lazy"></div>
         <span class="by">Dental Care Alliance</span>
         <h4>From 403 lab suppliers to one view of performance.</h4>
         <p class="st">160+ scanners deployed across 147 practices</p>
         <span class="go">Read the story <span class="arrow">→</span></span>
       </a>
       <a class="card" href="https://www.meetdandy.com/learning-center/case-studies/growth-case-studies/how-apex-dental-partners-transformed-lab-consolidation-into-revenue-growth-download/" target="_blank" rel="noopener">
-        <div class="im"><img src="https://images.prismic.io/dandy/sTgKJdx1GBLRONvg_Landing-Page-648x440-2.png?auto=format,compress&w=900" alt="Apex Dental Partners case study" loading="lazy"></div>
+        <div class="im"><img src="https://images.prismic.io/dandy/kQTkA0uMT35XkF7__iStock-1397510710.webp?auto=format,compress&w=900" alt="A dental group team reviewing cases together" loading="lazy"></div>
         <span class="by">Apex Dental Partners</span>
         <h4>100+ lab relationships down to 10.</h4>
         <p class="st">Denture appointments cut in half</p>
-        <p class="cq">“Dandy values education, technology, and people. That's what makes them a true partner and not just another lab.”<cite>Dr. Layla Lohmann, Founder and Clinical Director</cite></p>
         <span class="go">Get the case study <span class="arrow">→</span></span>
       </a>
     </div>
@@ -1196,5 +1216,6 @@ html{background:#fff!important}
 <script>(function(){if(window.innerWidth<=640){[].forEach.call(document.querySelectorAll('.faq details[open]'),function(d){d.removeAttribute('open');});}})();</script>
 <script>(function(){var a=document.getElementById('arch');if(!a)return;var ps=[].slice.call(a.querySelectorAll('.apanel')),tb=a.querySelectorAll('.atabs button');if(ps.length<2)return;var sw=document.createElement('div');sw.className='aswipe';ps[0].parentNode.insertBefore(sw,ps[0]);ps.forEach(function(p,i){sw.appendChild(p);var al=p.querySelector('.al');if(al&&tb[i]){var s=document.createElement('span');s.className='astage';s.appendChild(document.createTextNode(tb[i].textContent));var e=document.createElement('em');e.textContent=(i+1)+' of '+ps.length;s.appendChild(e);al.insertBefore(s,al.firstChild);}});var arrow=function(flip){return '<svg viewBox="0 0 26 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"'+(flip?' style="transform:scaleX(-1)"':'')+'><path d="M1 7h23M18.5 1.5 24 7l-5.5 5.5"/></svg>';};var nav=document.createElement('div');nav.className='anav';nav.innerHTML='<button type="button" class="aprev" aria-label="Previous stage">'+arrow(true)+'</button><span class="adots">'+ps.map(function(){return '<i></i>';}).join('')+'</span><button type="button" class="anext" aria-label="Next stage">'+arrow(false)+'</button>';a.insertBefore(nav,sw);var dots=nav.querySelectorAll('.adots i'),prev=nav.querySelector('.aprev'),next=nav.querySelector('.anext'),cur=-1;function idx(){var x=sw.scrollLeft,b=0,d=1e9;ps.forEach(function(p,i){var v=Math.abs(p.offsetLeft-ps[0].offsetLeft-x);if(v<d){d=v;b=i;}});if(sw.scrollLeft>=sw.scrollWidth-sw.clientWidth-4)b=ps.length-1;return b;}function paint(){var i=idx();if(i===cur)return;cur=i;for(var k=0;k<dots.length;k++)dots[k].classList.toggle('on',k===i);prev.disabled=i===0;next.disabled=i===ps.length-1;}var want=-1,wt=0;function go(d){var i=Math.max(0,Math.min(ps.length-1,(want<0?idx():want)+d));want=i;clearTimeout(wt);wt=setTimeout(function(){want=-1;},900);sw.scrollTo({left:ps[i].offsetLeft-ps[0].offsetLeft,behavior:'smooth'});}var tick=0;sw.addEventListener('scroll',function(){if(tick)return;tick=requestAnimationFrame(function(){tick=0;paint();});},{passive:true});prev.addEventListener('click',function(){go(-1);});next.addEventListener('click',function(){go(1);});paint();})();</script>
 <script>(function(){function fix(){try{parent.postMessage({__lpCustomHtmlHeight:Math.ceil(document.body.getBoundingClientRect().height)},'*');}catch(e){}}function later(){setTimeout(fix,80);setTimeout(fix,450);}document.addEventListener('toggle',later,true);document.addEventListener('click',function(e){if(e.target&&e.target.closest&&e.target.closest('.atabs'))later();},true);window.addEventListener('resize',later);})();</script>
+<script>(function(){var t=document.getElementById('tqTrack'),p=document.getElementById('tqPrev'),n=document.getElementById('tqNext');if(!t||!p||!n)return;var c=t.children;function at(i){return c[i].offsetLeft-c[0].offsetLeft;}function max(){return t.scrollWidth-t.clientWidth;}function cur(){var x=t.scrollLeft,b=0,d=1e9;for(var i=0;i<c.length;i++){var v=Math.abs(at(i)-x);if(v<d){d=v;b=i;}}return b;}function upd(){p.disabled=t.scrollLeft<=2;n.disabled=t.scrollLeft>=max()-2||cur()>=c.length-1;}function go(d){var i=Math.max(0,Math.min(c.length-1,cur()+d)),x=Math.min(at(i),max());try{t.scrollTo({left:x,behavior:'smooth'});}catch(_){t.scrollLeft=x;}}p.addEventListener('click',function(){go(-1);});n.addEventListener('click',function(){go(1);});var k=0;t.addEventListener('scroll',function(){if(k)return;k=requestAnimationFrame(function(){k=0;upd();});},{passive:true});window.addEventListener('resize',upd);upd();})();</script>
 </body>
 </html>
