@@ -894,6 +894,27 @@ body{background:#fff}
 
 /* v4: no grid lines — the frame rules around each section are gone, spacing unchanged */
 section>.wrap.wrap{border-color:transparent!important}
+
+/* v5 refinement: differentiator cards — larger, calmer type and more room inside each card */
+.pgx .pb{padding:26px 14px 10px!important}
+.pgx .pn{font-size:12px!important;letter-spacing:.12em!important}
+.pgx .pb h3{margin-top:12px!important;font-size:28px!important;line-height:1.14!important}
+.pgx .pb>p{margin-top:14px!important;max-width:58ch;font-size:18px!important;line-height:1.6!important}
+.pgx .ticks,.pgx .pick{margin-top:20px!important}
+.pgx .ticks li,.pgx .pick button{padding:9px 0 9px 26px!important;font-size:16.5px!important;line-height:1.5!important}
+.pgx .ticks li::before,.pgx .pick button::before{top:18px!important}
+@media (max-width:980px){.pgx .pb{padding:24px 10px 8px!important}.pgx .pb h3{font-size:26px!important}}
+@media (max-width:640px){
+  .pgx .pb{padding:20px 6px 6px!important}
+  .pgx .pb h3{font-size:23px!important}
+  .pgx .pb>p{font-size:17px!important;line-height:1.55!important}
+  .pgx .ticks li,.pgx .pick button{font-size:16px!important}
+}
+/* v5 refinement: vertical rhythm — heading sits ~20% closer to the cards; the video section no longer carries extra space above and below */
+.pgx>.wrap.wrap{padding-top:42px!important}
+.voice>.wrap.wrap{padding-top:72px!important;padding-bottom:36px!important}
+@media (max-width:980px){.pgx>.wrap.wrap{padding-top:36px!important}.voice>.wrap.wrap{padding-top:56px!important;padding-bottom:32px!important}}
+@media (max-width:640px){.pgx>.wrap.wrap{padding-top:18px!important}.voice>.wrap.wrap{padding-top:44px!important;padding-bottom:28px!important}}
 </style>
 <script>document.documentElement.classList.add('js');</script>
 </head>
@@ -901,8 +922,8 @@ section>.wrap.wrap{border-color:transparent!important}
 
 <section class="why dark" id="approach">
   <div class="wrap">
-    <h2 class="reveal">What sets Dandy apart</h2>
-    <p class="lead reveal">We built Dandy around doctor buy-in, quality that holds as you grow, visibility for leadership and real value for every practice.</p>
+    <h2 class="reveal">Built for the way DSOs operate.</h2>
+    <p class="lead reveal">Four things decide whether a lab partnership holds up across a network: doctor adoption, clinical consistency, visibility and practice economics.</p>
   
   </div>
 </section>
@@ -915,11 +936,11 @@ section>.wrap.wrap{border-color:transparent!important}
         <div class="pb">
           <span class="pn">01 · Adoption</span>
           <h3>Change your doctors choose.</h3>
-          <p>A preferred lab agreement only works if doctors use it. Technology, hands-on training and ongoing support give them a reason to.</p>
+          <p>A preferred lab agreement only pays off when doctors use it. Dandy gives them reasons to switch, so adoption doesn't depend on a mandate.</p>
           <ul class="ticks">
-            <li><strong>Intraoral scanners included</strong> for a consistent digital workflow</li>
-            <li><strong>Unlimited CE-accredited training</strong>, practice by practice</li>
-            <li><strong>Live technician support</strong> in 2 minutes or less, chairside</li>
+            <li><strong>Intraoral scanners included</strong>, so every practice starts on the same digital workflow</li>
+            <li><strong>Unlimited CE-accredited training</strong>, delivered practice by practice</li>
+            <li><strong>Live technician support</strong> chairside, in two minutes or less</li>
           </ul>
         </div>
       </article>
@@ -928,11 +949,10 @@ section>.wrap.wrap{border-color:transparent!important}
         <div class="pb">
           <span class="pn">02 · Quality</span>
           <h3>One clinical standard.</h3>
-          <p>Quality shouldn't depend on which practice a patient walks into. Every location gets the same digital workflows, restorative technology and clinical support.</p>
+          <p>Quality shouldn't depend on which practice a patient walks into. With one lab and one workflow behind every case, clinical leaders manage to a single standard.</p>
           <ul class="ticks">
-            <li><strong><a href="https://www.meetdandy.com/technology/ai-scan-review-dso/" target="_blank" rel="noopener">AI Scan Review</a></strong> flags scan issues while the patient is in the chair</li>
-            <li><strong>The same scanners and workflow</strong> in every practice</li>
-            <li><strong>One digital lab</strong> makes every case, for every location</li>
+            <li><strong><a href="https://www.meetdandy.com/technology/ai-scan-review-dso/" target="_blank" rel="noopener">AI Scan Review</a></strong> flags scan issues while the patient is still in the chair</li>
+            <li><strong>One digital lab</strong> makes every case, for every location, to the same specifications</li>
           </ul>
         </div>
       </article>
@@ -954,11 +974,10 @@ section>.wrap.wrap{border-color:transparent!important}
         <div class="pb">
           <span class="pn">04 · Economics</span>
           <h3>More revenue from every chair.</h3>
-          <p>A lab partnership should improve the economics of every practice, with less time on remakes and more capacity for patients.</p>
+          <p>A lab partnership should improve the economics of every practice: less chair time lost to remakes, and more capacity for patients.</p>
           <ul class="ticks">
-            <li><strong>Reduce costs.</strong> Lower equipment investment with an <a href="https://www.meetdandy.com/products/intraoral-scanner-dso/" target="_blank" rel="noopener">all-in-one scanner + cart</a>.</li>
-            <li><strong>Unlock capacity.</strong> Recover chair time through more efficient restorative workflows.</li>
-            <li><strong>Grow production.</strong> Expand into products like sleep appliances and aligners.</li>
+            <li><strong>Lower equipment investment</strong> with an <a href="https://www.meetdandy.com/products/intraoral-scanner-dso/" target="_blank" rel="noopener">all-in-one scanner and cart</a></li>
+            <li><strong>New production</strong> from products like sleep appliances and aligners</li>
           </ul>
         </div>
       </article>

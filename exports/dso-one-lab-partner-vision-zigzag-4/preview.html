@@ -1418,6 +1418,27 @@ body{background:#fff}
 
 /* v4: no grid lines — the frame rules around each section are gone, spacing unchanged */
 section&gt;.wrap.wrap{border-color:transparent!important}
+
+/* v5 refinement: differentiator cards — larger, calmer type and more room inside each card */
+.pgx .pb{padding:26px 14px 10px!important}
+.pgx .pn{font-size:12px!important;letter-spacing:.12em!important}
+.pgx .pb h3{margin-top:12px!important;font-size:28px!important;line-height:1.14!important}
+.pgx .pb&gt;p{margin-top:14px!important;max-width:58ch;font-size:18px!important;line-height:1.6!important}
+.pgx .ticks,.pgx .pick{margin-top:20px!important}
+.pgx .ticks li,.pgx .pick button{padding:9px 0 9px 26px!important;font-size:16.5px!important;line-height:1.5!important}
+.pgx .ticks li::before,.pgx .pick button::before{top:18px!important}
+@media (max-width:980px){.pgx .pb{padding:24px 10px 8px!important}.pgx .pb h3{font-size:26px!important}}
+@media (max-width:640px){
+  .pgx .pb{padding:20px 6px 6px!important}
+  .pgx .pb h3{font-size:23px!important}
+  .pgx .pb&gt;p{font-size:17px!important;line-height:1.55!important}
+  .pgx .ticks li,.pgx .pick button{font-size:16px!important}
+}
+/* v5 refinement: vertical rhythm — heading sits ~20% closer to the cards; the video section no longer carries extra space above and below */
+.pgx&gt;.wrap.wrap{padding-top:42px!important}
+.voice&gt;.wrap.wrap{padding-top:72px!important;padding-bottom:36px!important}
+@media (max-width:980px){.pgx&gt;.wrap.wrap{padding-top:36px!important}.voice&gt;.wrap.wrap{padding-top:56px!important;padding-bottom:32px!important}}
+@media (max-width:640px){.pgx&gt;.wrap.wrap{padding-top:18px!important}.voice&gt;.wrap.wrap{padding-top:44px!important;padding-bottom:28px!important}}
 &lt;/style&gt;
 &lt;script&gt;document.documentElement.classList.add(&#x27;js&#x27;);&lt;/script&gt;
 &lt;/head&gt;
@@ -1425,8 +1446,8 @@ section&gt;.wrap.wrap{border-color:transparent!important}
 
 &lt;section class=&quot;why dark&quot; id=&quot;approach&quot;&gt;
   &lt;div class=&quot;wrap&quot;&gt;
-    &lt;h2 class=&quot;reveal&quot;&gt;What sets Dandy apart&lt;/h2&gt;
-    &lt;p class=&quot;lead reveal&quot;&gt;We built Dandy around doctor buy-in, quality that holds as you grow, visibility for leadership and real value for every practice.&lt;/p&gt;
+    &lt;h2 class=&quot;reveal&quot;&gt;Built for the way DSOs operate.&lt;/h2&gt;
+    &lt;p class=&quot;lead reveal&quot;&gt;Four things decide whether a lab partnership holds up across a network: doctor adoption, clinical consistency, visibility and practice economics.&lt;/p&gt;
   
   &lt;/div&gt;
 &lt;/section&gt;
@@ -1439,11 +1460,11 @@ section&gt;.wrap.wrap{border-color:transparent!important}
         &lt;div class=&quot;pb&quot;&gt;
           &lt;span class=&quot;pn&quot;&gt;01 · Adoption&lt;/span&gt;
           &lt;h3&gt;Change your doctors choose.&lt;/h3&gt;
-          &lt;p&gt;A preferred lab agreement only works if doctors use it. Technology, hands-on training and ongoing support give them a reason to.&lt;/p&gt;
+          &lt;p&gt;A preferred lab agreement only pays off when doctors use it. Dandy gives them reasons to switch, so adoption doesn&#x27;t depend on a mandate.&lt;/p&gt;
           &lt;ul class=&quot;ticks&quot;&gt;
-            &lt;li&gt;&lt;strong&gt;Intraoral scanners included&lt;/strong&gt; for a consistent digital workflow&lt;/li&gt;
-            &lt;li&gt;&lt;strong&gt;Unlimited CE-accredited training&lt;/strong&gt;, practice by practice&lt;/li&gt;
-            &lt;li&gt;&lt;strong&gt;Live technician support&lt;/strong&gt; in 2 minutes or less, chairside&lt;/li&gt;
+            &lt;li&gt;&lt;strong&gt;Intraoral scanners included&lt;/strong&gt;, so every practice starts on the same digital workflow&lt;/li&gt;
+            &lt;li&gt;&lt;strong&gt;Unlimited CE-accredited training&lt;/strong&gt;, delivered practice by practice&lt;/li&gt;
+            &lt;li&gt;&lt;strong&gt;Live technician support&lt;/strong&gt; chairside, in two minutes or less&lt;/li&gt;
           &lt;/ul&gt;
         &lt;/div&gt;
       &lt;/article&gt;
@@ -1452,11 +1473,10 @@ section&gt;.wrap.wrap{border-color:transparent!important}
         &lt;div class=&quot;pb&quot;&gt;
           &lt;span class=&quot;pn&quot;&gt;02 · Quality&lt;/span&gt;
           &lt;h3&gt;One clinical standard.&lt;/h3&gt;
-          &lt;p&gt;Quality shouldn&#x27;t depend on which practice a patient walks into. Every location gets the same digital workflows, restorative technology and clinical support.&lt;/p&gt;
+          &lt;p&gt;Quality shouldn&#x27;t depend on which practice a patient walks into. With one lab and one workflow behind every case, clinical leaders manage to a single standard.&lt;/p&gt;
           &lt;ul class=&quot;ticks&quot;&gt;
-            &lt;li&gt;&lt;strong&gt;&lt;a href=&quot;https://www.meetdandy.com/technology/ai-scan-review-dso/&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;AI Scan Review&lt;/a&gt;&lt;/strong&gt; flags scan issues while the patient is in the chair&lt;/li&gt;
-            &lt;li&gt;&lt;strong&gt;The same scanners and workflow&lt;/strong&gt; in every practice&lt;/li&gt;
-            &lt;li&gt;&lt;strong&gt;One digital lab&lt;/strong&gt; makes every case, for every location&lt;/li&gt;
+            &lt;li&gt;&lt;strong&gt;&lt;a href=&quot;https://www.meetdandy.com/technology/ai-scan-review-dso/&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;AI Scan Review&lt;/a&gt;&lt;/strong&gt; flags scan issues while the patient is still in the chair&lt;/li&gt;
+            &lt;li&gt;&lt;strong&gt;One digital lab&lt;/strong&gt; makes every case, for every location, to the same specifications&lt;/li&gt;
           &lt;/ul&gt;
         &lt;/div&gt;
       &lt;/article&gt;
@@ -1478,11 +1498,10 @@ section&gt;.wrap.wrap{border-color:transparent!important}
         &lt;div class=&quot;pb&quot;&gt;
           &lt;span class=&quot;pn&quot;&gt;04 · Economics&lt;/span&gt;
           &lt;h3&gt;More revenue from every chair.&lt;/h3&gt;
-          &lt;p&gt;A lab partnership should improve the economics of every practice, with less time on remakes and more capacity for patients.&lt;/p&gt;
+          &lt;p&gt;A lab partnership should improve the economics of every practice: less chair time lost to remakes, and more capacity for patients.&lt;/p&gt;
           &lt;ul class=&quot;ticks&quot;&gt;
-            &lt;li&gt;&lt;strong&gt;Reduce costs.&lt;/strong&gt; Lower equipment investment with an &lt;a href=&quot;https://www.meetdandy.com/products/intraoral-scanner-dso/&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;all-in-one scanner + cart&lt;/a&gt;.&lt;/li&gt;
-            &lt;li&gt;&lt;strong&gt;Unlock capacity.&lt;/strong&gt; Recover chair time through more efficient restorative workflows.&lt;/li&gt;
-            &lt;li&gt;&lt;strong&gt;Grow production.&lt;/strong&gt; Expand into products like sleep appliances and aligners.&lt;/li&gt;
+            &lt;li&gt;&lt;strong&gt;Lower equipment investment&lt;/strong&gt; with an &lt;a href=&quot;https://www.meetdandy.com/products/intraoral-scanner-dso/&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;all-in-one scanner and cart&lt;/a&gt;&lt;/li&gt;
+            &lt;li&gt;&lt;strong&gt;New production&lt;/strong&gt; from products like sleep appliances and aligners&lt;/li&gt;
           &lt;/ul&gt;
         &lt;/div&gt;
       &lt;/article&gt;
@@ -2629,6 +2648,27 @@ html{background:#fff!important}
 @media (max-width:980px){.quotes{padding:0 0 96px!important}.qcard{padding:52px 44px 44px}}
 @media (max-width:640px){.quotes{padding:0 0 64px!important}.qcard{padding:34px 24px 28px}.qcard .words{font-size:24px}.qcard .wby{margin-top:20px;font-size:16px}.qdots{margin-top:24px}}
 @media (prefers-reduced-motion:reduce){.qs .q,.qs .q.on{transition:none}}
+
+/* v5 refinement: case study cards lead with the outcome — customer, headline figure, story, proof, link */
+.stories .card{padding:16px 16px 26px!important}
+.stories .card&gt;*:not(.im){margin-left:10px;margin-right:10px}
+.stories .card .by{margin-top:24px!important;font-size:12px!important;letter-spacing:.12em!important;color:rgba(0,58,48,.62)!important}
+.stories .card .kp{margin-top:14px}
+.stories .card .kp b{display:block;font-family:var(--display);font-weight:400;font-size:60px;line-height:1;letter-spacing:-.02em;color:var(--green)}
+.stories .card .kp span{display:block;margin-top:10px;font-size:16px;line-height:1.4;font-weight:500;color:var(--green)}
+.stories .card h4{margin-top:22px!important;font-size:24px!important;line-height:1.2!important;font-weight:400!important}
+.stories .card .st{margin-top:10px!important;font-size:16.5px!important;line-height:1.5!important;color:var(--muted)!important}
+.stories .card .go{margin-top:auto!important;padding-top:26px;font-size:15px!important;font-weight:600!important;letter-spacing:0!important;text-transform:none!important;color:var(--green)!important}
+.stories .head .lead{max-width:480px}
+@media (max-width:980px){.stories .card .kp b{font-size:52px}}
+@media (max-width:640px){
+  .stories .card{padding:14px 14px 22px!important}
+  .stories .card&gt;*:not(.im){margin-left:6px;margin-right:6px}
+  .stories .card .by{margin-top:20px!important}
+  .stories .card .kp b{font-size:46px}
+  .stories .card h4{margin-top:18px!important;font-size:22px!important}
+  .stories .card .go{padding-top:20px}
+}
 &lt;/style&gt;
 &lt;script&gt;document.documentElement.classList.add(&#x27;js&#x27;);&lt;/script&gt;
 &lt;/head&gt;
@@ -2649,7 +2689,7 @@ html{background:#fff!important}
       &lt;div class=&quot;apanel on&quot;&gt;
         &lt;div class=&quot;al&quot;&gt;
           &lt;h3&gt;Build the case for fewer labs.&lt;/h3&gt;
-          &lt;p&gt;See what consolidation could really look like for your organization, from the lab network you have today to the digital workflows and reporting your practices would gain.&lt;/p&gt;
+          &lt;p&gt;See what consolidation could look like for your organization, from the lab network you have today to the digital workflows and reporting your practices would gain.&lt;/p&gt;
           &lt;a class=&quot;btn btn-dark&quot; href=&quot;https://meetdandy.chilipiper.com/round-robin/enterprise--discovery-call&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; data-cp-pop&gt;Talk to our DSO team &lt;span class=&quot;arrow&quot;&gt;→&lt;/span&gt;&lt;/a&gt;
         &lt;/div&gt;
         &lt;div class=&quot;asteps&quot;&gt;
@@ -2675,7 +2715,7 @@ html{background:#fff!important}
       &lt;div class=&quot;apanel&quot;&gt;
         &lt;div class=&quot;al&quot;&gt;
           &lt;h3&gt;Put us up against your preferred labs.&lt;/h3&gt;
-          &lt;p&gt;Keep the labs you have. Start Dandy at a few practices or in one product category, then let the side-by-side results speak for themselves.&lt;/p&gt;
+          &lt;p&gt;Keep the labs you have. Start Dandy at a few practices or in one product category, then compare the results side by side.&lt;/p&gt;
           &lt;a class=&quot;btn btn-dark&quot; href=&quot;https://meetdandy.chilipiper.com/round-robin/enterprise--discovery-call&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; data-cp-pop&gt;Explore a pilot &lt;span class=&quot;arrow&quot;&gt;→&lt;/span&gt;&lt;/a&gt;
         &lt;/div&gt;
         &lt;div class=&quot;asteps&quot;&gt;
@@ -2719,28 +2759,31 @@ html{background:#fff!important}
   &lt;div class=&quot;wrap&quot;&gt;
     &lt;div class=&quot;head reveal&quot;&gt;
       &lt;h2&gt;See what changes across a practice network&lt;/h2&gt;
-      &lt;p class=&quot;lead&quot;&gt;Don&#x27;t take our word for it. Hear from the DSO leaders who put Dandy to work across their organizations.&lt;/p&gt;
+      &lt;p class=&quot;lead&quot;&gt;How Dental Care Alliance and Apex Dental Partners changed their lab operations, and what they measured afterward.&lt;/p&gt;
     &lt;/div&gt;
     &lt;div class=&quot;cards reveal&quot;&gt;
       &lt;a class=&quot;card&quot; href=&quot;https://www.meetdandy.com/customer-stories/dca-hub-and-insights/&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;
         &lt;div class=&quot;im&quot;&gt;&lt;img src=&quot;https://images.prismic.io/dandy/3gOTveB733kf5p6e_DCACaseStudy_Landing-Page_1296x880_042026.jpg?auto=format,compress&amp;w=900&quot; alt=&quot;Dental Care Alliance&quot; loading=&quot;lazy&quot;&gt;&lt;/div&gt;
         &lt;span class=&quot;by&quot;&gt;Dental Care Alliance&lt;/span&gt;
-        &lt;h4&gt;From 403 lab suppliers to one view of lab performance.&lt;/h4&gt;
-        &lt;p class=&quot;st&quot;&gt;Rolled out in six months&lt;/p&gt;
+        &lt;div class=&quot;kp&quot;&gt;&lt;b&gt;403&lt;/b&gt;&lt;span&gt;lab suppliers before Dandy&lt;/span&gt;&lt;/div&gt;
+        &lt;h4&gt;One view of lab performance for the whole network.&lt;/h4&gt;
+        &lt;p class=&quot;st&quot;&gt;Rolled out in six months.&lt;/p&gt;
         &lt;span class=&quot;go&quot;&gt;Read the story &lt;span class=&quot;arrow&quot;&gt;→&lt;/span&gt;&lt;/span&gt;
       &lt;/a&gt;
       &lt;a class=&quot;card&quot; href=&quot;https://www.meetdandy.com/customer-stories/dca-digital-dentures/&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;
         &lt;div class=&quot;im&quot;&gt;&lt;img src=&quot;https://images.prismic.io/dandy/EKojGVtAKnqGfwKQ_DCACaseStudy_Landing-Page_648x440_052026.webp?auto=format,compress&amp;w=900&quot; alt=&quot;Dental Care Alliance digital dentures&quot; loading=&quot;lazy&quot;&gt;&lt;/div&gt;
         &lt;span class=&quot;by&quot;&gt;Dental Care Alliance&lt;/span&gt;
+        &lt;div class=&quot;kp&quot;&gt;&lt;b&gt;2–3&lt;/b&gt;&lt;span&gt;appointments per denture, down from 4–6&lt;/span&gt;&lt;/div&gt;
         &lt;h4&gt;Unlocking digital dentures at scale.&lt;/h4&gt;
-        &lt;p class=&quot;st&quot;&gt;2–3 appointments per denture, down from 4–6&lt;/p&gt;
+        &lt;p class=&quot;st&quot;&gt;Adoption led by providers across the network.&lt;/p&gt;
         &lt;span class=&quot;go&quot;&gt;Read the story &lt;span class=&quot;arrow&quot;&gt;→&lt;/span&gt;&lt;/span&gt;
       &lt;/a&gt;
       &lt;a class=&quot;card&quot; href=&quot;https://www.meetdandy.com/learning-center/case-studies/growth-case-studies/how-apex-dental-partners-transformed-lab-consolidation-into-revenue-growth-download/&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;
         &lt;div class=&quot;im&quot;&gt;&lt;img src=&quot;https://images.prismic.io/dandy/sTgKJdx1GBLRONvg_Landing-Page-648x440-2.png?auto=format,compress&amp;w=900&quot; alt=&quot;Apex Dental Partners case study&quot; loading=&quot;lazy&quot;&gt;&lt;/div&gt;
         &lt;span class=&quot;by&quot;&gt;Apex Dental Partners&lt;/span&gt;
-        &lt;h4&gt;From 100+ lab relationships to a focused portfolio of 10.&lt;/h4&gt;
-        &lt;p class=&quot;st&quot;&gt;Denture appointments cut in half&lt;/p&gt;
+        &lt;div class=&quot;kp&quot;&gt;&lt;b&gt;10&lt;/b&gt;&lt;span&gt;lab relationships, down from 100+&lt;/span&gt;&lt;/div&gt;
+        &lt;h4&gt;Lab consolidation that became revenue growth.&lt;/h4&gt;
+        &lt;p class=&quot;st&quot;&gt;Denture appointments cut in half.&lt;/p&gt;
         &lt;span class=&quot;go&quot;&gt;Get the case study &lt;span class=&quot;arrow&quot;&gt;→&lt;/span&gt;&lt;/span&gt;
       &lt;/a&gt;
     &lt;/div&gt;
@@ -2751,12 +2794,12 @@ html{background:#fff!important}
   &lt;div class=&quot;wrap&quot;&gt;
     &lt;div class=&quot;side reveal&quot;&gt;
       &lt;h2&gt;The things DSO leaders ask us first&lt;/h2&gt;
-      &lt;p&gt;Something else on your mind? Our DSO team would love to talk through your situation.&lt;/p&gt;
+      &lt;p&gt;Something else on your mind? Our DSO team can talk through your situation.&lt;/p&gt;
       &lt;a class=&quot;btn btn-dark&quot; href=&quot;https://meetdandy.chilipiper.com/round-robin/enterprise--discovery-call&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot; data-cp-pop&gt;Talk to our DSO team &lt;span class=&quot;arrow&quot;&gt;→&lt;/span&gt;&lt;/a&gt;
     &lt;/div&gt;
     &lt;div class=&quot;reveal&quot;&gt;
       &lt;details open&gt;&lt;summary&gt;What does a pilot look like?&lt;/summary&gt;&lt;div class=&quot;a&quot;&gt;Most pilots start with 3–10 practices. We agree on what success looks like together, our DSO team equips and trains every participating doctor, and you compare the results against your own baseline before you decide what&#x27;s next.&lt;/div&gt;&lt;/details&gt;
-      &lt;details&gt;&lt;summary&gt;What does it cost to switch?&lt;/summary&gt;&lt;div class=&quot;a&quot;&gt;Less than you&#x27;d think. Scanners and the all-in-one cart are included with qualifying lab spend, so there&#x27;s no upfront hardware cost. And we handle setup and training practice by practice.&lt;/div&gt;&lt;/details&gt;
+      &lt;details&gt;&lt;summary&gt;What does it cost to switch?&lt;/summary&gt;&lt;div class=&quot;a&quot;&gt;There is no upfront hardware cost. Scanners and the all-in-one cart are included with qualifying lab spend, and we handle setup and training practice by practice.&lt;/div&gt;&lt;/details&gt;
       &lt;details&gt;&lt;summary&gt;How does ordering fit our existing workflows and PMS?&lt;/summary&gt;&lt;div class=&quot;a&quot;&gt;Doctors send cases straight from the scanner and track every order in the Dandy portal, so there&#x27;s no new system for the front desk to learn. We&#x27;ll walk through how it fits with your practice management software during the pilot.&lt;/div&gt;&lt;/details&gt;
       &lt;details&gt;&lt;summary&gt;How does billing work across practices?&lt;/summary&gt;&lt;div class=&quot;a&quot;&gt;You can get one consolidated bill for the whole group, with spend broken out by location in Dandy Hub. Finance sees the entire network, and every practice sees its own.&lt;/div&gt;&lt;/details&gt;
     &lt;/div&gt;

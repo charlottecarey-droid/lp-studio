@@ -926,6 +926,27 @@ html{background:#fff!important}
 @media (max-width:980px){.quotes{padding:0 0 96px!important}.qcard{padding:52px 44px 44px}}
 @media (max-width:640px){.quotes{padding:0 0 64px!important}.qcard{padding:34px 24px 28px}.qcard .words{font-size:24px}.qcard .wby{margin-top:20px;font-size:16px}.qdots{margin-top:24px}}
 @media (prefers-reduced-motion:reduce){.qs .q,.qs .q.on{transition:none}}
+
+/* v5 refinement: case study cards lead with the outcome — customer, headline figure, story, proof, link */
+.stories .card{padding:16px 16px 26px!important}
+.stories .card>*:not(.im){margin-left:10px;margin-right:10px}
+.stories .card .by{margin-top:24px!important;font-size:12px!important;letter-spacing:.12em!important;color:rgba(0,58,48,.62)!important}
+.stories .card .kp{margin-top:14px}
+.stories .card .kp b{display:block;font-family:var(--display);font-weight:400;font-size:60px;line-height:1;letter-spacing:-.02em;color:var(--green)}
+.stories .card .kp span{display:block;margin-top:10px;font-size:16px;line-height:1.4;font-weight:500;color:var(--green)}
+.stories .card h4{margin-top:22px!important;font-size:24px!important;line-height:1.2!important;font-weight:400!important}
+.stories .card .st{margin-top:10px!important;font-size:16.5px!important;line-height:1.5!important;color:var(--muted)!important}
+.stories .card .go{margin-top:auto!important;padding-top:26px;font-size:15px!important;font-weight:600!important;letter-spacing:0!important;text-transform:none!important;color:var(--green)!important}
+.stories .head .lead{max-width:480px}
+@media (max-width:980px){.stories .card .kp b{font-size:52px}}
+@media (max-width:640px){
+  .stories .card{padding:14px 14px 22px!important}
+  .stories .card>*:not(.im){margin-left:6px;margin-right:6px}
+  .stories .card .by{margin-top:20px!important}
+  .stories .card .kp b{font-size:46px}
+  .stories .card h4{margin-top:18px!important;font-size:22px!important}
+  .stories .card .go{padding-top:20px}
+}
 </style>
 <script>document.documentElement.classList.add('js');</script>
 </head>
@@ -946,7 +967,7 @@ html{background:#fff!important}
       <div class="apanel on">
         <div class="al">
           <h3>Build the case for fewer labs.</h3>
-          <p>See what consolidation could really look like for your organization, from the lab network you have today to the digital workflows and reporting your practices would gain.</p>
+          <p>See what consolidation could look like for your organization, from the lab network you have today to the digital workflows and reporting your practices would gain.</p>
           <a class="btn btn-dark" href="https://meetdandy.chilipiper.com/round-robin/enterprise--discovery-call" target="_blank" rel="noopener" data-cp-pop>Talk to our DSO team <span class="arrow">→</span></a>
         </div>
         <div class="asteps">
@@ -972,7 +993,7 @@ html{background:#fff!important}
       <div class="apanel">
         <div class="al">
           <h3>Put us up against your preferred labs.</h3>
-          <p>Keep the labs you have. Start Dandy at a few practices or in one product category, then let the side-by-side results speak for themselves.</p>
+          <p>Keep the labs you have. Start Dandy at a few practices or in one product category, then compare the results side by side.</p>
           <a class="btn btn-dark" href="https://meetdandy.chilipiper.com/round-robin/enterprise--discovery-call" target="_blank" rel="noopener" data-cp-pop>Explore a pilot <span class="arrow">→</span></a>
         </div>
         <div class="asteps">
@@ -1016,28 +1037,31 @@ html{background:#fff!important}
   <div class="wrap">
     <div class="head reveal">
       <h2>See what changes across a practice network</h2>
-      <p class="lead">Don't take our word for it. Hear from the DSO leaders who put Dandy to work across their organizations.</p>
+      <p class="lead">How Dental Care Alliance and Apex Dental Partners changed their lab operations, and what they measured afterward.</p>
     </div>
     <div class="cards reveal">
       <a class="card" href="https://www.meetdandy.com/customer-stories/dca-hub-and-insights/" target="_blank" rel="noopener">
         <div class="im"><img src="https://images.prismic.io/dandy/3gOTveB733kf5p6e_DCACaseStudy_Landing-Page_1296x880_042026.jpg?auto=format,compress&w=900" alt="Dental Care Alliance" loading="lazy"></div>
         <span class="by">Dental Care Alliance</span>
-        <h4>From 403 lab suppliers to one view of lab performance.</h4>
-        <p class="st">Rolled out in six months</p>
+        <div class="kp"><b>403</b><span>lab suppliers before Dandy</span></div>
+        <h4>One view of lab performance for the whole network.</h4>
+        <p class="st">Rolled out in six months.</p>
         <span class="go">Read the story <span class="arrow">→</span></span>
       </a>
       <a class="card" href="https://www.meetdandy.com/customer-stories/dca-digital-dentures/" target="_blank" rel="noopener">
         <div class="im"><img src="https://images.prismic.io/dandy/EKojGVtAKnqGfwKQ_DCACaseStudy_Landing-Page_648x440_052026.webp?auto=format,compress&w=900" alt="Dental Care Alliance digital dentures" loading="lazy"></div>
         <span class="by">Dental Care Alliance</span>
+        <div class="kp"><b>2–3</b><span>appointments per denture, down from 4–6</span></div>
         <h4>Unlocking digital dentures at scale.</h4>
-        <p class="st">2–3 appointments per denture, down from 4–6</p>
+        <p class="st">Adoption led by providers across the network.</p>
         <span class="go">Read the story <span class="arrow">→</span></span>
       </a>
       <a class="card" href="https://www.meetdandy.com/learning-center/case-studies/growth-case-studies/how-apex-dental-partners-transformed-lab-consolidation-into-revenue-growth-download/" target="_blank" rel="noopener">
         <div class="im"><img src="https://images.prismic.io/dandy/sTgKJdx1GBLRONvg_Landing-Page-648x440-2.png?auto=format,compress&w=900" alt="Apex Dental Partners case study" loading="lazy"></div>
         <span class="by">Apex Dental Partners</span>
-        <h4>From 100+ lab relationships to a focused portfolio of 10.</h4>
-        <p class="st">Denture appointments cut in half</p>
+        <div class="kp"><b>10</b><span>lab relationships, down from 100+</span></div>
+        <h4>Lab consolidation that became revenue growth.</h4>
+        <p class="st">Denture appointments cut in half.</p>
         <span class="go">Get the case study <span class="arrow">→</span></span>
       </a>
     </div>
@@ -1048,12 +1072,12 @@ html{background:#fff!important}
   <div class="wrap">
     <div class="side reveal">
       <h2>The things DSO leaders ask us first</h2>
-      <p>Something else on your mind? Our DSO team would love to talk through your situation.</p>
+      <p>Something else on your mind? Our DSO team can talk through your situation.</p>
       <a class="btn btn-dark" href="https://meetdandy.chilipiper.com/round-robin/enterprise--discovery-call" target="_blank" rel="noopener" data-cp-pop>Talk to our DSO team <span class="arrow">→</span></a>
     </div>
     <div class="reveal">
       <details open><summary>What does a pilot look like?</summary><div class="a">Most pilots start with 3–10 practices. We agree on what success looks like together, our DSO team equips and trains every participating doctor, and you compare the results against your own baseline before you decide what's next.</div></details>
-      <details><summary>What does it cost to switch?</summary><div class="a">Less than you'd think. Scanners and the all-in-one cart are included with qualifying lab spend, so there's no upfront hardware cost. And we handle setup and training practice by practice.</div></details>
+      <details><summary>What does it cost to switch?</summary><div class="a">There is no upfront hardware cost. Scanners and the all-in-one cart are included with qualifying lab spend, and we handle setup and training practice by practice.</div></details>
       <details><summary>How does ordering fit our existing workflows and PMS?</summary><div class="a">Doctors send cases straight from the scanner and track every order in the Dandy portal, so there's no new system for the front desk to learn. We'll walk through how it fits with your practice management software during the pilot.</div></details>
       <details><summary>How does billing work across practices?</summary><div class="a">You can get one consolidated bill for the whole group, with spend broken out by location in Dandy Hub. Finance sees the entire network, and every practice sees its own.</div></details>
     </div>
