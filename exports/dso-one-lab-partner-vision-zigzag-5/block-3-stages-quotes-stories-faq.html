@@ -979,8 +979,9 @@ html{background:#fff!important}
 .stories .cards.br{grid-template-columns:1.45fr 1fr 1fr}
 .stories .cards.br .im{aspect-ratio:auto;height:260px}
 .stories .card .im.cover{position:relative;background:#001E19}
-.stories .card .im.cover video{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;opacity:.9}
-.stories .card .im.cover::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(0,30,25,.86),rgba(0,30,25,.1) 62%)}
+.stories .card .im.cover{background:radial-gradient(120% 90% at 85% 0%,#0B5A4B 0%,#003A30 45%,#001E19 100%)}
+.stories .card .cv .pl{display:grid;place-items:center;width:44px;height:44px;margin-bottom:18px;border-radius:50%;background:#C7E738;color:#003A30}
+.stories .card .cv .pl svg{margin-left:2px}
 .stories .card .cv{position:absolute;left:22px;right:22px;bottom:20px;z-index:1;color:#fff}
 .stories .card .cv small{display:block;font-size:11.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#C7E738}
 .stories .card .cv strong{display:block;margin-top:8px;font-family:var(--display);font-weight:400;font-size:34px;line-height:1.05}
@@ -1078,17 +1079,17 @@ html{background:#fff!important}
     <div class="head reveal">
       <h2>The DSO Briefing Room</h2>
       <div>
-        <p class="lead">Our 2027 research on lab consolidation, and the results two DSOs measured after making the change.</p>
+        <p class="lead">Conversations with DSO leaders, and the results two groups measured after consolidating their labs.</p>
         <a class="link" href="https://partners.meetdandy.com/dso-briefing-room" target="_blank" rel="noopener">Open the Briefing Room <span class="arrow">→</span></a>
       </div>
     </div>
     <div class="cards br reveal">
-      <a class="card feat" href="https://partners.meetdandy.com/consolidation-gap" target="_blank" rel="noopener">
-        <div class="im cover"><video autoplay muted loop playsinline preload="metadata" src="https://ent.meetdandy.com/videos/scan-arch-rotate.mp4" aria-label="A rotating 3D intraoral scan"></video><div class="cv"><small>Dandy enterprise research · 2027</small><strong>The Consolidation Gap</strong></div></div>
-        <span class="by">2027 research report</span>
-        <h4>The Consolidation Gap: The 2027 State of Dental Lab Consolidation Report</h4>
-        <p class="st">What senior lab decision-makers at emerging DSOs told us about consolidating their lab networks.</p>
-        <span class="go">Explore the research <span class="arrow">→</span></span>
+      <a class="card feat" href="https://partners.meetdandy.com/dso-briefing-room" target="_blank" rel="noopener">
+        <div class="im cover"><div class="cv"><span class="pl"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></span><small>Podcast · Hosted by Joe Lynch</small><strong>The Margin Line</strong></div></div>
+        <span class="by">Podcast</span>
+        <h4>The Margin Line: Conversations with DSO leaders.</h4>
+        <p class="st">Founders and operators from Apex Dental Partners, Dental Care Alliance, Enable Dental and LADD Dental Group on how they run and grow their groups.</p>
+        <span class="go">Listen in the Briefing Room <span class="arrow">→</span></span>
       </a>
       <a class="card" href="https://www.meetdandy.com/customer-stories/dca-hub-and-insights/" target="_blank" rel="noopener">
         <div class="im"><img src="https://images.prismic.io/dandy/X0pFERD-NkoTDTsW_Cooper-DCA_LE_upscale_gentle-1.jpg?auto=format,compress&w=900" alt="A Dental Care Alliance clinician treating a patient" loading="lazy"></div>

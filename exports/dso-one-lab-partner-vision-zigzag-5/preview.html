@@ -1450,12 +1450,12 @@ section&gt;.wrap.wrap{border-color:transparent!important}
 .gap .pn{display:block;font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:rgba(0,58,48,.6)}
 .gap h2{margin:18px 0 0;text-align:left;font-size:clamp(32px,3.4vw,46px)!important;line-height:1.08!important;letter-spacing:normal}
 .gap .gp{margin:22px 0 30px;max-width:44ch;font-size:18px;line-height:1.6;color:rgba(0,58,48,.82)}
-.gbig{display:grid;grid-template-columns:1fr 1fr;gap:40px}
-.gbig b{display:block;font-family:var(--display);font-weight:400;font-size:clamp(72px,8.2vw,124px);line-height:.95;letter-spacing:-.03em;color:var(--green)}
-.gbig span{display:block;margin-top:14px;max-width:24ch;font-size:17px;line-height:1.45;color:rgba(0,58,48,.82)}
-.gsm{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:44px}
-.gsm b{display:block;font-family:var(--display);font-weight:400;font-size:38px;line-height:1;color:var(--green)}
-.gsm span{display:block;margin-top:10px;max-width:26ch;font-size:15.5px;line-height:1.45;color:rgba(0,58,48,.82)}
+.gst{display:grid;grid-template-columns:1fr 1fr}
+.gst&gt;div{padding:0 40px 36px 0;border-bottom:1px solid var(--line)}
+.gst&gt;div:nth-child(even){padding-left:40px;padding-right:0;border-left:1px solid var(--line)}
+.gst&gt;div:nth-child(n+3){padding-top:36px;padding-bottom:0;border-bottom:0}
+.gst b{display:block;font-family:var(--display);font-weight:400;font-size:clamp(56px,5.6vw,84px);line-height:.95;letter-spacing:-.02em;color:var(--green)}
+.gst span{display:block;margin-top:14px;max-width:26ch;font-size:16.5px;line-height:1.45;color:rgba(0,58,48,.82)}
 .gsrc{margin:36px 0 0;font-size:12.5px;line-height:1.5;color:rgba(0,58,48,.56)}
 @media (max-width:980px){.gap{padding-top:96px!important}.gapc{grid-template-columns:1fr;gap:44px;padding:48px 40px}}
 @media (max-width:640px){
@@ -1463,8 +1463,8 @@ section&gt;.wrap.wrap{border-color:transparent!important}
   .gapc{gap:34px;padding:32px 22px 28px}
   .gap h2{font-size:30px!important}
   .gap .gp{margin:16px 0 22px;font-size:16.5px}
-  .gbig{gap:20px}.gbig b{font-size:64px}.gbig span{font-size:15.5px}
-  .gsm{gap:20px;margin-top:30px}.gsm b{font-size:30px}.gsm span{font-size:15px}
+  .gst&gt;div{padding:0 16px 24px 0}.gst&gt;div:nth-child(even){padding-left:18px}.gst&gt;div:nth-child(n+3){padding-top:24px}
+  .gst b{font-size:48px}.gst span{font-size:15px}
   .gsrc{margin-top:26px}
 }
 /* v5: quality card shows the chair and the lab side by side */
@@ -1498,11 +1498,9 @@ section&gt;.wrap.wrap{border-color:transparent!important}
         &lt;a class=&quot;link&quot; href=&quot;https://partners.meetdandy.com/consolidation-gap&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;Explore the research &lt;span class=&quot;arrow&quot;&gt;→&lt;/span&gt;&lt;/a&gt;
       &lt;/div&gt;
       &lt;div class=&quot;gr&quot;&gt;
-        &lt;div class=&quot;gbig&quot;&gt;
+        &lt;div class=&quot;gst&quot;&gt;
           &lt;div&gt;&lt;b&gt;96%&lt;/b&gt;&lt;span&gt;say reducing lab vendors is a priority or under consideration&lt;/span&gt;&lt;/div&gt;
           &lt;div&gt;&lt;b&gt;1%&lt;/b&gt;&lt;span&gt;are actively rolling out a consolidation plan&lt;/span&gt;&lt;/div&gt;
-        &lt;/div&gt;
-        &lt;div class=&quot;gsm&quot;&gt;
           &lt;div&gt;&lt;b&gt;67%&lt;/b&gt;&lt;span&gt;use 11 or more labs, and none use just one&lt;/span&gt;&lt;/div&gt;
           &lt;div&gt;&lt;b&gt;71%&lt;/b&gt;&lt;span&gt;name disruption to operations as a top barrier&lt;/span&gt;&lt;/div&gt;
         &lt;/div&gt;
@@ -2777,8 +2775,9 @@ html{background:#fff!important}
 .stories .cards.br{grid-template-columns:1.45fr 1fr 1fr}
 .stories .cards.br .im{aspect-ratio:auto;height:260px}
 .stories .card .im.cover{position:relative;background:#001E19}
-.stories .card .im.cover video{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;opacity:.9}
-.stories .card .im.cover::after{content:&quot;&quot;;position:absolute;inset:0;background:linear-gradient(0deg,rgba(0,30,25,.86),rgba(0,30,25,.1) 62%)}
+.stories .card .im.cover{background:radial-gradient(120% 90% at 85% 0%,#0B5A4B 0%,#003A30 45%,#001E19 100%)}
+.stories .card .cv .pl{display:grid;place-items:center;width:44px;height:44px;margin-bottom:18px;border-radius:50%;background:#C7E738;color:#003A30}
+.stories .card .cv .pl svg{margin-left:2px}
 .stories .card .cv{position:absolute;left:22px;right:22px;bottom:20px;z-index:1;color:#fff}
 .stories .card .cv small{display:block;font-size:11.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#C7E738}
 .stories .card .cv strong{display:block;margin-top:8px;font-family:var(--display);font-weight:400;font-size:34px;line-height:1.05}
@@ -2876,17 +2875,17 @@ html{background:#fff!important}
     &lt;div class=&quot;head reveal&quot;&gt;
       &lt;h2&gt;The DSO Briefing Room&lt;/h2&gt;
       &lt;div&gt;
-        &lt;p class=&quot;lead&quot;&gt;Our 2027 research on lab consolidation, and the results two DSOs measured after making the change.&lt;/p&gt;
+        &lt;p class=&quot;lead&quot;&gt;Conversations with DSO leaders, and the results two groups measured after consolidating their labs.&lt;/p&gt;
         &lt;a class=&quot;link&quot; href=&quot;https://partners.meetdandy.com/dso-briefing-room&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;Open the Briefing Room &lt;span class=&quot;arrow&quot;&gt;→&lt;/span&gt;&lt;/a&gt;
       &lt;/div&gt;
     &lt;/div&gt;
     &lt;div class=&quot;cards br reveal&quot;&gt;
-      &lt;a class=&quot;card feat&quot; href=&quot;https://partners.meetdandy.com/consolidation-gap&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;
-        &lt;div class=&quot;im cover&quot;&gt;&lt;video autoplay muted loop playsinline preload=&quot;metadata&quot; src=&quot;https://ent.meetdandy.com/videos/scan-arch-rotate.mp4&quot; aria-label=&quot;A rotating 3D intraoral scan&quot;&gt;&lt;/video&gt;&lt;div class=&quot;cv&quot;&gt;&lt;small&gt;Dandy enterprise research · 2027&lt;/small&gt;&lt;strong&gt;The Consolidation Gap&lt;/strong&gt;&lt;/div&gt;&lt;/div&gt;
-        &lt;span class=&quot;by&quot;&gt;2027 research report&lt;/span&gt;
-        &lt;h4&gt;The Consolidation Gap: The 2027 State of Dental Lab Consolidation Report&lt;/h4&gt;
-        &lt;p class=&quot;st&quot;&gt;What senior lab decision-makers at emerging DSOs told us about consolidating their lab networks.&lt;/p&gt;
-        &lt;span class=&quot;go&quot;&gt;Explore the research &lt;span class=&quot;arrow&quot;&gt;→&lt;/span&gt;&lt;/span&gt;
+      &lt;a class=&quot;card feat&quot; href=&quot;https://partners.meetdandy.com/dso-briefing-room&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;
+        &lt;div class=&quot;im cover&quot;&gt;&lt;div class=&quot;cv&quot;&gt;&lt;span class=&quot;pl&quot;&gt;&lt;svg viewBox=&quot;0 0 24 24&quot; width=&quot;18&quot; height=&quot;18&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M8 5v14l11-7z&quot; fill=&quot;currentColor&quot;/&gt;&lt;/svg&gt;&lt;/span&gt;&lt;small&gt;Podcast · Hosted by Joe Lynch&lt;/small&gt;&lt;strong&gt;The Margin Line&lt;/strong&gt;&lt;/div&gt;&lt;/div&gt;
+        &lt;span class=&quot;by&quot;&gt;Podcast&lt;/span&gt;
+        &lt;h4&gt;The Margin Line: Conversations with DSO leaders.&lt;/h4&gt;
+        &lt;p class=&quot;st&quot;&gt;Founders and operators from Apex Dental Partners, Dental Care Alliance, Enable Dental and LADD Dental Group on how they run and grow their groups.&lt;/p&gt;
+        &lt;span class=&quot;go&quot;&gt;Listen in the Briefing Room &lt;span class=&quot;arrow&quot;&gt;→&lt;/span&gt;&lt;/span&gt;
       &lt;/a&gt;
       &lt;a class=&quot;card&quot; href=&quot;https://www.meetdandy.com/customer-stories/dca-hub-and-insights/&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;
         &lt;div class=&quot;im&quot;&gt;&lt;img src=&quot;https://images.prismic.io/dandy/X0pFERD-NkoTDTsW_Cooper-DCA_LE_upscale_gentle-1.jpg?auto=format,compress&amp;w=900&quot; alt=&quot;A Dental Care Alliance clinician treating a patient&quot; loading=&quot;lazy&quot;&gt;&lt;/div&gt;
