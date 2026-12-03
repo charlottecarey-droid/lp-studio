@@ -3,7 +3,7 @@ import { tenantPagesWhere } from "../../lib/pagePrivacy";
 import { Router } from "express";
 import { randomBytes } from "crypto";
 import rateLimit from "express-rate-limit";
-import { eq, and, or, desc, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { eq, and, or, desc, gte, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
   salesHotlinksTable,
@@ -615,13 +615,33 @@ router.get("/hotlinks", async (req, res): Promise<void> => {
     } else if (contactId) {
       // Verify the contact belongs to this tenant before returning its hotlinks —
       // otherwise a guessed contactId could enumerate another tenant's tokens.
-      const [owned] = await db.select({ id: salesContactsTable.id })
+      const [owned] = await db.select({ id: salesContactsTable.id, email: salesContactsTable.email, salesforceId: salesContactsTable.salesforceId })
         .from(salesContactsTable)
         .where(and(eq(salesContactsTable.id, Number(contactId)), eq(salesContactsTable.tenantId, tenantId)))
         .limit(1);
       if (!owned) { res.json([]); return; }
+      // A link belongs on this person's page when it is tied to their record,
+      // and also when the tie was lost or sits elsewhere:
+      //   - tied to another record of the same person (same email, e.g. a
+      //     duplicate under a second account: the gifting wizard reuses the
+      //     oldest record with the recipient's email);
+      //   - contactless (a gift page whose recipient couldn't be filed, or a
+      //     link orphaned by a contact delete + re-import) but made for this
+      //     person: the page was generated for their email, their Salesforce
+      //     id is on the link, or their own activity came through it.
+      const email = (owned.email ?? "").trim().toLowerCase();
+      const orphanOf: SQL[] = [
+        sql`${salesHotlinksTable.id} IN (SELECT s.hotlink_id FROM sales_signals s WHERE s.tenant_id = ${tenantId} AND s.contact_id = ${owned.id} AND s.hotlink_id IS NOT NULL)`,
+      ];
+      if (owned.salesforceId) orphanOf.push(eq(salesHotlinksTable.sfdcContactId, owned.salesforceId));
+      if (email) orphanOf.push(sql`${salesHotlinksTable.pageId} IN (SELECT p.id FROM lp_pages p WHERE p.tenant_id = ${tenantId} AND lower(btrim(p.page_variables ->> 'email')) = ${email})`);
+      const mine: SQL[] = [
+        eq(salesHotlinksTable.contactId, owned.id),
+        and(eq(salesHotlinksTable.tenantId, tenantId), isNull(salesHotlinksTable.contactId), or(...orphanOf)) as SQL,
+      ];
+      if (email) mine.push(sql`${salesHotlinksTable.contactId} IN (SELECT c.id FROM sales_contacts c WHERE c.tenant_id = ${tenantId} AND lower(btrim(c.email)) = ${email})`);
       hotlinks = await db.select().from(salesHotlinksTable)
-        .where(eq(salesHotlinksTable.contactId, owned.id))
+        .where(or(...mine))
         .orderBy(desc(salesHotlinksTable.createdAt));
     } else if (pageId) {
       // Verify the page belongs to this tenant before returning its hotlinks.
