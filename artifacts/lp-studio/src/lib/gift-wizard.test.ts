@@ -169,6 +169,12 @@ describe("links export", () => {
     expect(csv).not.toContain("<img");
     expect(csv.trim().endsWith("https://x.com/p/abc123,,")).toBe(true);
   });
+  it("drops both preview columns when the rep hasn't opted in to the Outreach fields", () => {
+    const csv = buildLinksCsv([item], { outreachFields: false });
+    expect(csv.split("\n")[0]).toBe("first_name,last_name,company,email,rep_email,status,link");
+    expect(csv).not.toContain("<img");
+    expect(csv.trim().endsWith("https://x.com/p/abc123")).toBe(true);
+  });
 });
 
 describe("change gifts on an existing page", () => {

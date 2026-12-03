@@ -30,7 +30,7 @@ function ago(iso: string): string {
 }
 
 /**
- * "Up for grabs & requests" on the Sales Console gifting page. Reps put gifts
+ * "Holiday trading post: up for grabs & requests" on the Sales Console gifting page. Reps put gifts
  * from their loot up for grabs or ask for gifts; each Claim / Give moves ONE
  * gift and the post counts down. Always acts as the signed-in rep. Calls
  * `onChange` after any move so the loot card refreshes.
@@ -101,7 +101,7 @@ export function GiftExchangeSection({ onChange }: { onChange?: () => void }) {
     <div className="space-y-4">
     <Card className="p-4 sm:p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-sm font-semibold"><ArrowRightLeft className="h-4 w-4" />Up for grabs &amp; requests</div>
+        <div className="flex items-center gap-2 text-sm font-semibold"><ArrowRightLeft className="h-4 w-4" />Holiday trading post: up for grabs &amp; requests</div>
         <div className="flex gap-2">
           <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setForm({ kind: "give", tier: "mid", qty: "1", note: "", toEmail: "" })}><Send className="h-3.5 w-3.5" />Give to a rep</Button>
           <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setForm({ kind: "offer", tier: "mid", qty: "1", note: "", toEmail: "" })}><HandHeart className="h-3.5 w-3.5" />Put gifts up for grabs</Button>
@@ -180,7 +180,7 @@ export function GiftExchangeSection({ onChange }: { onChange?: () => void }) {
       {error && <div className="mb-3 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">{error}</div>}
 
       {data.posts.length === 0 ? (
-        <p className="text-xs text-muted-foreground">The pile's empty. Got gifts you won't use? Drop them here. Need more? Start a hunt.</p>
+        <p className="text-xs text-muted-foreground">Nothing on the board yet.</p>
       ) : (
         <ul className="divide-y">
           {data.posts.map((p) => {

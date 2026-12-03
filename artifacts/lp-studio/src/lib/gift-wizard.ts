@@ -404,11 +404,13 @@ export const LINK_EXPORT_HEADER = ["first_name", "last_name", "company", "email"
  * Gmail's compose box won't render pasted HTML source, so reps paste from the
  * button there; rows whose preview isn't captured yet leave both columns blank.
  */
-export function buildLinksCsv(items: LinkExportItem[]): string {
+export function buildLinksCsv(items: LinkExportItem[], opts: { outreachFields?: boolean } = {}): string {
+  // The two preview columns are only for sequence tools; the rep opts in to them.
+  const cols = opts.outreachFields === false ? LINK_EXPORT_HEADER.length - 2 : LINK_EXPORT_HEADER.length;
   const rows = items.map((it) => {
     const v = it.variables;
     const html = it.previewImage ? buildEmailPreviewHtml({ pageUrl: it.link, imageUrl: it.previewImage, title: it.linkLabel || null }) : "";
     return [v.first_name ?? "", v.last_name ?? "", v.company ?? "", v.email ?? "", v.rep_email ?? "", it.status, it.link, it.previewImage, html];
   });
-  return toCsv([LINK_EXPORT_HEADER, ...rows]);
+  return toCsv([LINK_EXPORT_HEADER, ...rows].map((r) => r.slice(0, cols)));
 }

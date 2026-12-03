@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
-import { Check, CheckCircle2, Copy, Download, Gift, Loader2, Pencil, Upload, AlertCircle, ExternalLink } from "lucide-react";
+import { Check, CheckCircle2, ChevronRight, Copy, Download, Gift, Loader2, Pencil, Send, SquarePen, Upload, AlertCircle, ExternalLink } from "lucide-react";
 import { SalesLayout } from "@/components/layout/sales-layout";
-import { SalesPageHeader } from "@/components/sales/sales-page-header";
 import { GiftPagePreview } from "@/components/sales/GiftPagePreview";
 import { GiftAllocationCard } from "@/components/sales/GiftAllocationCard";
 import { GiftAccountPicker } from "@/components/sales/GiftAccountPicker";
@@ -226,6 +225,7 @@ export default function SalesGifting() {
   const GIFT_EMAIL_TITLE = "A holiday gift for you";
   const mailClient = useMailClient();
 
+  const [outreachFields, setOutreachFields] = useState(false);
   const linksCsv = () => {
     if (!result) return;
     download("gift-page-links.csv", buildLinksCsv(result.data.created.map((c) => ({
@@ -234,7 +234,7 @@ export default function SalesGifting() {
       link: linkOf(c),
       previewImage: previews[c.id]?.imageUrl ?? "",
       linkLabel: previews[c.id]?.linkLabel ?? "",
-    }))));
+    })), { outreachFields }));
   };
 
   const [publishing, setPublishing] = useState(false);
@@ -265,14 +265,34 @@ export default function SalesGifting() {
     const { data } = result;
     return (
       <SalesLayout>
-        <div className="mx-auto w-full max-w-3xl space-y-6 py-4 sm:py-8">
-          <SalesPageHeader title="Your gift pages are ready" description={`${data.pagesGenerated} page${data.pagesGenerated === 1 ? "" : "s"} created${data.failed.length ? `, ${data.failed.length} failed` : ""}.`} actions={<>{canPublish && data.created.some((c) => c.status !== "published") && <Button onClick={publishAll} disabled={publishing} className="gap-1.5">{publishing && <Loader2 className="w-4 h-4 animate-spin" />}Publish all</Button>}<Button variant="outline" onClick={linksCsv} className="gap-1.5"><Download className="w-4 h-4" />Download links (CSV)</Button><Button variant="outline" onClick={() => { reset(); setView("pages"); }} className="gap-1.5"><Gift className="w-4 h-4" />See my gift pages</Button><Button onClick={reset}>Start another</Button></>} />
+        <div className="mx-auto w-full max-w-4xl space-y-6 py-4 sm:py-8">
+          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+            <div>
+              <h1 className="whitespace-nowrap text-2xl font-bold text-foreground">Your gift pages are ready</h1>
+              <p className="mt-1 text-sm text-muted-foreground">{`${data.pagesGenerated} page${data.pagesGenerated === 1 ? "" : "s"} created${data.failed.length ? `, ${data.failed.length} failed` : ""}.`}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {canPublish && data.created.some((c) => c.status !== "published") && <Button variant="outline" onClick={publishAll} disabled={publishing} className="gap-1.5">{publishing && <Loader2 className="w-4 h-4 animate-spin" />}Publish all</Button>}
+              <Button variant="outline" onClick={linksCsv} className="gap-1.5"><Download className="w-4 h-4" />Download links (CSV)</Button>
+              <Button variant="outline" onClick={() => { reset(); setView("pages"); }} className="gap-1.5"><Gift className="w-4 h-4" />See my gift pages</Button>
+              <Button onClick={reset}>Start another</Button>
+            </div>
+          </div>
           {publishMsg && <Notice tone="blue">{publishMsg}</Notice>}
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            <span className="font-medium text-foreground">Email preview</span> copies a clickable picture of the page. The send icon does the same and opens a draft to the recipient in {mailClient === "gmail" ? "Gmail" : "your email app"}: click into the message and paste (⌘V). The picture opens their private link.
-            The CSV adds <span className="font-mono">preview_image</span> and <span className="font-mono">email_html</span> columns for sequence tools that take an HTML field.
-            {previewsDone < data.created.length ? ` Preparing previews: ${previewsDone} of ${data.created.length} (the CSV fills in as they finish).` : ""}
-          </p>
+          <div className="rounded-xl border bg-muted/40 px-4 py-3.5">
+            <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">How to send these</div>
+            <ul className="mt-2.5 space-y-2 text-sm leading-relaxed text-muted-foreground">
+              <li className="flex gap-2.5"><Copy className="mt-1 h-3.5 w-3.5 shrink-0" /><span><span className="font-medium text-foreground">Email preview</span> copies a clickable screenshot of the page that you can paste into your email (⌘V). Clicking the screenshot opens their private link.</span></li>
+              <li className="flex gap-2.5">{mailClient === "gmail" ? <Send className="mt-1 h-3.5 w-3.5 shrink-0" /> : <SquarePen className="mt-1 h-3.5 w-3.5 shrink-0" />}<span><span className="font-medium text-foreground">Send icon</span> opens a new email in {mailClient === "gmail" ? "Gmail" : "your email app"} addressed to the recipient, ready for you to paste the preview into.</span></li>
+            </ul>
+            <details className="group mt-3 border-t pt-3 text-sm text-muted-foreground">
+              <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium uppercase tracking-wider hover:text-foreground [&::-webkit-details-marker]:hidden"><ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" />Advanced</summary>
+              <label className="mt-2.5 flex cursor-pointer items-start gap-2.5 leading-relaxed">
+                <input type="checkbox" checked={outreachFields} onChange={(e) => setOutreachFields(e.target.checked)} className="mt-1 h-3.5 w-3.5 shrink-0 accent-foreground" />
+                <span><span className="font-medium text-foreground">Add Outreach fields to the CSV.</span> Adds <span className="font-mono text-xs">preview_image</span> and <span className="font-mono text-xs">email_html</span> columns that carry the preview into Outreach: map them to prospect custom fields when you import the CSV, then use the field in your sequence email.{outreachFields && previewsDone < data.created.length ? ` Still preparing previews: ${previewsDone} of ${data.created.length} (the CSV fills in as they finish).` : ""}</span>
+              </label>
+            </details>
+          </div>
           {data.publishSkipped && <Notice tone="amber">{data.publishSkipped} The pages were saved as drafts.</Notice>}
           {(data.repUnmatched?.length ?? 0) > 0 && <Notice tone="amber">No Sales Reps match for {data.repUnmatched!.join(", ")}. Those pages keep the template's rep. Fix the rep in Content Library → Sales Reps and run it again.</Notice>}
           {data.created.some((c) => c.url) && <Notice tone="blue">These are private hotlinks: the URL has no names in it. Each recipient is added as a contact, and views show up under Sales → Pages and Activity.</Notice>}
@@ -289,12 +309,12 @@ export default function SalesGifting() {
                 </>
               );
               return (
-                <div key={c.slug} className="flex items-center justify-between gap-3 px-4 py-3">
+                <div key={c.slug} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3">
                   {live
                     ? <a href={linkOf(c)} target="_blank" rel="noreferrer" title="Open the live page" className="group min-w-0">{label}</a>
                     : <Link href={`/builder/${c.id}`} title="Open in the builder" className="group min-w-0">{label}</Link>}
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-xs text-muted-foreground">{c.status ?? "draft"}</span>
+                  <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                    <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", live ? "bg-emerald-50 text-emerald-700" : "bg-muted text-muted-foreground")}>{live ? "Published" : c.status === "pending_review" ? "In review" : "Draft"}</span>
                     <Button size="sm" variant="outline" onClick={() => navigator.clipboard?.writeText(linkOf(c))}>Copy link</Button>
                     <Button size="sm" variant="outline" disabled={busyKey !== null} title="Copy a clickable preview of the page to paste into an email" onClick={() => void copyPreview({ key: `p${c.id}`, pageId: c.id, pageUrl: linkOf(c), title: GIFT_EMAIL_TITLE })} className="gap-1.5">
                       {busyKey === `p${c.id}` ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : copiedKey === `p${c.id}` ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
@@ -306,9 +326,8 @@ export default function SalesGifting() {
                       email={v.email}
                       onCompose={(target) => void copyPreview({ key: `p${c.id}`, pageId: c.id, pageUrl: linkOf(c), title: GIFT_EMAIL_TITLE, compose: { target, to: v.email, firstName: v.first_name } })}
                     />
-                    {live
-                      ? <a href={linkOf(c)} target="_blank" rel="noreferrer" aria-label="Open page"><ExternalLink className="w-4 h-4 text-muted-foreground" /></a>
-                      : <Link href={`/builder/${c.id}`} aria-label="Open in the builder"><Pencil className="w-4 h-4 text-muted-foreground" /></Link>}
+                    <Link href={`/builder/${c.id}`}><Button size="sm" variant="outline" className="gap-1.5"><Pencil className="h-3.5 w-3.5" />Edit</Button></Link>
+                    {live && <a href={linkOf(c)} target="_blank" rel="noreferrer" aria-label="Open page"><ExternalLink className="w-4 h-4 text-muted-foreground" /></a>}
                   </div>
                 </div>
               );
