@@ -2649,25 +2649,21 @@ html{background:#fff!important}
 @media (max-width:640px){.quotes{padding:0 0 64px!important}.qcard{padding:34px 24px 28px}.qcard .words{font-size:24px}.qcard .wby{margin-top:20px;font-size:16px}.qdots{margin-top:24px}}
 @media (prefers-reduced-motion:reduce){.qs .q,.qs .q.on{transition:none}}
 
-/* v5 refinement: case study cards lead with the outcome — customer, headline figure, story, proof, link */
+/* v5 refinement: case study cards — original headlines and proof points, with a clearer hierarchy */
 .stories .card{padding:16px 16px 26px!important}
 .stories .card&gt;*:not(.im){margin-left:10px;margin-right:10px}
 .stories .card .by{margin-top:24px!important;font-size:12px!important;letter-spacing:.12em!important;color:rgba(0,58,48,.62)!important}
-.stories .card .kp{margin-top:14px}
-.stories .card .kp b{display:block;font-family:var(--display);font-weight:400;font-size:60px;line-height:1;letter-spacing:-.02em;color:var(--green)}
-.stories .card .kp span{display:block;margin-top:10px;font-size:16px;line-height:1.4;font-weight:500;color:var(--green)}
-.stories .card h4{margin-top:22px!important;font-size:24px!important;line-height:1.2!important;font-weight:400!important}
-.stories .card .st{margin-top:10px!important;font-size:16.5px!important;line-height:1.5!important;color:var(--muted)!important}
-.stories .card .go{margin-top:auto!important;padding-top:26px;font-size:15px!important;font-weight:600!important;letter-spacing:0!important;text-transform:none!important;color:var(--green)!important}
+.stories .card h4{margin-top:12px!important;font-size:27px!important;line-height:1.16!important;font-weight:400!important;text-wrap:balance}
+.stories .card .st{position:relative;margin-top:18px!important;padding-left:22px;font-size:16.5px!important;line-height:1.45!important;font-weight:600;color:var(--green)!important}
+.stories .card .st::before{content:&quot;&quot;;position:absolute;left:2px;top:8px;width:8px;height:8px;border-radius:50%;background:var(--lime);box-shadow:0 0 0 4px rgba(199,231,56,.25)}
+.stories .card .go{margin-top:auto!important;padding-top:28px;font-size:15px!important;font-weight:600!important;letter-spacing:0!important;text-transform:none!important;color:var(--green)!important}
 .stories .head .lead{max-width:480px}
-@media (max-width:980px){.stories .card .kp b{font-size:52px}}
 @media (max-width:640px){
   .stories .card{padding:14px 14px 22px!important}
   .stories .card&gt;*:not(.im){margin-left:6px;margin-right:6px}
   .stories .card .by{margin-top:20px!important}
-  .stories .card .kp b{font-size:46px}
-  .stories .card h4{margin-top:18px!important;font-size:22px!important}
-  .stories .card .go{padding-top:20px}
+  .stories .card h4{font-size:23px!important}
+  .stories .card .go{padding-top:22px}
 }
 &lt;/style&gt;
 &lt;script&gt;document.documentElement.classList.add(&#x27;js&#x27;);&lt;/script&gt;
@@ -2765,25 +2761,22 @@ html{background:#fff!important}
       &lt;a class=&quot;card&quot; href=&quot;https://www.meetdandy.com/customer-stories/dca-hub-and-insights/&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;
         &lt;div class=&quot;im&quot;&gt;&lt;img src=&quot;https://images.prismic.io/dandy/3gOTveB733kf5p6e_DCACaseStudy_Landing-Page_1296x880_042026.jpg?auto=format,compress&amp;w=900&quot; alt=&quot;Dental Care Alliance&quot; loading=&quot;lazy&quot;&gt;&lt;/div&gt;
         &lt;span class=&quot;by&quot;&gt;Dental Care Alliance&lt;/span&gt;
-        &lt;div class=&quot;kp&quot;&gt;&lt;b&gt;403&lt;/b&gt;&lt;span&gt;lab suppliers before Dandy&lt;/span&gt;&lt;/div&gt;
-        &lt;h4&gt;One view of lab performance for the whole network.&lt;/h4&gt;
-        &lt;p class=&quot;st&quot;&gt;Rolled out in six months.&lt;/p&gt;
+        &lt;h4&gt;From 403 lab suppliers to one view of lab performance.&lt;/h4&gt;
+        &lt;p class=&quot;st&quot;&gt;Rolled out in six months&lt;/p&gt;
         &lt;span class=&quot;go&quot;&gt;Read the story &lt;span class=&quot;arrow&quot;&gt;→&lt;/span&gt;&lt;/span&gt;
       &lt;/a&gt;
       &lt;a class=&quot;card&quot; href=&quot;https://www.meetdandy.com/customer-stories/dca-digital-dentures/&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;
         &lt;div class=&quot;im&quot;&gt;&lt;img src=&quot;https://images.prismic.io/dandy/EKojGVtAKnqGfwKQ_DCACaseStudy_Landing-Page_648x440_052026.webp?auto=format,compress&amp;w=900&quot; alt=&quot;Dental Care Alliance digital dentures&quot; loading=&quot;lazy&quot;&gt;&lt;/div&gt;
         &lt;span class=&quot;by&quot;&gt;Dental Care Alliance&lt;/span&gt;
-        &lt;div class=&quot;kp&quot;&gt;&lt;b&gt;2–3&lt;/b&gt;&lt;span&gt;appointments per denture, down from 4–6&lt;/span&gt;&lt;/div&gt;
         &lt;h4&gt;Unlocking digital dentures at scale.&lt;/h4&gt;
-        &lt;p class=&quot;st&quot;&gt;Adoption led by providers across the network.&lt;/p&gt;
+        &lt;p class=&quot;st&quot;&gt;2–3 appointments per denture, down from 4–6&lt;/p&gt;
         &lt;span class=&quot;go&quot;&gt;Read the story &lt;span class=&quot;arrow&quot;&gt;→&lt;/span&gt;&lt;/span&gt;
       &lt;/a&gt;
       &lt;a class=&quot;card&quot; href=&quot;https://www.meetdandy.com/learning-center/case-studies/growth-case-studies/how-apex-dental-partners-transformed-lab-consolidation-into-revenue-growth-download/&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;
         &lt;div class=&quot;im&quot;&gt;&lt;img src=&quot;https://images.prismic.io/dandy/sTgKJdx1GBLRONvg_Landing-Page-648x440-2.png?auto=format,compress&amp;w=900&quot; alt=&quot;Apex Dental Partners case study&quot; loading=&quot;lazy&quot;&gt;&lt;/div&gt;
         &lt;span class=&quot;by&quot;&gt;Apex Dental Partners&lt;/span&gt;
-        &lt;div class=&quot;kp&quot;&gt;&lt;b&gt;10&lt;/b&gt;&lt;span&gt;lab relationships, down from 100+&lt;/span&gt;&lt;/div&gt;
-        &lt;h4&gt;Lab consolidation that became revenue growth.&lt;/h4&gt;
-        &lt;p class=&quot;st&quot;&gt;Denture appointments cut in half.&lt;/p&gt;
+        &lt;h4&gt;From 100+ lab relationships to a focused portfolio of 10.&lt;/h4&gt;
+        &lt;p class=&quot;st&quot;&gt;Denture appointments cut in half&lt;/p&gt;
         &lt;span class=&quot;go&quot;&gt;Get the case study &lt;span class=&quot;arrow&quot;&gt;→&lt;/span&gt;&lt;/span&gt;
       &lt;/a&gt;
     &lt;/div&gt;
