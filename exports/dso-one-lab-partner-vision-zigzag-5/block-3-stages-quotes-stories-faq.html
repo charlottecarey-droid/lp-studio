@@ -975,7 +975,10 @@ html{background:#fff!important}
 @media (max-width:640px){.stories{padding-top:64px!important}}
 
 /* v5: Briefing Room and proof — one featured research card and two customer results */
-.stories .head .link{display:inline-flex;margin-top:22px}
+.stories .head{grid-template-columns:1fr auto!important}
+.stories .head .lead{max-width:620px;margin:18px 0 0}
+.stories .head .link{display:inline-flex;justify-self:end;margin-bottom:6px}
+@media (max-width:980px){.stories .head{grid-template-columns:1fr!important}.stories .head .link{justify-self:start;margin:0}}
 .stories .cards.br{grid-template-columns:1.45fr 1fr 1fr}
 .stories .cards.br .im{aspect-ratio:auto;height:260px}
 .stories .card .im.cover{position:relative;background:#001E19}
@@ -1077,11 +1080,11 @@ html{background:#fff!important}
 <section class="stories" id="results">
   <div class="wrap">
     <div class="head reveal">
-      <h2>The DSO Briefing Room</h2>
       <div>
+        <h2>The DSO Briefing Room</h2>
         <p class="lead">Conversations with DSO leaders, and the results two groups measured after consolidating their labs.</p>
-        <a class="link" href="https://partners.meetdandy.com/dso-briefing-room" target="_blank" rel="noopener">Open the Briefing Room <span class="arrow">→</span></a>
       </div>
+      <a class="link" href="https://partners.meetdandy.com/dso-briefing-room" target="_blank" rel="noopener">Open the Briefing Room <span class="arrow">→</span></a>
     </div>
     <div class="cards br reveal">
       <a class="card feat" href="https://partners.meetdandy.com/dso-briefing-room" target="_blank" rel="noopener">

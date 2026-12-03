@@ -2771,7 +2771,10 @@ html{background:#fff!important}
 @media (max-width:640px){.stories{padding-top:64px!important}}
 
 /* v5: Briefing Room and proof — one featured research card and two customer results */
-.stories .head .link{display:inline-flex;margin-top:22px}
+.stories .head{grid-template-columns:1fr auto!important}
+.stories .head .lead{max-width:620px;margin:18px 0 0}
+.stories .head .link{display:inline-flex;justify-self:end;margin-bottom:6px}
+@media (max-width:980px){.stories .head{grid-template-columns:1fr!important}.stories .head .link{justify-self:start;margin:0}}
 .stories .cards.br{grid-template-columns:1.45fr 1fr 1fr}
 .stories .cards.br .im{aspect-ratio:auto;height:260px}
 .stories .card .im.cover{position:relative;background:#001E19}
@@ -2873,11 +2876,11 @@ html{background:#fff!important}
 &lt;section class=&quot;stories&quot; id=&quot;results&quot;&gt;
   &lt;div class=&quot;wrap&quot;&gt;
     &lt;div class=&quot;head reveal&quot;&gt;
-      &lt;h2&gt;The DSO Briefing Room&lt;/h2&gt;
       &lt;div&gt;
+        &lt;h2&gt;The DSO Briefing Room&lt;/h2&gt;
         &lt;p class=&quot;lead&quot;&gt;Conversations with DSO leaders, and the results two groups measured after consolidating their labs.&lt;/p&gt;
-        &lt;a class=&quot;link&quot; href=&quot;https://partners.meetdandy.com/dso-briefing-room&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;Open the Briefing Room &lt;span class=&quot;arrow&quot;&gt;→&lt;/span&gt;&lt;/a&gt;
       &lt;/div&gt;
+      &lt;a class=&quot;link&quot; href=&quot;https://partners.meetdandy.com/dso-briefing-room&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;Open the Briefing Room &lt;span class=&quot;arrow&quot;&gt;→&lt;/span&gt;&lt;/a&gt;
     &lt;/div&gt;
     &lt;div class=&quot;cards br reveal&quot;&gt;
       &lt;a class=&quot;card feat&quot; href=&quot;https://partners.meetdandy.com/dso-briefing-room&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;
