@@ -932,6 +932,62 @@ html{background:#fff!important}
 #start>.wrap::before{content:"";display:block;height:1px;margin-bottom:88px;background:var(--line)}
 @media (max-width:980px){#start>.wrap::before{margin-bottom:64px}}
 @media (max-width:640px){#start>.wrap::before{margin-bottom:48px}}
+
+/* testimonial carousel, matched to meetdandy.com/solutions/dso: dark band, mint cards that scroll sideways, previous/next pills */
+.tq{padding:40px 0!important;margin:0;overflow:hidden;background:#001E19!important;font-size:16px;line-height:24px}
+.tq-head{width:100%;margin:0 auto;padding:0 30px}
+.tq-eye{margin:0 0 16px;font-size:14px;font-weight:500;line-height:18px;letter-spacing:.1em;text-transform:uppercase;color:#C7E738}
+.tq h2{margin:0;font-family:var(--display);font-weight:400;font-size:34px!important;line-height:1!important;letter-spacing:normal!important;color:#fff;text-align:left;max-width:none}
+.tq-sub{margin:24px 0 0;font-size:16px;line-height:1.5;color:rgba(255,255,255,.8)}
+.tq-body{margin-top:48px}
+.tq-col{display:flex;flex-direction:column;gap:32px;width:100%}
+.tq-track{display:flex;gap:12px;margin:-48px 0;padding:48px 30px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-left:30px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tq-track::-webkit-scrollbar{display:none}
+.tq-card{display:flex;flex-direction:column;flex:none;width:336px;overflow:hidden;border-radius:6px;background:#E2ECE2;scroll-snap-align:start}
+.tq-in{display:flex;flex:1;flex-direction:column;justify-content:space-between;gap:63px;min-width:0;padding:24px}
+.tq-q{margin:0;font-family:var(--display);font-size:24px;line-height:1.186;letter-spacing:normal;color:#003A30}
+.tq-by{margin:0;font-size:16px;font-weight:500;font-style:italic;line-height:18px;text-transform:uppercase;color:#003A30}
+.tq-nav{display:flex;justify-content:center;width:100%;padding-left:30px}
+.tq-nav>div{display:flex;gap:18px;width:100%}
+.tq-nav button{display:flex;align-items:center;width:73.5px;height:36px;padding:0 12px;border:0;border-radius:999px;background:#003A30;color:#C7E738;cursor:pointer;transition:background-color .2s ease,color .2s ease}
+.tq-nav button:hover{background:#002720}
+.tq-nav button[disabled]{background:#CACCCD;color:#003A30;cursor:not-allowed}
+.tq-nav svg{flex:none;width:18px;height:18px}
+.tq-prev{justify-content:flex-start}.tq-prev svg{transform:rotate(180deg)}
+.tq-next{justify-content:flex-end}
+@media (min-width:768px){
+  .tq-head{max-width:720px;padding:0 10px}
+  .tq-col{gap:48px}
+  .tq-track{gap:10px;padding-left:calc(50% - 350px);scroll-padding-left:calc(50% - 350px)}
+  .tq-nav{padding-left:calc(50% - 350px)}
+}
+@media (min-width:992px){
+  .tq-head{max-width:960px}
+  .tq-track{padding-left:calc(50% - 470px);scroll-padding-left:calc(50% - 470px)}
+  .tq-nav{padding-left:calc(50% - 470px)}
+}
+@media (min-width:1024px){
+  .tq{padding:96px 0!important}
+  .tq-eye{line-height:24px}
+  .tq h2{font-size:56px!important}
+  .tq-track{padding-right:0}
+  .tq-card{flex-direction:row;width:1080px}
+  .tq-q{font-size:32px}
+}
+@media (min-width:1200px){
+  .tq-head{max-width:1160px}
+  .tq-track{padding-left:calc(50% - 570px);scroll-padding-left:calc(50% - 570px)}
+  .tq-nav{padding-left:calc(50% - 570px)}
+}
+@media (min-width:1400px){
+  .tq-head{max-width:1340px}
+  .tq-track{padding-left:calc(50% - 660px);scroll-padding-left:calc(50% - 660px)}
+  .tq-nav{padding-left:calc(50% - 660px)}
+}
+/* the case studies start on white again after the dark band, so they get their own top space */
+.stories{padding-top:140px!important}
+@media (max-width:980px){.stories{padding-top:96px!important}}
+@media (max-width:640px){.stories{padding-top:64px!important}}
 </style>
 <script>document.documentElement.classList.add('js');</script>
 </head>
@@ -992,28 +1048,24 @@ html{background:#fff!important}
   </div>
 </section>
 
-<section class="quotes" id="quotes">
-  <div class="wrap">
-    <div class="qcard reveal">
-      <div class="qs" id="qs">
-        <div class="q on">
-          <p class="words">“Dandy values education, technology, and people. That's what makes them a true partner and not just another lab.”</p>
-          <p class="wby"><b>Dr. Layla Lohmann</b>, Founder and Clinical Director, Apex Dental Partners</p>
-        </div>
-        <div class="q" aria-hidden="true">
-          <p class="words">“Dandy is the easiest pathway to lab consolidation without forcing doctors to switch.”</p>
-          <p class="wby"><b>Dr. Michael Fooshée</b>, Chief Clinical Operations Officer, Apex Dental Partners</p>
-        </div>
-        <div class="q" aria-hidden="true">
-          <p class="words">“The training you guys give is incredible. The onboarding has been incredible. The whole experience has been incredible.”</p>
-          <p class="wby"><b>Dr. Trey Mueller</b>, Chief Clinical Officer, Dental Care Alliance</p>
-        </div>
-        <div class="q" aria-hidden="true">
-          <p class="words">“You can go onto the Dandy Hub and it has all of your metrics, your KPIs, your remakes, all your offices. Nobody else has that.”</p>
-          <p class="wby"><b>Dan Gast</b>, VP of Procurement, Dental Care Alliance</p>
-        </div>
+<section class="tq" id="quotes">
+  <div class="tq-head">
+    <p class="tq-eye">TESTIMONIALS</p>
+    <h2>Don’t just take our word for it.</h2>
+    <p class="tq-sub">See why leading DSOs choose to partner with Dandy.</p>
+  </div>
+  <div class="tq-body">
+    <div class="tq-col">
+      <div class="tq-track" id="tqTrack">
+        <div class="tq-card"><div class="tq-in"><p class="tq-q">“Dandy values education, technology, and people. That's what makes them a true partner and not just another lab.”</p><p class="tq-by">Dr. Layla Lohmann, Founder and Clinical Director, Apex Dental Partners</p></div></div>
+        <div class="tq-card"><div class="tq-in"><p class="tq-q">“Dandy is the easiest pathway to lab consolidation without forcing doctors to switch.”</p><p class="tq-by">Dr. Michael Fooshée, Chief Clinical Operations Officer, Apex Dental Partners</p></div></div>
+        <div class="tq-card"><div class="tq-in"><p class="tq-q">“The training you guys give is incredible. The onboarding has been incredible. The whole experience has been incredible.”</p><p class="tq-by">Dr. Trey Mueller, Chief Clinical Officer, Dental Care Alliance</p></div></div>
+        <div class="tq-card"><div class="tq-in"><p class="tq-q">“You can go onto the Dandy Hub and it has all of your metrics, your KPIs, your remakes, all your offices. Nobody else has that.”</p><p class="tq-by">Dan Gast, VP of Procurement, Dental Care Alliance</p></div></div>
       </div>
-      <div class="qdots" id="qdots" role="tablist" aria-label="Customer quotes"></div>
+      <div class="tq-nav"><div>
+        <button type="button" class="tq-prev" id="tqPrev" aria-label="Previous" disabled><svg aria-hidden="true" fill="none" viewBox="0 0 18 18"><path d="M2.81 9H14.27M10.13 3.94L15.19 9L10.13 14.06" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.125"></path></svg></button>
+        <button type="button" class="tq-next" id="tqNext" aria-label="Next"><svg aria-hidden="true" fill="none" viewBox="0 0 18 18"><path d="M2.81 9H14.27M10.13 3.94L15.19 9L10.13 14.06" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.125"></path></svg></button>
+      </div></div>
     </div>
   </div>
 </section>
@@ -1158,15 +1210,6 @@ html{background:#fff!important}
 <script>(function(){if(window.innerWidth<=640){[].forEach.call(document.querySelectorAll('.faq details[open]'),function(d){d.removeAttribute('open');});}})();</script>
 <script>(function(){var a=document.getElementById('arch');if(!a)return;var ps=[].slice.call(a.querySelectorAll('.apanel')),tb=a.querySelectorAll('.atabs button');if(ps.length<2)return;var sw=document.createElement('div');sw.className='aswipe';ps[0].parentNode.insertBefore(sw,ps[0]);ps.forEach(function(p,i){sw.appendChild(p);var al=p.querySelector('.al');if(al&&tb[i]){var s=document.createElement('span');s.className='astage';s.appendChild(document.createTextNode(tb[i].textContent));var e=document.createElement('em');e.textContent=(i+1)+' of '+ps.length;s.appendChild(e);al.insertBefore(s,al.firstChild);}});var arrow=function(flip){return '<svg viewBox="0 0 26 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"'+(flip?' style="transform:scaleX(-1)"':'')+'><path d="M1 7h23M18.5 1.5 24 7l-5.5 5.5"/></svg>';};var nav=document.createElement('div');nav.className='anav';nav.innerHTML='<button type="button" class="aprev" aria-label="Previous stage">'+arrow(true)+'</button><span class="adots">'+ps.map(function(){return '<i></i>';}).join('')+'</span><button type="button" class="anext" aria-label="Next stage">'+arrow(false)+'</button>';a.insertBefore(nav,sw);var dots=nav.querySelectorAll('.adots i'),prev=nav.querySelector('.aprev'),next=nav.querySelector('.anext'),cur=-1;function idx(){var x=sw.scrollLeft,b=0,d=1e9;ps.forEach(function(p,i){var v=Math.abs(p.offsetLeft-ps[0].offsetLeft-x);if(v<d){d=v;b=i;}});if(sw.scrollLeft>=sw.scrollWidth-sw.clientWidth-4)b=ps.length-1;return b;}function paint(){var i=idx();if(i===cur)return;cur=i;for(var k=0;k<dots.length;k++)dots[k].classList.toggle('on',k===i);prev.disabled=i===0;next.disabled=i===ps.length-1;}var want=-1,wt=0;function go(d){var i=Math.max(0,Math.min(ps.length-1,(want<0?idx():want)+d));want=i;clearTimeout(wt);wt=setTimeout(function(){want=-1;},900);sw.scrollTo({left:ps[i].offsetLeft-ps[0].offsetLeft,behavior:'smooth'});}var tick=0;sw.addEventListener('scroll',function(){if(tick)return;tick=requestAnimationFrame(function(){tick=0;paint();});},{passive:true});prev.addEventListener('click',function(){go(-1);});next.addEventListener('click',function(){go(1);});paint();})();</script>
 <script>(function(){function fix(){try{parent.postMessage({__lpCustomHtmlHeight:Math.ceil(document.body.getBoundingClientRect().height)},'*');}catch(e){}}function later(){setTimeout(fix,80);setTimeout(fix,450);}document.addEventListener('toggle',later,true);document.addEventListener('click',function(e){if(e.target&&e.target.closest&&e.target.closest('.atabs'))later();},true);window.addEventListener('resize',later);})();</script>
-<script>
-(function(){var qs=document.getElementById('qs'),dw=document.getElementById('qdots');if(!qs||!dw)return;var q=qs.querySelectorAll('.q'),i=0,t=null,seen=false,hold=false,EVERY=8000;
-var still=window.matchMedia&&window.matchMedia('(prefers-reduced-motion:reduce)').matches;
-var d=[].map.call(q,function(_,k){var b=document.createElement('button');b.type='button';b.className='qd'+(k?'':' on');b.setAttribute('aria-label','Show quote '+(k+1)+' of '+q.length);b.addEventListener('click',function(){show(k);arm();});dw.appendChild(b);return b;});
-function show(k){if(k===i)return;q[i].classList.remove('on');q[i].setAttribute('aria-hidden','true');d[i].classList.remove('on');i=k;q[i].classList.add('on');q[i].removeAttribute('aria-hidden');d[i].classList.add('on');}
-function arm(){clearInterval(t);t=null;if(still||!seen||hold)return;t=setInterval(function(){show((i+1)%q.length);},EVERY);}
-qs.addEventListener('mouseenter',function(){hold=true;arm();});qs.addEventListener('mouseleave',function(){hold=false;arm();});
-if('IntersectionObserver' in window){new IntersectionObserver(function(e){seen=e[0].isIntersecting;arm();},{threshold:.4}).observe(qs);}else{seen=true;arm();}
-})();
-</script>
+<script>(function(){var t=document.getElementById('tqTrack'),p=document.getElementById('tqPrev'),n=document.getElementById('tqNext');if(!t||!p||!n)return;var c=t.children;function step(){return c.length>1?c[1].offsetLeft-c[0].offsetLeft:t.clientWidth;}function upd(){p.disabled=t.scrollLeft<=2;n.disabled=t.scrollLeft>=t.scrollWidth-t.clientWidth-2||Math.round(t.scrollLeft/step())>=c.length-1;}function go(d){var i=Math.round(t.scrollLeft/step())+d;i=Math.max(0,Math.min(c.length-1,i));try{t.scrollTo({left:i*step(),behavior:'smooth'});}catch(_){t.scrollLeft=i*step();}}p.addEventListener('click',function(){go(-1);});n.addEventListener('click',function(){go(1);});var k=0;t.addEventListener('scroll',function(){if(k)return;k=requestAnimationFrame(function(){k=0;upd();});},{passive:true});window.addEventListener('resize',upd);upd();})();</script>
 </body>
 </html>
