@@ -127,14 +127,25 @@ describe("gift-picker — one card per gift", () => {
   });
 });
 
-describe("gift-form — one short step on a cream card", () => {
-  it("shows the gift names, the address fields and the submit button together, with no steps", () => {
-    const html = render(BlockGiftForm as never, { ...defaultsFor("gift-form"), options: ["Alpha", "Beta"] }, true);
+describe("gift-form — pick the gift, then the shipping details", () => {
+  it("opens on step 1: the gifts and a Next button, with no address fields or submit yet", () => {
+    for (const layout of ["classic", "atelier"]) {
+      const html = render(BlockGiftForm as never, { ...defaultsFor("gift-form"), layout, options: ["Alpha", "Beta"] }, true);
+      expect(html).toContain('data-gift-form="two-step"');
+      expect(html).toContain('data-gift-step="1"');
+      expect(html).toContain("Step 1 of 2");
+      expect(html.match(/data-gift-choice=/g)).toHaveLength(2);
+      expect(html).toContain('data-gift-next="true"');
+      expect(html).not.toContain("Send my gift");
+      expect(html).not.toMatch(/id="(gift|atl)-(firstName|address|city|phone)"/);
+    }
+  });
+
+  it("a page with one gift and no size has nothing to choose, so it is one step with every field", () => {
+    const html = render(BlockGiftForm as never, { ...defaultsFor("gift-form"), options: ["Alpha"] }, true);
     expect(html).toContain('data-gift-form="short"');
-    expect(html).not.toContain("Step 1 of 3");
-    expect(html.match(/data-gift-choice=/g)).toHaveLength(2);
+    expect(html).not.toContain("Step 1 of 2");
     expect(html).toContain("Send my gift");
-    expect(html).toContain('type="submit"');
     for (const id of ["gift-firstName", "gift-email", "gift-address", "gift-address2", "gift-city", "gift-state", "gift-zip", "gift-phone", "gift-notes"]) expect(html).toContain(`id="${id}"`);
     for (const gone of ["gift-company", "gift-role"]) expect(html).not.toContain(`id="${gone}"`);
   });
@@ -250,7 +261,7 @@ describe("Atelier layout — light luxury variant of every gift block", () => {
     expect(html).toContain("selection");
   });
 
-  it("form: selection summary with the chosen gift and summary lines, one short step with a submit button", () => {
+  it("form: selection summary with the chosen gift and summary lines, opening on the gift step", () => {
     registerGiftOptions(["Alpha", "Beta"], { Alpha: { imageUrl: "/images/alpha.webp", caption: "The alpha one." } });
     selectGift("Alpha");
     const html = render(BlockGiftForm as never, { ...defaultsFor("gift-form"), layout: "atelier" });
@@ -299,9 +310,24 @@ describe("gift-note — greeting, rep line and calendar link (both layouts)", ()
     expect(html).toContain("Hi Gilberto,");
     expect(html).toContain("Dan MacAdam");
     expect(html).toContain("Strat AE");
-    expect(html).toMatch(/<img[^>]*src="\/images\/dan\.webp"/);
+    // The headshot is the card's big photo, once; never a small circle by the name.
+    expect(html.match(/src="\/images\/dan\.webp"/g)).toHaveLength(1);
+    expect(html).toMatch(/<img[^>]*src="\/images\/dan\.webp"[^>]*alt="Dan MacAdam"[^>]*class="h-full w-full object-cover"|<img[^>]*class="h-full w-full object-cover"[^>]*src="\/images\/dan\.webp"/);
+    expect(html).not.toContain("h-11 w-11 rounded-full object-cover");
     expect(html).toMatch(/<a[^>]*href="https:\/\/example\.chilipiper\.com\/me\/dan"[^>]*target="_blank"/);
     expect(html).toContain("Grab time with Dan");
+  });
+
+  it("the rep's headshot wins the big photo over the card's own picture; an unfilled token does not", async () => {
+    const { notePhotoOf } = await import("./gift/note-store");
+    expect(notePhotoOf({ repPhotoUrl: "/rep.webp", imageUrl: "/template.webp", signature: "Dan" })).toEqual({ src: "/rep.webp", alt: "Dan" });
+    expect(notePhotoOf({ repPhotoUrl: "{{rep_photo}}", imageUrl: "/template.webp", imageAlt: "Team" })).toEqual({ src: "/template.webp", alt: "Team" });
+    expect(notePhotoOf({ repPhotoUrl: "", imageUrl: "" }).src).toBe("");
+    for (const layout of ["classic", "atelier"]) {
+      const html = render(BlockGiftNote as never, { ...defaultsFor("gift-note"), layout, repPhotoUrl: "/rep.webp", imageUrl: "/template.webp" }, true);
+      expect(html).toContain('src="/rep.webp"');
+      expect(html).not.toContain("/template.webp");
+    }
   });
 
   it("keeps paragraph breaks in the note body", () => {

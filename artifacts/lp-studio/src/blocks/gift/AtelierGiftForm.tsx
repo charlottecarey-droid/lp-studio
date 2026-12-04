@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
  * gift-form, layout "atelier": a quiet checkout. Centred serif header, then
  * one ivory panel split in two — "Your selection" on the left (the chosen
  * gift's photo or a ribboned box, its name and the delivery lines, like an
- * order summary) and one short step on the right with underline-only fields
+ * order summary) and the two-step form on the right with underline-only fields
  * and a solid Send.
  * Same state + submission as the Classic layout (useGiftForm).
  */
@@ -184,16 +184,44 @@ export function AtelierGiftForm({ props, brand, pageId, variantId, onFieldChange
             ) : f.status === "success" ? (
               <AtelierSuccess palette={pal} headline={props.successHeadline || "It's on its way."} message={props.successMessage || ""} gift={f.gift} />
             ) : (
-              <form onSubmit={(e) => void f.submit(e)} noValidate data-gift-form="short" className="flex flex-col gap-7">
-                {giftFields}
-                {detailFields}
+              <form
+                onSubmit={(e) => { if (f.twoStep && f.step === 1) { e.preventDefault(); f.next(); } else void f.submit(e); }}
+                noValidate
+                data-gift-form={f.twoStep ? "two-step" : "short"}
+                data-gift-step={f.step}
+                className="flex flex-col gap-7"
+              >
+                {f.twoStep && (
+                  <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[11px] font-medium uppercase tracking-[0.26em]" style={{ color: pal.muted }} aria-live="polite">
+                    <span>Step {f.step} of 2</span>
+                    <span style={{ color: pal.ink }}>{f.step === 1 ? "Choose your gift" : "Where should we send it?"}</span>
+                  </p>
+                )}
+
+                {f.step === 1 ? giftFields : (
+                  <>
+                    {!f.twoStep && giftFields}
+                    {detailFields}
+                  </>
+                )}
 
                 {f.status === "error" && <p className="text-[13px]" style={{ color: "#9A3A2E" }}>Something went wrong sending that. Please try again.</p>}
 
-                <button type="submit" disabled={f.status === "loading"} className={cn(ATELIER_BUTTON_CLASS, "disabled:opacity-70 sm:min-w-[220px] sm:self-end")} style={{ background: pal.button, color: pal.onButton }}>
-                  {f.status === "loading" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
-                  <InlineText as="span" value={props.submitText || "Send my gift"} onUpdate={field("submitText")} />
-                </button>
+                {f.step === 1 ? (
+                  <button type="submit" data-gift-next="true" className={cn(ATELIER_BUTTON_CLASS, "sm:min-w-[220px] sm:self-end")} style={{ background: pal.button, color: pal.onButton }}>
+                    Next: shipping details
+                  </button>
+                ) : (
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    {f.twoStep ? (
+                      <button type="button" onClick={f.back} disabled={f.status === "loading"} className="text-[13px] underline underline-offset-4 disabled:opacity-60" style={{ color: pal.muted }}>Back to gifts</button>
+                    ) : <span />}
+                    <button type="submit" disabled={f.status === "loading"} className={cn(ATELIER_BUTTON_CLASS, "disabled:opacity-70 sm:min-w-[220px]")} style={{ background: pal.button, color: pal.onButton }}>
+                      {f.status === "loading" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : null}
+                      <InlineText as="span" value={props.submitText || "Send my gift"} onUpdate={field("submitText")} />
+                    </button>
+                  </div>
+                )}
 
                 {(props.consentText || isEditor) && (
                   <p className="text-[11px] leading-relaxed" style={{ color: pal.faint }}>

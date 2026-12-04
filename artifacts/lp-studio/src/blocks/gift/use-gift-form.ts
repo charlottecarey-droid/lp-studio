@@ -29,13 +29,14 @@ export type GiftFormStatus = "idle" | "loading" | "success" | "error";
 
 const REQUIRED = ["gift", "firstName", "lastName", "email", "address", "city", "state", "zip"];
 
-/** Older pages still say "Three quick steps." in the form's intro; the form is one short step now. */
+/** Older pages still say "Three quick steps." in the form's intro; the form is two short steps now. */
 export function shortFormCopy(s: string | undefined): string {
   return (s ?? "").replace(/\s*three quick steps\.\s*/i, " ").trim();
 }
 
 /**
- * State, validation and submission for the one-step gift form, shared by
+ * State, validation and submission for the gift form (pick the gift, then
+ * say where to send it), shared by
  * both layouts (Classic and Atelier) so they capture leads identically:
  * label-keyed fields + UTM attribution POSTed to /api/lp/leads.
  */
@@ -152,16 +153,29 @@ export function useGiftForm(props: GiftFormBlockProps, opts: { pageId?: number; 
   const [identityOpen, setIdentityOpen] = useState(false);
   const showIdentity = !identityKnown || identityOpen;
 
+  // Two steps: choose the gift (and size), then say where to send it. A page with a
+  // single gift and no size has nothing to choose, so it opens straight on the details.
+  const twoStep = options.length !== 1 || askSize;
+  const [stepNo, setStepNo] = useState<1 | 2>(1);
+  const step: 1 | 2 = twoStep ? stepNo : 2;
+  const next = () => {
+    // The builder can step through without picking, so both steps can be edited.
+    if (!isEditor && !gift.trim()) { setErrors({ gift: "Pick one to continue." }); return; }
+    setStepNo(2);
+  };
+  const back = () => setStepNo(1);
+
   const validate = (): boolean => {
-    const next: Record<string, string> = {};
+    const found: Record<string, string> = {};
     for (const key of REQUIRED) {
       const v = key === "gift" ? gift : (values[key] ?? "");
-      if (!v.trim()) next[key] = key === "gift" ? "Pick one to continue." : "Required";
+      if (!v.trim()) found[key] = key === "gift" ? "Pick one to continue." : "Required";
     }
-    if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) next.email = "Enter a valid email address.";
-    if (next.firstName || next.lastName || next.email) setIdentityOpen(true);
-    setErrors(next);
-    return Object.keys(next).length === 0;
+    if (values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) found.email = "Enter a valid email address.";
+    if (found.firstName || found.lastName || found.email) setIdentityOpen(true);
+    if (found.gift) setStepNo(1);
+    setErrors(found);
+    return Object.keys(found).length === 0;
   };
 
   const submit = async (e?: React.FormEvent) => {
@@ -214,6 +228,7 @@ export function useGiftForm(props: GiftFormBlockProps, opts: { pageId?: number; 
           if (info.error === "gift_sold_out") {
             setSoldOut([...getGiftSelection().soldOut, info.gift ?? gift]);
             setErrors({ gift: "That gift was just claimed. Please pick another." });
+            setStepNo(1);
             setStatus("idle");
             return;
           }
@@ -229,5 +244,5 @@ export function useGiftForm(props: GiftFormBlockProps, opts: { pageId?: number; 
     }
   };
 
-  return { options, details, sizes, askSize, values, errors, status, gift, set, chooseGift, submit, shipped, ordered, allSoldOut, identityKnown, showIdentity, editIdentity: () => setIdentityOpen(true) };
+  return { options, details, sizes, askSize, values, errors, status, gift, set, chooseGift, submit, shipped, ordered, allSoldOut, identityKnown, showIdentity, editIdentity: () => setIdentityOpen(true), twoStep, step, next, back };
 }

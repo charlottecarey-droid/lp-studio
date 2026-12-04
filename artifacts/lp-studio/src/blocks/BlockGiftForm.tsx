@@ -13,7 +13,7 @@ import type { GiftLayout } from "./gift/atelier-theme";
 /* ----------------------------------------------------------------------------
  * Gift Form — type "gift-form"
  *
- * The claim form of the holiday gift page, one short step on a cream card:
+ * The claim form of the holiday gift page, two short steps on a cream card (gift, then shipping):
  * the gift (radio tiles; names come from the gift picker on the same page, or
  * from `options` here; a page with one gift just names it), an optional size,
  * who it is for (one "Sending to" line when the page was made for one person,
@@ -38,7 +38,7 @@ export interface GiftFormBlockProps {
   /** Size choices; blank = no size question. */
   sizeLabel?: string;
   sizeOptions?: string[];
-  /** No longer asked for (the form is one short step); kept so saved pages still load. */
+  /** No longer asked for (the form is kept short); kept so saved pages still load. */
   askPhone?: boolean;
   askRole?: boolean;
   askCompany?: boolean;
@@ -116,7 +116,7 @@ function ClassicGiftForm({ props, brand, pageId, variantId, onFieldChange }: Pro
   const anim = useAnimInitial();
   const pal = resolveGiftPalette(props, brand);
   const isEditor = !!onFieldChange;
-  const { options, sizes, askSize, values, errors, status, gift, set, chooseGift, submit, shipped, ordered, allSoldOut, identityKnown, showIdentity, editIdentity } = useGiftForm(props, { pageId, variantId, isEditor });
+  const { options, sizes, askSize, values, errors, status, gift, set, chooseGift, submit, shipped, ordered, allSoldOut, identityKnown, showIdentity, editIdentity, twoStep, step, next, back } = useGiftForm(props, { pageId, variantId, isEditor });
   const subheadline = shortFormCopy(props.subheadline);
 
   const field = (key: keyof GiftFormBlockProps) =>
@@ -257,18 +257,55 @@ function ClassicGiftForm({ props, brand, pageId, variantId, onFieldChange }: Pro
           ) : status === "success" ? (
             <SuccessState palette={pal} headline={props.successHeadline || "It's on its way."} message={props.successMessage || ""} gift={gift} reduced={reduced} />
           ) : (
-            <form onSubmit={(e) => void submit(e)} noValidate data-gift-form="short" className="flex flex-col gap-5">
-              {giftFields}
-              {detailFields}
+            <form
+              onSubmit={(e) => { if (twoStep && step === 1) { e.preventDefault(); next(); } else void submit(e); }}
+              noValidate
+              data-gift-form={twoStep ? "two-step" : "short"}
+              data-gift-step={step}
+              className="flex flex-col gap-5"
+            >
+              {twoStep && (
+                <p className="flex items-center gap-3 text-[10px] font-semibold uppercase tracking-[0.22em]" style={{ color: pal.creamMuted }} aria-live="polite">
+                  <span>Step {step} of 2</span>
+                  <span aria-hidden="true" className="flex gap-1.5">
+                    {[1, 2].map((n) => <span key={n} className="h-1 w-8 rounded-full" style={{ background: n <= step ? pal.accent : pal.creamLine }} />)}
+                  </span>
+                  <span style={{ color: pal.creamInk }}>{step === 1 ? "Choose your gift" : "Where should we send it?"}</span>
+                </p>
+              )}
+
+              {step === 1 ? giftFields : (
+                <>
+                  {twoStep ? (
+                    <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[14px]" data-gift-chosen={gift} style={{ color: pal.creamInk }}>
+                      <span className="text-[10px] font-semibold uppercase tracking-[0.22em]" style={{ color: pal.creamMuted }}>Your gift</span>
+                      <span className="font-medium">{gift || "Not chosen yet"}{askSize && values.size ? `, ${values.size}` : ""}</span>
+                      <button type="button" onClick={back} className="text-[13px] underline underline-offset-2" style={{ color: pal.creamMuted }}>Change</button>
+                    </p>
+                  ) : giftFields}
+                  {detailFields}
+                </>
+              )}
 
               {status === "error" && (
                 <p className="rounded-xl px-4 py-3 text-[13px]" style={{ background: "#FBE9E9", color: "#8A2B2B" }}>Something went wrong sending that. Please try again.</p>
               )}
 
-              <button type="submit" disabled={status === "loading"} className={cn(INVITE_PILL_CLASS, "!min-h-[48px] disabled:opacity-70 sm:min-w-[180px] sm:self-end")} style={pillStyle(pal)}>
-                {status === "loading" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Gift className="h-4 w-4" aria-hidden />}
-                <InlineText as="span" value={props.submitText || "Send my gift"} onUpdate={field("submitText")} />
-              </button>
+              {step === 1 ? (
+                <button type="submit" data-gift-next="true" className={cn(INVITE_PILL_CLASS, "!min-h-[48px] sm:min-w-[180px] sm:self-end")} style={pillStyle(pal)}>
+                  Next: shipping details
+                </button>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  {twoStep ? (
+                    <button type="button" onClick={back} disabled={status === "loading"} className="text-[14px] underline underline-offset-4 disabled:opacity-60" style={{ color: pal.creamMuted }}>Back</button>
+                  ) : <span />}
+                  <button type="submit" disabled={status === "loading"} className={cn(INVITE_PILL_CLASS, "!min-h-[48px] disabled:opacity-70 sm:min-w-[180px]")} style={pillStyle(pal)}>
+                    {status === "loading" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Gift className="h-4 w-4" aria-hidden />}
+                    <InlineText as="span" value={props.submitText || "Send my gift"} onUpdate={field("submitText")} />
+                  </button>
+                </div>
+              )}
 
               {(props.consentText || isEditor) && (
                 <p className="text-[11px] leading-relaxed" style={{ color: pal.creamMuted }}>
