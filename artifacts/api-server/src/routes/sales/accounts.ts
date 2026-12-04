@@ -23,6 +23,12 @@ import {
 } from "../../lib/sales/account-search";
 
 import { syncAccountsFromSheet } from "../../lib/accountSheetSync";
+import {
+  findDuplicateGroups,
+  mergedAccountFields,
+  dismissedIds,
+  type MergeAccount,
+} from "../../lib/sales/account-merge";
 const SHEET_ID_RE = /^[A-Za-z0-9_-]{20,}$/;
 
 const router = Router();
@@ -198,6 +204,174 @@ router.get("/accounts", async (req, res): Promise<void> => {
   }
 });
 
+// ─── Duplicates + merge ──────────────────────────────────────────────────────
+// Registered before "/accounts/:id" so Express doesn't read "duplicates" or
+// "merge" as an :id.
+
+async function loadMergeAccounts(tenantId: number, ids?: number[]): Promise<MergeAccount[]> {
+  const rows = await db
+    .select({
+      account: salesAccountsTable,
+      contactCount: sql<number>`(SELECT COUNT(*)::int FROM sales_contacts sc WHERE sc.account_id = ${salesAccountsTable.id})`,
+    })
+    .from(salesAccountsTable)
+    .where(and(
+      eq(salesAccountsTable.tenantId, tenantId),
+      ids ? inArray(salesAccountsTable.id, ids) : undefined,
+    ));
+  return rows.map((r) => ({ ...r.account, contactCount: r.contactCount }));
+}
+
+/** Likely-duplicate accounts, grouped, each with the one we'd keep. */
+router.get("/accounts/duplicates", async (req, res): Promise<void> => {
+  try {
+    const tenantId = getTenantId(req, res); if (tenantId === null) return;
+    const accounts = await loadMergeAccounts(tenantId);
+    const byId = new Map(accounts.map((a) => [a.id, a]));
+    const groups = findDuplicateGroups(accounts).map((g) => ({
+      ...g,
+      accounts: g.accountIds.map((id) => {
+        const a = byId.get(id)!;
+        return {
+          id: a.id, name: a.name, displayName: a.displayName, domain: a.domain,
+          owner: a.owner, salesforceId: a.salesforceId, contactCount: a.contactCount ?? 0,
+          createdAt: a.createdAt,
+        };
+      }),
+    }));
+    res.json({ groups });
+  } catch (err) {
+    console.error("GET /sales/accounts/duplicates error:", err);
+    res.status(500).json({ error: "Failed to look for duplicates" });
+  }
+});
+
+/** "These aren't duplicates": remember it on each account so the group stops being suggested. */
+router.post("/accounts/duplicates/dismiss", async (req, res): Promise<void> => {
+  try {
+    const tenantId = getTenantId(req, res); if (tenantId === null) return;
+    const ids = parseIdList((req.body as { ids?: unknown })?.ids);
+    if (ids.length < 2) { res.status(400).json({ error: "Pick at least two accounts" }); return; }
+    const accounts = await loadMergeAccounts(tenantId, ids);
+    for (const a of accounts) {
+      const others = accounts.map((o) => o.id).filter((id) => id !== a.id);
+      const meta = (a.metadata && typeof a.metadata === "object" ? a.metadata : {}) as Record<string, unknown>;
+      const notDuplicateOf = [...new Set([...dismissedIds(meta), ...others])];
+      await db.update(salesAccountsTable)
+        .set({ metadata: { ...meta, notDuplicateOf } })
+        .where(and(eq(salesAccountsTable.tenantId, tenantId), eq(salesAccountsTable.id, a.id)));
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("POST /sales/accounts/duplicates/dismiss error:", err);
+    res.status(500).json({ error: "Failed to save" });
+  }
+});
+
+/**
+ * Merge accounts into one.
+ *
+ * Everything hanging off the merged-away accounts (contacts, pages, signals,
+ * briefings, campaigns, agendas, opportunities, saved audiences, child
+ * accounts) is moved to the kept account, blanks on the kept account are
+ * filled from the others, and the others are deleted — all in one
+ * transaction, so a failure leaves every account as it was.
+ *
+ * Contacts are moved as they are: the same person on both accounts stays as
+ * two contact rows.
+ */
+router.post("/accounts/merge", async (req, res): Promise<void> => {
+  try {
+    const tenantId = getTenantId(req, res); if (tenantId === null) return;
+    const body = req.body as { primaryId?: unknown; mergeIds?: unknown };
+    const primaryId = Number(body.primaryId);
+    const mergeIds = parseIdList(body.mergeIds).filter((id) => id !== primaryId);
+    if (!Number.isInteger(primaryId) || primaryId <= 0 || mergeIds.length === 0) {
+      res.status(400).json({ error: "Pick the account to keep and at least one to merge into it" });
+      return;
+    }
+    if (mergeIds.length > 50) { res.status(400).json({ error: "Merge at most 50 accounts at a time" }); return; }
+
+    const accounts = await loadMergeAccounts(tenantId, [primaryId, ...mergeIds]);
+    const primary = accounts.find((a) => a.id === primaryId);
+    // Kept in the order the caller sent, which decides whose value fills a blank.
+    const others = mergeIds.map((id) => accounts.find((a) => a.id === id)).filter((a): a is MergeAccount => Boolean(a));
+    if (!primary || others.length !== mergeIds.length) { res.status(404).json({ error: "Account not found" }); return; }
+
+    const updates = mergedAccountFields(primary, others);
+    // The ids were just loaded under this tenant, so `IN (gone)` is tenant-safe
+    // on tables that carry no tenant_id of their own.
+    const gone = sql.join(mergeIds.map((id) => sql`${id}`), sql`, `);
+    const numeric = sql.raw(`'^[0-9]{1,9}$'`);
+    // filters.accountIds / metadata.accountIds: swap merged ids for the kept one.
+    const remap = (col: string) => sql`(
+      SELECT COALESCE(jsonb_agg(DISTINCT v), '[]'::jsonb)
+      FROM (
+        SELECT CASE WHEN e::int IN (${gone}) THEN ${primaryId}::int ELSE e::int END AS v
+        FROM jsonb_array_elements_text(${sql.raw(col)} -> 'accountIds') e
+        WHERE e ~ ${numeric}
+      ) t
+    )`;
+    const touches = (col: string) => sql`
+      jsonb_typeof(${sql.raw(col)} -> 'accountIds') = 'array'
+      AND EXISTS (
+        SELECT 1 FROM jsonb_array_elements_text(${sql.raw(col)} -> 'accountIds') e
+        WHERE CASE WHEN e ~ ${numeric} THEN e::int IN (${gone}) ELSE false END
+      )`;
+
+    // Saved audiences are created outside the migrations, so a workspace
+    // database can lack the table; a missing table must not fail the merge.
+    const audienceCheck = await db.execute(sql`SELECT to_regclass('public.sales_audiences') IS NOT NULL AS present`);
+    const hasAudiences = (audienceCheck.rows[0] as { present?: boolean } | undefined)?.present === true;
+
+    const moved = await db.transaction(async (tx) => {
+      const contacts = await tx.execute(sql`UPDATE sales_contacts SET account_id = ${primaryId} WHERE account_id IN (${gone})`);
+      const pages = await tx.execute(sql`UPDATE lp_pages SET account_id = ${primaryId} WHERE account_id IN (${gone})`);
+      await tx.execute(sql`UPDATE sales_signals SET account_id = ${primaryId} WHERE account_id IN (${gone})`);
+      await tx.execute(sql`UPDATE sales_briefings SET account_id = ${primaryId} WHERE account_id IN (${gone})`);
+      await tx.execute(sql`UPDATE sales_inbound_emails SET account_id = ${primaryId} WHERE account_id IN (${gone})`);
+      await tx.execute(sql`UPDATE sales_email_campaigns SET account_id = ${primaryId} WHERE account_id IN (${gone})`);
+      await tx.execute(sql`UPDATE sales_event_agendas SET account_id = ${primaryId} WHERE account_id IN (${gone})`);
+      await tx.execute(sql`UPDATE sfdc_opportunities SET account_id = ${primaryId} WHERE account_id IN (${gone})`);
+      await tx.execute(sql`UPDATE sfdc_leads SET converted_account_id = ${primaryId} WHERE converted_account_id IN (${gone})`);
+      await tx.execute(sql`
+        UPDATE sales_accounts SET parent_account_id = ${primaryId}
+        WHERE tenant_id = ${tenantId} AND parent_account_id IN (${gone}) AND id <> ${primaryId}`);
+      if (hasAudiences) await tx.execute(sql`
+        UPDATE sales_audiences SET filters = jsonb_set(filters::jsonb, '{accountIds}', ${remap("filters::jsonb")})
+        WHERE tenant_id = ${tenantId} AND ${touches("filters::jsonb")}`);
+      await tx.execute(sql`
+        UPDATE sales_email_campaigns SET metadata = jsonb_set(metadata::jsonb, '{accountIds}', ${remap("metadata::jsonb")})
+        WHERE ${touches("metadata::jsonb")}`);
+
+      // Delete before updating: the kept account may be taking over a
+      // Salesforce id that is unique per workspace and still on a merged row.
+      await tx.delete(salesAccountsTable)
+        .where(and(eq(salesAccountsTable.tenantId, tenantId), inArray(salesAccountsTable.id, mergeIds)));
+      if (primary.parentAccountId !== null && mergeIds.includes(primary.parentAccountId)) {
+        (updates as Record<string, unknown>).parentAccountId = null;
+      }
+      const { id: _id, contactCount: _c, createdAt: _created, ...set } = updates as Record<string, unknown>;
+      // Always touch the row so it sorts to the top of the list after a merge.
+      const [account] = await tx.update(salesAccountsTable)
+        .set({ ...set, updatedAt: new Date() })
+        .where(and(eq(salesAccountsTable.tenantId, tenantId), eq(salesAccountsTable.id, primaryId)))
+        .returning();
+      return { account, contacts: contacts.rowCount ?? 0, pages: pages.rowCount ?? 0 };
+    });
+
+    res.json({ ok: true, account: moved.account, merged: mergeIds.length, moved: { contacts: moved.contacts, pages: moved.pages } });
+  } catch (err) {
+    console.error("POST /sales/accounts/merge error:", err);
+    res.status(500).json({ error: "Failed to merge accounts. Nothing was changed." });
+  }
+});
+
+function parseIdList(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return [];
+  return [...new Set(raw.map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+}
+
 // Get single account
 router.get("/accounts/:id", async (req, res): Promise<void> => {
   try {
@@ -279,27 +453,70 @@ router.post("/accounts", async (req, res): Promise<void> => {
 });
 
 // Update account
+/** Free-text fields a rep can set from the Edit details form. "" clears to null. */
+const EDITABLE_TEXT_FIELDS = [
+  "displayName", "salesforceId", "domain", "industry", "segment", "owner",
+  "notes", "abmTier", "abmStage", "practiceSegment", "dsoSize",
+  "privateEquityFirm", "address", "city", "state", "zip", "country",
+] as const;
+const ACCOUNT_STATUSES = ["prospect", "qualified", "active", "churned"];
+
 router.patch("/accounts/:id", async (req, res): Promise<void> => {
   try {
     const tenantId = getTenantId(req, res); if (tenantId === null) return;
-    const { name, displayName, salesforceId, domain, industry, segment, parentAccountId, status, owner, notes, metadata } = req.body;
+    const id = Number(req.params.id);
+    const body = (req.body ?? {}) as Record<string, unknown>;
     const updates: Record<string, unknown> = {};
-    if (name !== undefined) updates.name = name;
-    if (displayName !== undefined) updates.displayName = displayName === "" ? null : displayName;
-    if (salesforceId !== undefined) updates.salesforceId = salesforceId;
-    if (domain !== undefined) updates.domain = domain;
-    if (industry !== undefined) updates.industry = industry;
-    if (segment !== undefined) updates.segment = segment;
-    if (parentAccountId !== undefined) updates.parentAccountId = parentAccountId;
-    if (status !== undefined) updates.status = status;
-    if (owner !== undefined) updates.owner = owner;
-    if (notes !== undefined) updates.notes = notes;
-    if (metadata !== undefined) updates.metadata = metadata;
+
+    if (body.name !== undefined) {
+      const name = typeof body.name === "string" ? body.name.trim() : "";
+      if (!name) { res.status(400).json({ error: "An account needs a name" }); return; }
+      updates.name = name;
+    }
+    for (const field of EDITABLE_TEXT_FIELDS) {
+      const v = body[field];
+      if (v === undefined) continue;
+      if (v !== null && typeof v !== "string") { res.status(400).json({ error: `${field} must be text` }); return; }
+      updates[field] = v === null || v.trim() === "" ? null : v.trim();
+    }
+    if (body.status !== undefined) {
+      if (typeof body.status !== "string" || !ACCOUNT_STATUSES.includes(body.status)) {
+        res.status(400).json({ error: "Unknown status" }); return;
+      }
+      updates.status = body.status;
+    }
+    if (body.numLocations !== undefined) {
+      const n = body.numLocations === null || body.numLocations === "" ? null : Number(body.numLocations);
+      if (n !== null && (!Number.isInteger(n) || n < 0)) { res.status(400).json({ error: "Locations must be a whole number" }); return; }
+      updates.numLocations = n;
+    }
+    if (body.parentAccountId !== undefined) updates.parentAccountId = body.parentAccountId;
+    if (body.metadata !== undefined) updates.metadata = body.metadata;
+
+    // Salesforce ids are unique per workspace; say which account has it
+    // rather than failing on the index.
+    if (typeof updates.salesforceId === "string") {
+      const [taken] = await db
+        .select({ id: salesAccountsTable.id, name: salesAccountsTable.name })
+        .from(salesAccountsTable)
+        .where(and(
+          eq(salesAccountsTable.tenantId, tenantId),
+          sql`left(${salesAccountsTable.salesforceId}, 15) = left(${updates.salesforceId}, 15)`,
+          sql`${salesAccountsTable.id} <> ${id}`,
+        ))
+        .limit(1);
+      if (taken) {
+        res.status(409).json({ error: `That Salesforce ID is already on "${taken.name}". Merge the two accounts instead.`, conflictAccountId: taken.id });
+        return;
+      }
+    }
+
+    if (Object.keys(updates).length === 0) { res.status(400).json({ error: "Nothing to update" }); return; }
 
     const [updated] = await db
       .update(salesAccountsTable)
       .set(updates)
-      .where(and(eq(salesAccountsTable.tenantId, tenantId), eq(salesAccountsTable.id, Number(req.params.id))))
+      .where(and(eq(salesAccountsTable.tenantId, tenantId), eq(salesAccountsTable.id, id)))
       .returning();
 
     if (!updated) {

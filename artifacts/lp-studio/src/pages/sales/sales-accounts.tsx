@@ -39,6 +39,8 @@ import {
   BookmarkCheck,
   Tags,
   Target,
+  Merge,
+  MoreHorizontal,
 } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
@@ -86,6 +88,9 @@ import {
 } from "@/lib/heat-tier";
 import { useBrandConfig } from "@/context/BrandConfigContext";
 import { tierOptions, displayTier } from "@/lib/sales-tier";
+import { AccountEditDialog } from "@/components/sales/AccountEditDialog";
+import { AccountMergeDialog } from "@/components/sales/AccountMergeDialog";
+import { AccountDuplicatesDialog, type DuplicateGroup } from "@/components/sales/AccountDuplicatesDialog";
 
 const API_BASE = "/api";
 
@@ -566,7 +571,22 @@ function AccountListView() {
       });
   }, []);
 
-  useEffect(() => { fetchAccounts(); }, [fetchAccounts]);
+  // ── Duplicates + merge ────────────────────────────────────────────────────
+  const [dupGroups, setDupGroups] = useState<DuplicateGroup[]>([]);
+  const [dupLoading, setDupLoading] = useState(false);
+  const [showDuplicates, setShowDuplicates] = useState(false);
+  const [mergeSelectedOpen, setMergeSelectedOpen] = useState(false);
+
+  const fetchDuplicates = useCallback(() => {
+    setDupLoading(true);
+    fetch(`${API_BASE}/sales/accounts/duplicates`)
+      .then(r => r.ok ? r.json() : { groups: [] })
+      .then((d: { groups?: DuplicateGroup[] }) => setDupGroups(d.groups ?? []))
+      .catch(() => setDupGroups([]))
+      .finally(() => setDupLoading(false));
+  }, []);
+
+  useEffect(() => { fetchAccounts(); fetchDuplicates(); }, [fetchAccounts, fetchDuplicates]);
 
   // ── Heat scoring ─────────────────────────────────────────────────────────
   const { brand } = useBrandConfig();
@@ -1138,6 +1158,21 @@ function AccountListView() {
           </Button>
         </div>
 
+        {/* Possible duplicates */}
+        {dupGroups.length > 0 && (
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-amber-300/50 bg-amber-50/70 px-3 py-2 text-sm dark:border-amber-500/30 dark:bg-amber-900/15">
+            <span className="flex items-center gap-2 text-foreground">
+              <Merge className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              {dupGroups.length === 1
+                ? "1 set of accounts looks like the same company."
+                : `${dupGroups.length} sets of accounts look like the same company.`}
+            </span>
+            <Button size="sm" variant="outline" className="h-7 text-xs shrink-0" onClick={() => setShowDuplicates(true)}>
+              Review duplicates
+            </Button>
+          </div>
+        )}
+
         {/* Account List */}
         {loading ? (
           <div className="flex flex-col gap-3">
@@ -1161,15 +1196,24 @@ function AccountListView() {
           </Card>
         ) : (
           <div className="flex flex-col gap-2.5">
-            {/* Bulk delete toolbar */}
+            {/* Selection toolbar */}
             {selectedAccIds.size > 0 && (
-              <div className="flex flex-col gap-1.5 px-4 py-2.5 rounded-xl bg-destructive/8 border border-destructive/20 text-sm">
+              <div className="flex flex-col gap-1.5 px-4 py-2.5 rounded-xl bg-muted/50 border border-border text-sm">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-foreground font-medium">
                     {selectedAccIds.size} account{selectedAccIds.size !== 1 ? "s" : ""} selected
                   </span>
                   <div className="flex items-center gap-2">
                     <button onClick={() => setSelectedAccIds(new Set())} className="text-xs text-muted-foreground hover:text-foreground transition-colors">Clear</button>
+                    <button
+                      onClick={() => setMergeSelectedOpen(true)}
+                      disabled={selectedAccIds.size < 2}
+                      title={selectedAccIds.size < 2 ? "Select two or more accounts to merge" : undefined}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card text-foreground text-xs font-medium hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <Merge className="w-3.5 h-3.5" />
+                      Merge
+                    </button>
                     <button
                       onClick={() => setConfirmBulkDelete(true)}
                       disabled={acctDeleting}
@@ -1180,10 +1224,8 @@ function AccountListView() {
                     </button>
                   </div>
                 </div>
-                {accounts.some(a => selectedAccIds.has(a.id) && a.salesforceId) && (
-                  <span className="text-xs text-amber-600 dark:text-amber-400">
-                    Some selected accounts are synced from Salesforce and may reappear on the next sync.
-                  </span>
+                {selectedAccIds.size < 2 && (
+                  <span className="text-xs text-muted-foreground">Select another account to merge them.</span>
                 )}
               </div>
             )}
@@ -1193,16 +1235,16 @@ function AccountListView() {
               <div
                 key={account.id}
                 onClick={() => navigate(`/sales/accounts/${account.id}`)}
-                className={`group flex items-center gap-4 px-5 py-4 bg-card border rounded-2xl hover:border-primary/25 hover:shadow-md transition-all duration-150 cursor-pointer ${isSelected ? "border-destructive/40 bg-destructive/3" : "border-border/60"}`}
+                className={`group flex items-center gap-4 px-5 py-4 bg-card border rounded-2xl hover:border-primary/25 hover:shadow-md transition-all duration-150 cursor-pointer ${isSelected ? "border-primary/50 bg-primary/5" : "border-border/60"}`}
               >
                 {/* Selection checkbox */}
                 <button
                   onClick={(e) => toggleAcctSelect(account.id, e)}
-                  className="flex-shrink-0 w-5 h-5 rounded border-2 flex items-center justify-center transition-colors -ml-1"
-                  style={{ borderColor: isSelected ? "rgb(var(--destructive))" : undefined }}
-                  title={isSelected ? "Deselect" : "Select for deletion"}
+                  className={`flex-shrink-0 w-5 h-5 rounded border-2 flex items-center justify-center transition-colors -ml-1 ${isSelected ? "border-primary" : ""}`}
+                  aria-pressed={isSelected}
+                  title={isSelected ? "Deselect" : "Select to merge or delete"}
                 >
-                  {isSelected && <Check className="w-3 h-3 text-destructive" />}
+                  {isSelected && <Check className="w-3 h-3 text-primary" />}
                 </button>
                 <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center">
                   <Building2 className="w-5 h-5 text-primary" />
@@ -1267,6 +1309,30 @@ function AccountListView() {
           </div>
         )}
       </div>
+
+      <AccountMergeDialog
+        open={mergeSelectedOpen}
+        onOpenChange={setMergeSelectedOpen}
+        accounts={accounts.filter(a => selectedAccIds.has(a.id))}
+        onMerged={(r) => {
+          toast({ title: `Merged into ${r.account.displayName ?? r.account.name}` });
+          setSelectedAccIds(new Set());
+          fetchAccounts();
+          fetchDuplicates();
+        }}
+      />
+
+      <AccountDuplicatesDialog
+        open={showDuplicates}
+        onOpenChange={setShowDuplicates}
+        groups={dupGroups}
+        loading={dupLoading}
+        onChanged={(message) => {
+          toast({ title: message });
+          fetchAccounts();
+          fetchDuplicates();
+        }}
+      />
 
       <ConfirmDialog
         open={confirmBulkDelete}
@@ -2445,6 +2511,23 @@ interface AccountTeamMember {
  * Photos aren't rendered: Salesforce's SmallPhotoUrl needs a Salesforce session
  * to load, so it would be a broken image here and on any published page.
  */
+/** One labelled value in the account Details card. */
+function DetailItem({ label, value, empty = "Not set", title }: {
+  label: string;
+  value: ReactNode;
+  empty?: string;
+  title?: string;
+}) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[11px] font-medium text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 text-sm font-medium text-foreground truncate" title={title}>
+        {value || <span className="font-normal text-muted-foreground/70">{empty}</span>}
+      </dd>
+    </div>
+  );
+}
+
 function AccountTeamCard({ accountId, team, onSaved }: {
   accountId: number;
   team: { members?: AccountTeamMember[]; syncedAt?: string } | null | undefined;
@@ -2507,7 +2590,7 @@ function AccountTeamCard({ accountId, team, onSaved }: {
       {!editing ? (
         members.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No one recorded yet. Sync from Salesforce, or add people by hand — they flow onto event agendas built for this account. Headshots come from each rep's Sales Reps library record.
+            No one added yet. Sync from Salesforce or add people by hand; they appear on event agendas for this account.
           </p>
         ) : (
           <ul className="space-y-2">
@@ -2698,6 +2781,33 @@ function AccountDetailView({ id }: { id: string }) {
       toast({ title: "Couldn't save the segment", variant: "destructive" });
     }
   }
+
+  // Edit details + merge. The full account list is only needed once one of
+  // them opens (owner suggestions, accounts to merge with), so it loads then.
+  const [showEdit, setShowEdit] = useState(false);
+  const [showMerge, setShowMerge] = useState(false);
+  const [showMore, setShowMore] = useState(false);
+  const moreRef = useRef<HTMLDivElement>(null);
+  const [allAccounts, setAllAccounts] = useState<Account[] | null>(null);
+  useEffect(() => {
+    if ((!showEdit && !showMerge) || allAccounts !== null) return;
+    fetch(`${API_BASE}/sales/accounts`)
+      .then(r => r.ok ? r.json() : [])
+      .then((rows: Account[]) => setAllAccounts(Array.isArray(rows) ? rows : []))
+      .catch(() => setAllAccounts([]));
+  }, [showEdit, showMerge, allAccounts]);
+  useEffect(() => {
+    if (!showMore) return;
+    const close = (e: MouseEvent) => {
+      if (moreRef.current && !moreRef.current.contains(e.target as Node)) setShowMore(false);
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [showMore]);
+  const ownerOptions = useMemo(
+    () => Array.from(new Set((allAccounts ?? []).map(a => a.owner).filter((o): o is string => Boolean(o)))).sort(),
+    [allAccounts],
+  );
 
   // Last signal time for Overview stat
   const [lastSignalTime, setLastSignalTime] = useState<string | null>(null);
@@ -2906,25 +3016,46 @@ function AccountDetailView({ id }: { id: string }) {
                 </span>
               )}
             </div>
-            {account.displayName && account.displayName !== account.name && (
-              <p className="text-xs text-muted-foreground/60 mt-0.5 truncate">SF: {account.name}</p>
-            )}
-            <div className="flex items-center gap-3 text-sm text-muted-foreground mt-0.5 flex-wrap">
-              {account.domain && (
-                <span className="flex items-center gap-1">
-                  <Globe className="w-3.5 h-3.5" />
-                  {account.domain}
-                </span>
-              )}
-              {account.owner && <span>· {account.owner}</span>}
-              {account.abmTier && (
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
-                  {displayTier(account.abmTier, isDandy)}
-                </span>
-              )}
-            </div>
+            <p className="text-sm text-muted-foreground mt-0.5 truncate">
+              {[
+                account.displayName && account.displayName !== account.name ? account.name : null,
+                account.domain,
+                account.owner ? `Owner: ${account.owner}` : "No owner",
+              ].filter(Boolean).join(" · ")}
+            </p>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="relative" ref={moreRef}>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                aria-label="More actions"
+                aria-haspopup="menu"
+                aria-expanded={showMore}
+                onClick={() => setShowMore(v => !v)}
+              >
+                <MoreHorizontal className="w-4 h-4" />
+              </Button>
+              {showMore && (
+                <div role="menu" className="absolute right-0 top-full z-20 mt-1 w-64 rounded-xl border border-border bg-popover p-1 shadow-lg">
+                  <button
+                    role="menuitem"
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm text-foreground hover:bg-muted"
+                    onClick={() => { setShowMore(false); setShowEdit(true); }}
+                  >
+                    <Pencil className="w-3.5 h-3.5 text-muted-foreground" /> Edit details
+                  </button>
+                  <button
+                    role="menuitem"
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm text-foreground hover:bg-muted"
+                    onClick={() => { setShowMore(false); setShowMerge(true); }}
+                  >
+                    <Merge className="w-3.5 h-3.5 text-muted-foreground" /> Merge with another account
+                  </button>
+                </div>
+              )}
+            </div>
             <AccountHubButton accountId={account.id} />
             <Button
               onClick={() => { setDetailTab("microsites"); setShowMicrositeModal(true); }}
@@ -2962,117 +3093,77 @@ function AccountDetailView({ id }: { id: string }) {
         {/* ── Overview Tab ── */}
         {detailTab === "overview" && (
           <div className="flex flex-col gap-4">
-            {/* Quick stats row */}
-            <div className="grid grid-cols-3 gap-3">
-              <button
-                type="button"
-                onClick={() => setDetailTab("contacts")}
-                className="flex flex-col items-center justify-center gap-1 p-4 rounded-xl bg-muted/40 hover:bg-muted/70 transition-colors cursor-pointer text-center"
-              >
-                <span className="text-2xl font-bold text-foreground">{contacts.length}</span>
-                <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">Contacts</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setDetailTab("microsites")}
-                className="flex flex-col items-center justify-center gap-1 p-4 rounded-xl bg-muted/40 hover:bg-muted/70 transition-colors cursor-pointer text-center"
-              >
-                <span className="text-2xl font-bold text-foreground">{micrositesLoading ? "–" : microsites.length}</span>
-                <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">Pages</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setDetailTab("activity")}
-                className="flex flex-col items-center justify-center gap-1 p-4 rounded-xl bg-muted/40 hover:bg-muted/70 transition-colors cursor-pointer text-center"
-              >
-                <span className="text-2xl font-bold text-foreground">
-                  {lastSignalTime ? format(new Date(lastSignalTime), "MMM d") : "–"}
-                </span>
-                <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">Last Signal</span>
-              </button>
-            </div>
-
-            {/* Account metadata grid */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              {/* Always rendered, even when empty — this used to hide itself when
-                  unset, which left no way to ADD a segment to an account that
-                  didn't already have one. */}
-              <div className="p-3 rounded-xl bg-muted/40">
-                <p className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">Segment</p>
-                {/* Picked from Brand Settings → Audience segments, so the
-                    agenda builder and this record can't drift apart. If the
-                    list is empty the segment can't be set here yet — the link
-                    says where to add one. */}
-                {brandSegments.length === 0 ? (
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {account.segment ?? (
-                      <>No segments defined — add them in <a className="underline" href="/brand-settings">Brand Settings</a>.</>
-                    )}
-                  </p>
-                ) : (
-                  <Select
-                    value={account.segment ?? "__none__"}
-                    onValueChange={(v) => void saveSegment(v === "__none__" ? "" : v)}
-                  >
-                    <SelectTrigger className="h-7 mt-1 text-sm border-0 bg-transparent px-0 focus:ring-0">
-                      <SelectValue placeholder="Set segment" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="__none__">No segment</SelectItem>
-                      {brandSegments.map((name) => (
-                        <SelectItem key={name} value={name}>{name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
+            {/* Details */}
+            <Card className="p-5 rounded-2xl border border-border/60">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Details</h3>
+                <Button size="sm" variant="outline" className="h-7 text-xs gap-1.5" onClick={() => setShowEdit(true)}>
+                  <Pencil className="w-3 h-3" /> Edit details
+                </Button>
               </div>
-              {account.industry && (
-                <div className="p-3 rounded-xl bg-muted/40">
-                  <p className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">Industry</p>
-                  <p className="text-sm font-semibold text-foreground mt-1">{account.industry}</p>
+              <dl className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-6 gap-y-4">
+                <DetailItem label="Owner" value={account.owner} />
+                <DetailItem
+                  label="Website"
+                  value={account.domain && (
+                    <a
+                      href={/^https?:\/\//i.test(account.domain) ? account.domain : `https://${account.domain}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="hover:underline"
+                    >
+                      {account.domain}
+                    </a>
+                  )}
+                />
+                <DetailItem label="Status" value={<StatusBadge status={account.status} />} />
+                {/* Segment stays a one-click picker: the agenda builder matches
+                    sessions on it, and the list comes from Brand Settings so the
+                    two can't drift apart. */}
+                <div className="min-w-0">
+                  <dt className="text-[11px] font-medium text-muted-foreground">Segment</dt>
+                  <dd className="mt-0.5">
+                    {brandSegments.length === 0 ? (
+                      <span className="text-sm text-foreground">
+                        {account.segment ?? (
+                          <span className="text-xs text-muted-foreground">
+                            Add segments in <a className="underline" href="/brand-settings">Brand Settings</a>
+                          </span>
+                        )}
+                      </span>
+                    ) : (
+                      <Select
+                        value={account.segment ?? "__none__"}
+                        onValueChange={(v) => void saveSegment(v === "__none__" ? "" : v)}
+                      >
+                        <SelectTrigger className="h-6 text-sm font-medium border-0 bg-transparent px-0 shadow-none focus:ring-0 w-auto gap-1.5" aria-label="Segment">
+                          <SelectValue placeholder="Set segment" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__none__">No segment</SelectItem>
+                          {[...new Set([...brandSegments, ...(account.segment ? [account.segment] : [])])].map((name) => (
+                            <SelectItem key={name} value={name}>{name}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                  </dd>
                 </div>
-              )}
-              {account.numLocations && (
-                <div className="p-3 rounded-xl bg-muted/40">
-                  <p className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">Locations</p>
-                  <p className="text-sm font-semibold text-foreground mt-1">{account.numLocations}</p>
-                </div>
-              )}
-              {(account.city || account.state) && (
-                <div className="p-3 rounded-xl bg-muted/40">
-                  <p className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">HQ</p>
-                  <p className="text-sm font-semibold text-foreground mt-1">
-                    {[account.city, account.state].filter(Boolean).join(", ")}
-                  </p>
-                </div>
-              )}
-              {account.abmStage && (
-                <div className="p-3 rounded-xl bg-muted/40">
-                  <p className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">ABM Stage</p>
-                  <p className="text-sm font-semibold text-foreground mt-1">{account.abmStage}</p>
-                </div>
-              )}
-              {account.privateEquityFirm && (
-                <div className="p-3 rounded-xl bg-muted/40">
-                  <p className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">PE Firm</p>
-                  <p className="text-sm font-semibold text-foreground mt-1">{account.privateEquityFirm}</p>
-                </div>
-              )}
-              {account.dsoSize && (
-                <div className="p-3 rounded-xl bg-muted/40">
-                  <p className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">Organization Size</p>
-                  <p className="text-sm font-semibold text-foreground mt-1">{account.dsoSize}</p>
-                </div>
-              )}
-              {account.practiceSegment && (
-                <div className="p-3 rounded-xl bg-muted/40">
-                  <p className="text-[10px] uppercase tracking-wider font-bold text-muted-foreground">Practice Segment</p>
-                  <p className="text-sm font-semibold text-foreground mt-1">{account.practiceSegment}</p>
-                </div>
-              )}
-            </div>
+                <DetailItem label="Salesforce" value={account.salesforceId ? "Linked" : null} empty="Not linked" title={account.salesforceId ?? undefined} />
+                <DetailItem label="Last activity" value={lastSignalTime ? format(new Date(lastSignalTime), "MMM d, yyyy") : null} empty="None yet" />
+                {account.abmTier && <DetailItem label="Tier" value={displayTier(account.abmTier, isDandy)} />}
+                {account.abmStage && <DetailItem label="Stage" value={account.abmStage} />}
+                {account.industry && <DetailItem label="Industry" value={account.industry} />}
+                {account.numLocations != null && <DetailItem label="Locations" value={String(account.numLocations)} />}
+                {(account.city || account.state) && (
+                  <DetailItem label="Location" value={[account.city, account.state].filter(Boolean).join(", ")} />
+                )}
+                {account.privateEquityFirm && <DetailItem label="PE firm" value={account.privateEquityFirm} />}
+                {account.dsoSize && <DetailItem label="Organization size" value={account.dsoSize} />}
+                {account.practiceSegment && <DetailItem label="Practice segment" value={account.practiceSegment} />}
+              </dl>
+            </Card>
 
-            {/* Notes */}
             <AccountTeamCard
               accountId={Number(id)}
               team={account.accountTeam}
@@ -3494,6 +3585,31 @@ function AccountDetailView({ id }: { id: string }) {
         onClose={() => setEmailPreviewSite(null)}
         onHotlinkCreated={(pageId, hl) => {
           setHotlinks(prev => [...prev, { id: hl.hotlinkId, contactId: hl.contactId, pageId, token: hl.token, isActive: true }]);
+        }}
+      />
+      <AccountEditDialog
+        account={account}
+        open={showEdit}
+        onOpenChange={setShowEdit}
+        onSaved={(next) => { setAccount(next); toast({ title: "Account updated" }); }}
+        segments={brandSegments}
+        owners={ownerOptions}
+        isDandy={isDandy}
+      />
+
+      <AccountMergeDialog
+        open={showMerge}
+        onOpenChange={setShowMerge}
+        accounts={[{ ...account, contactCount: contacts.length }]}
+        pickFrom={allAccounts ?? []}
+        onMerged={(r) => {
+          toast({ title: `Merged into ${r.account.displayName ?? r.account.name}` });
+          setAllAccounts(null);
+          if (r.account.id === account.id) {
+            fetchData(); fetchMicrosites(); fetchHotlinks();
+          } else {
+            navigate(`/sales/accounts/${r.account.id}`, { replace: true });
+          }
         }}
       />
     </SalesLayout>
