@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
-import { Check, Copy, ExternalLink, Download, Gift, Loader2, Pencil, StickyNote } from "lucide-react";
+import { Check, Copy, ExternalLink, Download, Gift, Loader2, Mail, Pencil, StickyNote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,8 @@ import { getLpPageUrl } from "@/lib/utils";
 import { GiftChangeDialog } from "@/components/sales/GiftChangeDialog";
 import { GiftNoteDialog } from "@/components/sales/GiftNoteDialog";
 import { ComposeButtons, useEmailPreviewCopy, useMailClient, useOutreachTemplates } from "@/components/sales/EmailPreviewModal";
+import { GiftSendDialog } from "@/components/sales/GiftSendDialog";
+import { useGoogleMail } from "@/lib/google-mail";
 import { GiftSendHelp } from "@/components/sales/GiftSendHelp";
 import { buildEmailPreviewHtml } from "@/lib/email-preview";
 
@@ -38,6 +40,10 @@ export function GiftPagesTab() {
   const [reload, setReload] = useState(0);
   const [changing, setChanging] = useState<GiftPageRow | null>(null);
   const [editingNote, setEditingNote] = useState<GiftPageRow | null>(null);
+  // Send from the rep's own Gmail: offered only once they connected Google with sending on (Settings → Gmail).
+  const canSendMail = useGoogleMail().data?.canSendMail ?? false;
+  const [sendingTo, setSendingTo] = useState<GiftPageRow | null>(null);
+  const [sentIds, setSentIds] = useState<number[]>([]);
   // Same email preview + "open a draft" pair as the wizard's results list.
   const outreach = useOutreachTemplates();
   const { busyKey, copiedKey, copyPreview } = useEmailPreviewCopy(outreach);
@@ -148,7 +154,7 @@ export function GiftPagesTab() {
       {visible.length > 0 && (
         <GiftSendHelp
           mailClient={mailClient}
-          showSend={false}
+          showSend={canSendMail}
           csvLabel="Export CSV"
           outreachFields={outreachFields}
           onOutreachFields={setOutreachFields}
@@ -179,6 +185,9 @@ export function GiftPagesTab() {
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                {canSendMail && (sentIds.includes(r.id)
+                  ? <span className="inline-flex items-center gap-1 px-1 text-xs font-medium text-emerald-700"><Check className="h-3.5 w-3.5" />Sent</span>
+                  : <Button size="sm" className="gap-1.5" disabled={r.status !== "published"} title={r.status === "published" ? "Send this page from your Gmail" : "Publish this page before sending it"} onClick={() => setSendingTo(r)}><Mail className="h-3.5 w-3.5" />Send</Button>)}
                 <Button size="sm" variant="outline" className="gap-1.5" onClick={() => { void navigator.clipboard?.writeText(linkOf(r)); setCopied(r.id); setTimeout(() => setCopied(null), 1500); }}>
                   {copied === r.id ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}{copied === r.id ? "Copied" : "Copy link"}
                 </Button>
@@ -208,6 +217,12 @@ export function GiftPagesTab() {
           ))}
         </Card>
       )}
+      <GiftSendDialog
+        page={sendingTo ? { id: sendingTo.id, pageUrl: linkOf(sendingTo), recipientFirstName: sendingTo.recipientFirstName, recipientEmail: sendingTo.recipientEmail } : null}
+        previews={previews.current}
+        onClose={() => setSendingTo(null)}
+        onSent={(id) => setSentIds((ids) => [...ids, id])}
+      />
       <GiftNoteDialog page={editingNote} onClose={() => setEditingNote(null)} onSaved={() => setReload((n) => n + 1)} />
       <GiftChangeDialog page={changing} onClose={() => setChanging(null)} onSaved={() => setReload((n) => n + 1)} />
     </div>

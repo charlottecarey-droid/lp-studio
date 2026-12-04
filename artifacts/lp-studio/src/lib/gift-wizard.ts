@@ -464,6 +464,19 @@ export function giftEmailTemplate(audience: GiftAudience, opts: { firstName?: st
   };
 }
 
+/**
+ * The same email for a page that already exists (Send on My gift pages): the
+ * audience and gift count are read off the page's own blocks.
+ */
+export function emailDraftForPage(blocks: unknown[], firstName?: string | null): { subject: string; message: string } {
+  const opts = propsOf(blocks, "gift-picker")?.options;
+  return giftEmailTemplate(String(propsOf(blocks, "gift-form")?.source ?? "").endsWith("-prospect") ? "prospect" : "customer", {
+    firstName,
+    // A page whose gifts can't be read gets the "pick one" wording, which is right for most pages.
+    giftCount: Array.isArray(opts) && opts.length > 0 ? opts.length : 2,
+  });
+}
+
 /** Stands in for the recipient's first name in a message written once for many people (Send all). */
 export const FIRST_NAME_TOKEN = "{{first_name}}";
 

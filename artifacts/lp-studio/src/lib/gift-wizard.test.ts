@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLinksCsv, giftEmailTemplate, fillFirstName, FIRST_NAME_TOKEN, LINK_EXPORT_HEADER, planRepSave, allGifts, applyWizardDefaults, changeGiftsOnPage, pickedKeysOnPage, noteOnPage, setNoteOnPage, buildGiftProps, composeSource, fixCountCopy, majorityTier, giftNames, giftSourceLabel, manualRow, parseWizardCsv, wizardCsvTemplate } from "./gift-wizard";
+import { buildLinksCsv, giftEmailTemplate, fillFirstName, FIRST_NAME_TOKEN, LINK_EXPORT_HEADER, planRepSave, allGifts, applyWizardDefaults, changeGiftsOnPage, pickedKeysOnPage, noteOnPage, setNoteOnPage, emailDraftForPage, buildGiftProps, composeSource, fixCountCopy, majorityTier, giftNames, giftSourceLabel, manualRow, parseWizardCsv, wizardCsvTemplate } from "./gift-wizard";
 
 const source = {
   "gift-hero": { headline: "Pick the gift", envelopeIntro: false, kicker: "Happy holidays from Dandy", tagFrom: "From your Dandy team" },
@@ -265,6 +265,13 @@ describe("change gifts on an existing page", () => {
     expect(props(out.blocks!, "gift-note")).toMatchObject({ personalNote: "New words", body: "My own words", imageUrl: "/dan.jpg" });
     expect(out.blocks![0]).toBe(typed[0]);
     expect(setNoteOnPage(typed, {}, "x".repeat(700))!.blocks!.map((b) => (b as { props: { personalNote?: string } }).props.personalNote?.length).filter(Boolean)).toEqual([600]);
+  });
+  it("send from My gift pages: the email is worded for the page's audience and gift count", () => {
+    expect(emailDraftForPage(page, "Gil Smith")).toEqual(giftEmailTemplate("prospect", { firstName: "Gil", giftCount: 2 }));
+    const oneGift = changeGiftsOnPage(page, sources, gifts.filter((g) => g.name === "AirPods"), "premium")!;
+    expect(emailDraftForPage(oneGift, "").message).toContain("Hi there,");
+    expect(emailDraftForPage(oneGift, "").message).toContain("Just tell us where to send it.");
+    expect(emailDraftForPage([], "Ana").subject).toBe(giftEmailTemplate("customer", { firstName: "Ana", giftCount: 2 }).subject);
   });
   it("edit note: no note card, nothing to edit", () => {
     expect(noteOnPage([page[4]], {})).toBeNull();
