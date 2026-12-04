@@ -633,7 +633,7 @@ export default function SalesGifting() {
         {step === 2 && (
           <div className="mx-auto max-w-xl space-y-4">
             <h2 className="text-center text-2xl font-semibold tracking-tight">Do you have a custom note?</h2>
-            <p className="text-center text-sm text-muted-foreground">It appears on the card from you, above the standard message. Leave it blank to use the standard message only. A recipient's own note in an uploaded list wins over this one.</p>
+            <p className="text-center text-sm text-muted-foreground">It becomes the message on the card from you, in place of the standard message. Leave it blank to use the standard message. A recipient's own note in an uploaded list wins over this one.</p>
             <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={5} maxLength={600} placeholder="Thank you for trusting us with your labs this year. Wishing you and your team a great holiday season." />
             <div className="text-xs text-muted-foreground">{note.length}/600</div>
           </div>

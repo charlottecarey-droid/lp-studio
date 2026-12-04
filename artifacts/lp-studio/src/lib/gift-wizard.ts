@@ -286,6 +286,53 @@ export function changeGiftsOnPage(
   });
 }
 
+/** The longest note a rep can write (the wizard's limit too). */
+export const MAX_GIFT_NOTE = 600;
+const NOTE_TOKEN = /^\{\{\s*personal_note\s*(\|[^{}]*)?\}\}$/;
+
+/**
+ * The rep's own note on a gift page, for "Edit note". Wizard-made pages keep
+ * the words in the page's `personal_note` detail and the card points at it;
+ * a note typed in the builder sits on the card itself. Null when the page has
+ * no note card.
+ */
+export function noteOnPage(blocks: unknown[], pageVariables: unknown): { note: string; fromVariable: boolean } | null {
+  const card = propsOf(blocks, "gift-note");
+  if (!card) return null;
+  const onCard = typeof card.personalNote === "string" ? card.personalNote.trim() : "";
+  if (NOTE_TOKEN.test(onCard)) {
+    const vars = pageVariables && typeof pageVariables === "object" && !Array.isArray(pageVariables) ? (pageVariables as Record<string, unknown>) : {};
+    return { note: typeof vars.personal_note === "string" ? vars.personal_note.trim() : "", fromVariable: true };
+  }
+  // Any other lone {{token}} never shows on the live page, so it reads as no note.
+  return { note: /^\{\{[^{}]*\}\}$/.test(onCard) ? "" : onCard, fromVariable: false };
+}
+
+/**
+ * What to save so a gift page shows `note` (blank = back to the standard
+ * message): the page's `personal_note` detail when the card points at it,
+ * else the card's own text. Only the changed part is returned. Null when the
+ * page has no note card.
+ */
+export function setNoteOnPage(blocks: unknown[], pageVariables: unknown, note: string): { blocks?: unknown[]; pageVariables?: Record<string, string> } | null {
+  const now = noteOnPage(blocks, pageVariables);
+  if (!now) return null;
+  const text = note.trim().slice(0, MAX_GIFT_NOTE);
+  if (now.fromVariable) {
+    const vars = pageVariables && typeof pageVariables === "object" && !Array.isArray(pageVariables) ? (pageVariables as Record<string, string>) : {};
+    return { pageVariables: { ...vars, personal_note: text } };
+  }
+  let done = false;
+  return {
+    blocks: blocks.map((b) => {
+      const block = b as PageBlock | null;
+      if (done || block?.type !== "gift-note") return b;
+      done = true;
+      return { ...(block as object), props: { ...((block.props as object) ?? {}), personalNote: text } };
+    }),
+  };
+}
+
 /** Gift names on the source page, for the tier cards. */
 export function giftNames(source: GiftSourceBlocks | undefined): string[] {
   const opts = source?.["gift-picker"]?.options;

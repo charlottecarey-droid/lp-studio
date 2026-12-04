@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLinksCsv, giftEmailTemplate, fillFirstName, FIRST_NAME_TOKEN, LINK_EXPORT_HEADER, planRepSave, allGifts, applyWizardDefaults, changeGiftsOnPage, pickedKeysOnPage, buildGiftProps, composeSource, fixCountCopy, majorityTier, giftNames, giftSourceLabel, manualRow, parseWizardCsv, wizardCsvTemplate } from "./gift-wizard";
+import { buildLinksCsv, giftEmailTemplate, fillFirstName, FIRST_NAME_TOKEN, LINK_EXPORT_HEADER, planRepSave, allGifts, applyWizardDefaults, changeGiftsOnPage, pickedKeysOnPage, noteOnPage, setNoteOnPage, buildGiftProps, composeSource, fixCountCopy, majorityTier, giftNames, giftSourceLabel, manualRow, parseWizardCsv, wizardCsvTemplate } from "./gift-wizard";
 
 const source = {
   "gift-hero": { headline: "Pick the gift", envelopeIntro: false, kicker: "Happy holidays from Dandy", tagFrom: "From your Dandy team" },
@@ -248,6 +248,27 @@ describe("change gifts on an existing page", () => {
     const one = changeGiftsOnPage(page, sources, gifts.filter((g) => g.name === "AirPods"), "premium")!;
     expect(props(one, "gift-form").sizeOptions).toEqual([]);
     expect(props(one, "gift-picker").chooseText).toBe("Claim this gift");
+  });
+  it("edit note: a wizard-made page keeps the words in the page's personal_note detail", () => {
+    const vars = { first_name: "Gil", personal_note: " Great seeing you in Austin. " };
+    expect(noteOnPage(page, vars)).toEqual({ note: "Great seeing you in Austin.", fromVariable: true });
+    expect(noteOnPage(page, null)).toEqual({ note: "", fromVariable: true });
+    const out = setNoteOnPage(page, vars, "  See you in January.  ")!;
+    expect(out).toEqual({ pageVariables: { first_name: "Gil", personal_note: "See you in January." } });
+    expect(setNoteOnPage(page, vars, "")!.pageVariables).toEqual({ first_name: "Gil", personal_note: "" });
+  });
+  it("edit note: a note typed on the card in the builder is changed on the card", () => {
+    const typed = page.map((b) => (b.type === "gift-note" ? { ...b, props: { ...b.props, personalNote: "Typed in the builder" } } : b));
+    expect(noteOnPage(typed, { personal_note: "ignored" })).toEqual({ note: "Typed in the builder", fromVariable: false });
+    const out = setNoteOnPage(typed, {}, "New words")!;
+    expect(out.pageVariables).toBeUndefined();
+    expect(props(out.blocks!, "gift-note")).toMatchObject({ personalNote: "New words", body: "My own words", imageUrl: "/dan.jpg" });
+    expect(out.blocks![0]).toBe(typed[0]);
+    expect(setNoteOnPage(typed, {}, "x".repeat(700))!.blocks!.map((b) => (b as { props: { personalNote?: string } }).props.personalNote?.length).filter(Boolean)).toEqual([600]);
+  });
+  it("edit note: no note card, nothing to edit", () => {
+    expect(noteOnPage([page[4]], {})).toBeNull();
+    expect(setNoteOnPage([page[4]], {}, "Hi")).toBeNull();
   });
   it("refuses when nothing is picked or the page has no picker", () => {
     expect(changeGiftsOnPage(page, sources, [], "premium")).toBeNull();

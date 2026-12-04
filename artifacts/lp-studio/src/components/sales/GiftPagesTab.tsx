@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
-import { Check, Copy, ExternalLink, Download, Gift, Loader2, Pencil } from "lucide-react";
+import { Check, Copy, ExternalLink, Download, Gift, Loader2, Pencil, StickyNote } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { useAuth, resolveEffectiveMicrositeDomain } from "@/context/AuthContext";
 import { getLpPageUrl } from "@/lib/utils";
 import { GiftChangeDialog } from "@/components/sales/GiftChangeDialog";
+import { GiftNoteDialog } from "@/components/sales/GiftNoteDialog";
 import { ComposeButtons, useEmailPreviewCopy, useMailClient, useOutreachTemplates } from "@/components/sales/EmailPreviewModal";
 import { GiftSendHelp } from "@/components/sales/GiftSendHelp";
 import { buildEmailPreviewHtml } from "@/lib/email-preview";
@@ -36,6 +37,7 @@ export function GiftPagesTab() {
   const [publishing, setPublishing] = useState(false);
   const [reload, setReload] = useState(0);
   const [changing, setChanging] = useState<GiftPageRow | null>(null);
+  const [editingNote, setEditingNote] = useState<GiftPageRow | null>(null);
   // Same email preview + "open a draft" pair as the wizard's results list.
   const outreach = useOutreachTemplates();
   const { busyKey, copiedKey, copyPreview } = useEmailPreviewCopy(outreach);
@@ -197,6 +199,7 @@ export function GiftPagesTab() {
                   </a>
                 )}
                 <div className="ml-auto flex items-center gap-1">
+                  <Button size="sm" variant="ghost" className="gap-1.5" title="Change your personal note on this page" onClick={() => setEditingNote(r)}><StickyNote className="h-3.5 w-3.5" />Edit note</Button>
                   <Button size="sm" variant="ghost" className="gap-1.5" title="Choose different gifts for this page" onClick={() => setChanging(r)}><Gift className="h-3.5 w-3.5" />Change gifts</Button>
                   <Link href={`/builder/${r.id}`}><Button size="sm" variant="ghost" className="gap-1.5"><Pencil className="h-3.5 w-3.5" />Edit</Button></Link>
                 </div>
@@ -205,6 +208,7 @@ export function GiftPagesTab() {
           ))}
         </Card>
       )}
+      <GiftNoteDialog page={editingNote} onClose={() => setEditingNote(null)} onSaved={() => setReload((n) => n + 1)} />
       <GiftChangeDialog page={changing} onClose={() => setChanging(null)} onSaved={() => setReload((n) => n + 1)} />
     </div>
   );
