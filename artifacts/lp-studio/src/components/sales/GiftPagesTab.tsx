@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { Check, Copy, ExternalLink, Download, Gift, Loader2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,9 @@ import { cn } from "@/lib/utils";
 import { useAuth, resolveEffectiveMicrositeDomain } from "@/context/AuthContext";
 import { getLpPageUrl } from "@/lib/utils";
 import { GiftChangeDialog } from "@/components/sales/GiftChangeDialog";
-import { ComposeButtons, useEmailPreviewCopy, useOutreachTemplates } from "@/components/sales/EmailPreviewModal";
+import { ComposeButtons, useEmailPreviewCopy, useMailClient, useOutreachTemplates } from "@/components/sales/EmailPreviewModal";
+import { GiftSendHelp } from "@/components/sales/GiftSendHelp";
+import { buildEmailPreviewHtml } from "@/lib/email-preview";
 
 interface GiftPageRow {
   id: number; slug: string; title: string; status: string; createdBy: string | null;
@@ -37,6 +39,14 @@ export function GiftPagesTab() {
   // Same email preview + "open a draft" pair as the wizard's results list.
   const outreach = useOutreachTemplates();
   const { busyKey, copiedKey, copyPreview } = useEmailPreviewCopy(outreach);
+  const mailClient = useMailClient();
+  // Outreach export: each page's preview picture is made on the server (about
+  // ten seconds the first time), so the export fetches them one at a time and
+  // keeps what it has for the next export.
+  const [outreachFields, setOutreachFields] = useState(false);
+  const [exporting, setExporting] = useState<{ done: number; total: number } | null>(null);
+  const previews = useRef(new Map<number, { imageUrl: string; linkLabel: string }>());
+  const [exportNote, setExportNote] = useState<string | null>(null);
   const me = (user?.email ?? "").toLowerCase();
   const domain = resolveEffectiveMicrositeDomain(domainContext, user);
 
@@ -61,16 +71,43 @@ export function GiftPagesTab() {
   }, [rows, onlyMine, me]);
   const drafts = visible.filter((r) => r.status === "draft");
 
-  const exportCsv = () => {
+  const exportCsv = async () => {
+    if (exporting) return;
+    const pages = visible;
+    setExportNote(null);
+    let missing = 0;
+    if (outreachFields) {
+      setExporting({ done: 0, total: pages.length });
+      for (let i = 0; i < pages.length; i++) {
+        const r = pages[i];
+        if (!previews.current.has(r.id)) {
+          try {
+            const res = await fetch(`/api/lp/pages/${r.id}/email-preview`, { method: "POST" });
+            const d = res.ok ? ((await res.json()) as { imageUrl?: string; linkLabel?: string | null }) : {};
+            if (d.imageUrl) previews.current.set(r.id, { imageUrl: new URL(d.imageUrl, window.location.origin).toString(), linkLabel: (d.linkLabel ?? "").trim() });
+          } catch { /* that row's preview columns stay blank */ }
+        }
+        if (!previews.current.has(r.id)) missing++;
+        setExporting({ done: i + 1, total: pages.length });
+      }
+    }
     const esc = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
-    const head = ["Page", "Status", "Link", "Recipient email", "Created", "Last updated", "Orders", "Salesforce Contact ID", "Salesforce Account ID"];
-    const lines = [head, ...visible.map((r) => [r.title, statusLabel(r.status), linkOf(r), r.recipientEmail ?? "", r.createdAt, r.updatedAt, r.orders, r.sfContactId ?? "", r.sfAccountId ?? ""])];
+    const head = ["Page", "Status", "Link", "Recipient first name", "Recipient email", "Created", "Last updated", "Orders", "Salesforce Contact ID", "Salesforce Account ID", ...(outreachFields ? ["preview_image", "email_html"] : [])];
+    const lines = [head, ...pages.map((r) => {
+      const p = previews.current.get(r.id);
+      return [
+        r.title, statusLabel(r.status), linkOf(r), r.recipientFirstName ?? "", r.recipientEmail ?? "", r.createdAt, r.updatedAt, r.orders, r.sfContactId ?? "", r.sfAccountId ?? "",
+        ...(outreachFields ? [p?.imageUrl ?? "", p ? buildEmailPreviewHtml({ pageUrl: linkOf(r), imageUrl: p.imageUrl, title: p.linkLabel || null }) : ""] : []),
+      ];
+    })];
     const blob = new Blob(["\uFEFF" + lines.map((l) => l.map(esc).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `gift-pages-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
+    setExporting(null);
+    if (missing > 0) setExportNote(`${missing} ${missing === 1 ? "page has" : "pages have"} no preview yet, so ${missing === 1 ? "its" : "their"} Outreach columns are blank. Export again to retry.`);
   };
 
   const publishDrafts = async () => {
@@ -100,12 +137,24 @@ export function GiftPagesTab() {
           <label className="flex items-center gap-2 text-sm text-muted-foreground">
             <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} /> Only mine
           </label>
-          <Button size="sm" variant="outline" className="gap-1.5" disabled={visible.length === 0} title="Download the pages shown here, with their links and details, as a CSV" onClick={exportCsv}>
-            <Download className="h-3.5 w-3.5" />Export CSV
+          <Button size="sm" variant="outline" className="gap-1.5" disabled={visible.length === 0 || exporting !== null} title={outreachFields ? "Download the pages shown here as a CSV, with the Outreach preview columns" : "Download the pages shown here, with their links and details, as a CSV"} onClick={() => void exportCsv()}>
+            {exporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+            {exporting ? `Preparing previews ${exporting.done} of ${exporting.total}` : outreachFields ? "Export CSV for Outreach" : "Export CSV"}
           </Button>
         </div>
       </div>
+      {visible.length > 0 && (
+        <GiftSendHelp
+          mailClient={mailClient}
+          showSend={false}
+          csvLabel="Export CSV"
+          outreachFields={outreachFields}
+          onOutreachFields={setOutreachFields}
+          progress={outreachFields && visible.length > 3 ? "Each page's picture takes a few seconds to prepare the first time, so a long list takes a little while." : undefined}
+        />
+      )}
       {error && <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
+      {exportNote && <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{exportNote}</div>}
       {drafts.length > 0 && (
         <div className="flex items-center justify-between gap-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
           <span>{drafts.length} {drafts.length === 1 ? "page is a draft" : "pages are drafts"}: recipients see "not found" until they're published.</span>

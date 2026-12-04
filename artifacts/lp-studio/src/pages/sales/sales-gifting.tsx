@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
-import { Check, CheckCircle2, ChevronRight, Copy, Download, Gift, Loader2, Mail, Pencil, Send, SquarePen, Upload, AlertCircle, ExternalLink } from "lucide-react";
+import { Check, CheckCircle2, Copy, Download, Gift, Loader2, Mail, Pencil, Upload, AlertCircle, ExternalLink } from "lucide-react";
 import { SalesLayout } from "@/components/layout/sales-layout";
 import { GiftPagePreview } from "@/components/sales/GiftPagePreview";
 import { GiftAllocationCard } from "@/components/sales/GiftAllocationCard";
 import { GiftAccountPicker } from "@/components/sales/GiftAccountPicker";
 import { GiftPagesTab } from "@/components/sales/GiftPagesTab";
+import { GiftSendHelp } from "@/components/sales/GiftSendHelp";
 import { GiftExchangeSection } from "@/components/sales/GiftExchangeSection";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -350,21 +351,14 @@ export default function SalesGifting() {
             </div>
           </div>
           {publishMsg && <Notice tone="blue">{publishMsg}</Notice>}
-          <div className="rounded-xl border bg-muted/40 px-4 py-3.5">
-            <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">How to send these</div>
-            <ul className="mt-2.5 space-y-2 text-sm leading-relaxed text-muted-foreground">
-              <li className="flex gap-2.5"><Copy className="mt-1 h-3.5 w-3.5 shrink-0" /><span><span className="font-medium text-foreground">Email preview</span> copies a clickable screenshot of the page that you can paste into your email (⌘V). Clicking the screenshot opens their private link.</span></li>
-              <li className="flex gap-2.5">{mailClient === "gmail" ? <Send className="mt-1 h-3.5 w-3.5 shrink-0" /> : <SquarePen className="mt-1 h-3.5 w-3.5 shrink-0" />}<span><span className="font-medium text-foreground">{mailClient === "gmail" ? "Open in Gmail" : "Open in email"}</span> opens a new email in {mailClient === "gmail" ? "Gmail" : "your email app"} addressed to the recipient, ready for you to paste the preview into.</span></li>
-              {canSendMail && <li className="flex gap-2.5"><Mail className="mt-1 h-3.5 w-3.5 shrink-0" /><span><span className="font-medium text-foreground">Send button</span> emails the page from your own Gmail, right here. You can edit the message before it goes.</span></li>}
-            </ul>
-            <details className="group mt-3 border-t pt-3 text-sm text-muted-foreground">
-              <summary className="flex cursor-pointer list-none items-center gap-1.5 text-xs font-medium uppercase tracking-wider hover:text-foreground [&::-webkit-details-marker]:hidden"><ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" />Advanced</summary>
-              <label className="mt-2.5 flex cursor-pointer items-start gap-2.5 leading-relaxed">
-                <input type="checkbox" checked={outreachFields} onChange={(e) => setOutreachFields(e.target.checked)} className="mt-1 h-3.5 w-3.5 shrink-0 accent-foreground" />
-                <span><span className="font-medium text-foreground">Add Outreach fields to the CSV.</span> Adds <span className="font-mono text-xs">preview_image</span> and <span className="font-mono text-xs">email_html</span> columns that carry the preview into Outreach: map them to prospect custom fields when you import the CSV, then use the field in your sequence email.{outreachFields && previewsDone < data.created.length ? ` Still preparing previews: ${previewsDone} of ${data.created.length} (the CSV fills in as they finish).` : ""}</span>
-              </label>
-            </details>
-          </div>
+          <GiftSendHelp
+            mailClient={mailClient}
+            showSend={canSendMail}
+            csvLabel="Download links (CSV)"
+            outreachFields={outreachFields}
+            onOutreachFields={setOutreachFields}
+            progress={outreachFields && previewsDone < data.created.length ? `Still preparing previews: ${previewsDone} of ${data.created.length} (the CSV fills in as they finish).` : undefined}
+          />
           {data.publishSkipped && <Notice tone="amber">{data.publishSkipped} The pages were saved as drafts.</Notice>}
           {(data.repUnmatched?.length ?? 0) > 0 && <Notice tone="amber">No Sales Reps match for {data.repUnmatched!.join(", ")}. Those pages keep the template's rep. Fix the rep in Content Library → Sales Reps and run it again.</Notice>}
           {data.created.some((c) => c.url) && <Notice tone="blue">These are private hotlinks: the URL has no names in it. Each recipient is added as a contact, and views show up under Sales → Pages and Activity.</Notice>}
