@@ -504,7 +504,7 @@ export function GiftNotePanel({ props, onChange, onApplyLayoutToAll }: { props: 
           <Field label="Signature (name)"><Input value={props.signature ?? ""} onChange={(e) => update({ signature: e.target.value })} className="h-8 text-xs" /></Field>
           <Field label="Role"><Input value={props.repTitle ?? ""} onChange={(e) => update({ repTitle: e.target.value })} className="h-8 text-xs" /></Field>
         </div>
-        <Field label="Headshot"><ImagePicker value={props.repPhotoUrl ?? ""} onChange={(v) => update({ repPhotoUrl: v })} placeholder="Upload or paste image URL" /></Field>
+        <Field label="Headshot (fills the big photo on the card)"><ImagePicker value={props.repPhotoUrl ?? ""} onChange={(v) => update({ repPhotoUrl: v })} placeholder="Upload or paste image URL" /></Field>
         <Field label="Calendar link (blank hides it)"><Input value={props.calendarUrl ?? ""} onChange={(e) => update({ calendarUrl: e.target.value })} className="h-8 text-xs" placeholder="https://meetdandy.chilipiper.com/me/your-name" /></Field>
         <Field label="Calendar link text"><Input value={props.calendarText ?? ""} onChange={(e) => update({ calendarText: e.target.value })} className="h-8 text-xs" placeholder="Grab time on my calendar" /></Field>
       </PanelSection>
@@ -527,7 +527,7 @@ export function GiftNotePanel({ props, onChange, onApplyLayoutToAll }: { props: 
         <Field label="Anchor id"><Input value={props.anchorId ?? ""} onChange={(e) => update({ anchorId: e.target.value })} className="h-8 text-xs" /></Field>
       </PanelSection>
       <PanelSection title="Photo (optional)">
-        <Field label="Photo tucked into the card"><ImagePicker value={props.imageUrl ?? ""} onChange={(v) => update({ imageUrl: v })} placeholder="Upload or paste image URL" /></Field>
+        <Field label="Card photo (used when there is no headshot)"><ImagePicker value={props.imageUrl ?? ""} onChange={(v) => update({ imageUrl: v })} placeholder="Upload or paste image URL" /></Field>
         <Field label="Alt text"><Input value={props.imageAlt ?? ""} onChange={(e) => update({ imageAlt: e.target.value })} className="h-8 text-xs" /></Field>
       </PanelSection>
       <PanelSection title="Link under the card (optional)">

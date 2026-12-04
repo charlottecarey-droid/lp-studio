@@ -9,6 +9,7 @@ import { ATELIER_BODY, ATELIER_CSS, ATELIER_LINK_CLASS, ATELIER_SERIF, AtelierEy
 import { AtelierHeadline } from "./AtelierHeadline";
 import { cn } from "@/lib/utils";
 import { RepSignoff } from "./RepSignoff";
+import { notePhotoOf } from "./note-store";
 
 /**
  * gift-note, layout "atelier": a letter on ivory card stock, tied with a
@@ -22,7 +23,11 @@ export function AtelierGiftNote({ props, brand, onCtaClick, onFieldChange }: { p
   const anim = useAnimInitial();
   const pal = resolveAtelierPalette(props, brand, "sand");
   const isEditor = !!onFieldChange;
-  const hasImage = !!props.imageUrl;
+  const photo = notePhotoOf(props);
+  const hasImage = !!photo.src;
+  // Replacing the big photo in the builder replaces the headshot it was showing.
+  const setPhoto = onFieldChange ? (v: string) => onFieldChange({ ...props, imageUrl: v, repPhotoUrl: "" }) : undefined;
+  const setPhotoAlt = onFieldChange ? (v: string) => onFieldChange({ ...props, imageAlt: v }) : undefined;
   const hasLink = !!(props.linkText && props.linkUrl);
 
   const field = (key: keyof GiftNoteBlockProps) =>
@@ -78,7 +83,6 @@ export function AtelierGiftNote({ props, brand, onCtaClick, onFieldChange }: { p
               )}
               <RepSignoff
                 repTitle={props.repTitle}
-                repPhotoUrl={props.repPhotoUrl}
                 signature={props.signature}
                 calendarText={props.calendarText}
                 calendarUrl={props.calendarUrl}
@@ -96,7 +100,7 @@ export function AtelierGiftNote({ props, brand, onCtaClick, onFieldChange }: { p
               <div className="lg:col-span-4">
                 <div className="relative mx-auto w-full max-w-[240px] p-3 pb-10" style={{ background: "#FFFFFF", boxShadow: "0 24px 40px -26px rgba(43,31,23,0.6), 0 0 0 1px rgba(43,31,23,0.06)" }}>
                   <div className="overflow-hidden" style={{ aspectRatio: "4 / 5", background: pal.sand }}>
-                    <InlineImage src={props.imageUrl ?? ""} alt={props.imageAlt ?? ""} className="h-full w-full object-cover" wrapperClassName="block h-full w-full" onUpdate={field("imageUrl")} onAltUpdate={field("imageAlt")} loading="lazy" />
+                    <InlineImage src={photo.src} alt={photo.alt} className="h-full w-full object-cover" wrapperClassName="block h-full w-full" onUpdate={setPhoto} onAltUpdate={setPhotoAlt} loading="lazy" />
                   </div>
                 </div>
               </div>

@@ -18,12 +18,22 @@ export interface GiftNoteContent {
   signoff?: string;
   signature?: string;
   repTitle?: string;
-  repPhotoUrl?: string;
-  /** The note's big picture (the rep's headshot on wizard-made pages). */
+  /** The note's big picture: the rep's headshot when there is one (see notePhotoOf). */
   imageUrl?: string;
   imageAlt?: string;
   calendarUrl?: string;
   calendarText?: string;
+}
+
+/**
+ * The card's big photo. The rep's headshot always goes here when there is one
+ * (there is no small thumbnail by the name any more); otherwise the card's own
+ * picture. An unresolved "{{token}}" counts as no headshot.
+ */
+export function notePhotoOf(props: { repPhotoUrl?: string; imageUrl?: string; imageAlt?: string; signature?: string }): { src: string; alt: string } {
+  const rep = (props.repPhotoUrl ?? "").trim();
+  if (rep && !rep.includes("{{")) return { src: rep, alt: props.signature && !props.signature.includes("{{") ? props.signature : "" };
+  return { src: (props.imageUrl ?? "").trim(), alt: props.imageAlt ?? "" };
 }
 
 interface State {

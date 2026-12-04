@@ -3,16 +3,15 @@ import { InlineText } from "@/components/InlineText";
 import { cn } from "@/lib/utils";
 
 /**
- * The rep's line under a gift note's signature: optional headshot, their
- * role, and an optional link to their own calendar (Chili Piper / Calendly /
+ * The rep's line under a gift note's signature: their role and an optional
+ * link to their own calendar (Chili Piper / Calendly /
  * any booking URL, opened in a new tab). Filled from the rep's Content
  * Library profile by the "From" picker in the note's panel, or typed by hand.
- * Renders nothing on the live page when there's no role, photo or link.
+ * Renders nothing on the live page when there's no role or link. The rep's
+ * headshot is not shown here: it fills the card's big photo (notePhotoOf).
  */
 export function RepSignoff({
   repTitle,
-  repPhotoUrl,
-  signature,
   calendarText,
   calendarUrl,
   ink,
@@ -25,7 +24,7 @@ export function RepSignoff({
   className,
 }: {
   repTitle?: string;
-  repPhotoUrl?: string;
+  /** Unused; kept so existing callers compile. */
   signature?: string;
   calendarText?: string;
   calendarUrl?: string;
@@ -39,16 +38,13 @@ export function RepSignoff({
   className?: string;
 }) {
   const hasCalendar = !!(calendarUrl && calendarUrl.trim());
-  const show = !!(repTitle || repPhotoUrl || hasCalendar) || isEditor;
+  const show = !!(repTitle || hasCalendar) || isEditor;
   if (!show) return null;
   const label = calendarText || "Grab time on my calendar";
   return (
     <div data-gift-rep="true" className={cn("flex flex-col gap-4", className)}>
-      {(repTitle || repPhotoUrl || isEditor) && (
+      {(repTitle || isEditor) && (
         <div className="flex items-center gap-3">
-          {repPhotoUrl && (
-            <img src={repPhotoUrl} alt={signature ? `${signature}` : ""} className="h-11 w-11 rounded-full object-cover" style={{ boxShadow: `0 0 0 1px ${line}` }} loading="lazy" />
-          )}
           {(repTitle || isEditor) && (
             <span className="text-[11px] font-medium uppercase tracking-[0.22em]" style={{ color: muted }}>
               <InlineText as="span" value={repTitle ?? ""} onUpdate={onTitle} />

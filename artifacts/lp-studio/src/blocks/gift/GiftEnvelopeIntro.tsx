@@ -331,7 +331,6 @@ export function GiftEnvelopeIntro({ props, brand, onCtaClick }: { props: GiftHer
                   )}
                   <RepSignoff
                     repTitle={card?.repTitle}
-                    repPhotoUrl={card?.repPhotoUrl}
                     signature={card?.signature}
                     calendarText={card?.calendarText}
                     calendarUrl={card?.calendarUrl}

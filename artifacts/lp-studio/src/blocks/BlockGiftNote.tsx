@@ -9,7 +9,7 @@ import { GIFT_CSS, GiftKicker, Snowfall, resolveGiftPalette } from "./gift/gift-
 import { cn } from "@/lib/utils";
 import { AtelierGiftNote } from "./gift/AtelierGiftNote";
 import { RepSignoff } from "./gift/RepSignoff";
-import { useGiftNoteStore, useRegisterGiftNote } from "./gift/note-store";
+import { useGiftNoteStore, useRegisterGiftNote, notePhotoOf } from "./gift/note-store";
 import type { GiftLayout } from "./gift/atelier-theme";
 
 /* ----------------------------------------------------------------------------
@@ -94,7 +94,9 @@ export function BlockGiftNote(p: Props) {
   const own = ownNoteOf(p.props.personalNote);
   const props: GiftNoteBlockProps = isEditor ? p.props : { ...p.props, body: own ? "" : p.props.body, personalNote: own };
   const { kicker, headline, greeting, body, personalNote, signoff, signature, repTitle, repPhotoUrl, imageUrl, imageAlt, calendarUrl, calendarText } = props;
-  useRegisterGiftNote({ kicker, headline, greeting, body, personalNote, signoff, signature, repTitle, repPhotoUrl, imageUrl, imageAlt, calendarUrl, calendarText });
+  // The envelope's card reads the same big photo the note shows.
+  const photo = notePhotoOf({ repPhotoUrl, imageUrl, imageAlt, signature });
+  useRegisterGiftNote({ kicker, headline, greeting, body, personalNote, signoff, signature, repTitle, imageUrl: photo.src, imageAlt: photo.alt, calendarUrl, calendarText });
   const { envelopeActive } = useGiftNoteStore();
   // When the hero opens on an envelope, the card that slides out IS this
   // note — hide it on the live page so the letter doesn't appear twice.
@@ -108,8 +110,12 @@ function ClassicGiftNote({ props, brand, onCtaClick, onFieldChange }: Props) {
   const anim = useAnimInitial();
   const pal = resolveGiftPalette(props, brand);
   const isEditor = !!onFieldChange;
-  const hasImage = !!props.imageUrl;
+  const photo = notePhotoOf(props);
+  const hasImage = !!photo.src;
   const hasLink = !!(props.linkText && props.linkUrl);
+  // Replacing the big photo in the builder replaces the headshot it was showing.
+  const setPhoto = onFieldChange ? (v: string) => onFieldChange({ ...props, imageUrl: v, repPhotoUrl: "" }) : undefined;
+  const setPhotoAlt = onFieldChange ? (v: string) => onFieldChange({ ...props, imageAlt: v }) : undefined;
 
   const field = (key: keyof GiftNoteBlockProps) =>
     onFieldChange ? (v: string) => onFieldChange({ ...props, [key]: v as GiftNoteBlockProps[typeof key] }) : undefined;
@@ -176,7 +182,6 @@ function ClassicGiftNote({ props, brand, onCtaClick, onFieldChange }: Props) {
               )}
               <RepSignoff
                 repTitle={props.repTitle}
-                repPhotoUrl={props.repPhotoUrl}
                 signature={props.signature}
                 calendarText={props.calendarText}
                 calendarUrl={props.calendarUrl}
@@ -194,7 +199,7 @@ function ClassicGiftNote({ props, brand, onCtaClick, onFieldChange }: Props) {
                 <div className="relative mx-auto w-full max-w-[300px] rotate-[3deg] rounded-md bg-white p-3 pb-8" style={{ boxShadow: "0 24px 40px -24px rgba(0,0,0,0.6), 0 0 0 1px rgba(0,0,0,0.05)" }}>
                   <div className="overflow-hidden rounded-sm" style={{ aspectRatio: "4 / 5", background: pal.creamLine }}>
                     {hasImage || isEditor ? (
-                      <InlineImage src={props.imageUrl ?? ""} alt={props.imageAlt ?? ""} className="h-full w-full object-cover" wrapperClassName="block h-full w-full" onUpdate={field("imageUrl")} onAltUpdate={field("imageAlt")} loading="lazy" />
+                      <InlineImage src={photo.src} alt={photo.alt} className="h-full w-full object-cover" wrapperClassName="block h-full w-full" onUpdate={setPhoto} onAltUpdate={setPhotoAlt} loading="lazy" />
                     ) : null}
                   </div>
                   <span aria-hidden="true" className="absolute -top-2 left-1/2 h-5 w-16 -translate-x-1/2 rotate-[-2deg] rounded-sm" style={{ background: pal.goldSoft, border: `1px solid ${pal.gold}` }} />
@@ -222,3 +227,5 @@ function ClassicGiftNote({ props, brand, onCtaClick, onFieldChange }: Props) {
     </section>
   );
 }
+
+export { notePhotoOf };
