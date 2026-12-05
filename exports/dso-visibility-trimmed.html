@@ -616,6 +616,22 @@ blockquote .dim{color:rgba(0,58,48,.62)}
 @media (prefers-reduced-motion:reduce){.zsweep{display:none}.zscan img{opacity:1!important;transform:none!important}}
 .r-hin{max-width:1100px}.r-hin h1{font-size:clamp(40px,5.6vw,84px)}
 
+/* centred hero + laptop frame */
+.r-hin{max-width:1100px;margin:0 auto;padding:56px 0 64px;text-align:center}
+.r-hin .eyebrow{display:block}
+.r-hero.hero.lt .sub{margin:24px auto 32px;max-width:36em}
+.r-cta{flex-direction:column;align-items:center;gap:6px}
+.r-cta>div{width:min(460px,100%)}
+.r-cta .ecta-msg{margin-left:0}
+.r-cta .tlink{line-height:44px}
+.r-hero .r-cap{text-align:center;margin-left:0!important;margin-top:26px}
+.lap{background:#0c0e0d;padding:26px 14px 14px;border-radius:22px 22px 0 0;position:relative;box-shadow:0 0 0 1.5px #2a2e2c inset,0 40px 80px -30px rgba(10,31,26,.35)}
+.lap:before{content:"";position:absolute;top:10px;left:50%;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:#262b29;box-shadow:0 0 0 1.5px #151817}
+.lap-scr{border-radius:6px;overflow:hidden;background:#fff}
+.lap-base{position:relative;height:18px;margin:0 -3.2%;border-radius:2px 2px 18px 18px/2px 2px 14px 14px;background:linear-gradient(#e4e6e3,#c3c6c2 55%,#8f9390);box-shadow:0 22px 30px -14px rgba(10,31,26,.35)}
+.lap-base:before{content:"";position:absolute;top:0;left:50%;width:15%;height:7px;transform:translateX(-50%);border-radius:0 0 9px 9px;background:linear-gradient(#a9adaa,#c9ccc8)}
+@media(max-width:860px){.r-hin{padding:36px 0 40px}.lap{padding:16px 7px 7px;border-radius:14px 14px 0 0}.lap:before{top:6px;width:5px;height:5px}.lap-base{height:11px;margin:0 -10px}}
+
 /* other pillars */
 .pcs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:52px}
 .pc{display:flex;flex-direction:column;padding:16px 16px 26px;border-radius:var(--r);background:var(--paper);transition:background .25s ease}
@@ -658,7 +674,7 @@ blockquote .dim{color:rgba(0,58,48,.62)}
       </div>
     </div>
 
-    <div class="hs" id="hub"><div id="vsM0" class="vi" role="group" aria-label="Illustrative view of Dandy Hub &amp; Insights. Figures are examples, not customer data."></div></div>
+    <div class="hs" id="hub"><div class="lap"><div class="lap-scr"><div id="vsM0" class="vi" role="group" aria-label="Illustrative view of Dandy Hub &amp; Insights. Figures are examples, not customer data."></div></div></div><div class="lap-base" aria-hidden="true"></div></div>
     <p class="r-cap"><b>Every tab and row is live.</b> Illustrative view of Dandy Hub &amp; Insights. Figures are examples, not customer data.<sup>2</sup></p>
   </div>
 </section>
