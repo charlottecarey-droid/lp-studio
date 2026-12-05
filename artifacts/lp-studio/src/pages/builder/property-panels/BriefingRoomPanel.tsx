@@ -16,6 +16,7 @@ import { Field as KitField, ItemHeader, PanelSection, moveItem } from "./glow/Gl
 import { ThumbButton } from "./HubPanels";
 import { clearHubUnlock, readHubUnlock } from "@/blocks/hub/hub-gate";
 import { BRIEFING_FORMAT_LABEL, FEATURED_PARAM, featuredItem, uniqueItemKey } from "@/lib/briefing-room";
+import { ItemPublicationFields, PublicationSettings } from "./BriefingPublicationPanel";
 
 interface Props {
   props: BriefingRoomBlockProps;
@@ -32,6 +33,7 @@ const USES: Record<BriefingFormat, { video: boolean; audio: boolean; pdf: boolea
   guide: { video: false, audio: false, pdf: true, reader: true, external: true, article: true },
   article: { video: false, audio: false, pdf: false, reader: false, external: true, article: true },
   event: { video: false, audio: false, pdf: false, reader: false, external: true, article: true },
+  tool: { video: false, audio: false, pdf: false, reader: false, external: true, article: false },
 };
 
 function collectionId(label: string, taken: string[]): string {
@@ -45,11 +47,14 @@ function ItemRow({
   total,
   collections,
   isFeatured,
+  publication,
   onChange,
   onMove,
   onRemove,
   onFeature,
 }: {
+  /** Set when the block uses the publication layout: shows the item's topics, roles, date and status. */
+  publication?: BriefingRoomBlockProps["publication"];
   item: BriefingItem;
   index: number;
   total: number;
@@ -207,6 +212,8 @@ function ItemRow({
             </div>
           )}
 
+          {publication ? <ItemPublicationFields item={item} publication={publication} onChange={onChange} /> : null}
+
           <div className="flex items-center justify-between rounded-md border px-2 py-1.5">
             <span className="text-[11px]">Free (opens without the gate)</span>
             <Switch checked={!!item.free} onCheckedChange={(v) => onChange({ free: v })} />
@@ -309,6 +316,7 @@ export function BriefingRoomPanel({ props, onChange }: Props) {
 
   return (
     <div className="space-y-3">
+      <PublicationSettings props={props} onChange={onChange} />
       <PanelSection title="Masthead" hint="Name, headline, intro and the top button" defaultOpen>
         <KitField label="Logo">
           <ImagePicker value={props.logoUrl ?? ""} onChange={(v) => set({ logoUrl: v })} label="Logo" aiHint="Logo" placeholder="Upload, pick from the library, or paste a URL" previewClassName="h-10 w-auto object-contain bg-muted/30" />
@@ -406,6 +414,7 @@ export function BriefingRoomPanel({ props, onChange }: Props) {
             total={items.length}
             collections={collections}
             isFeatured={!!featured && featured === it}
+            publication={props.layout === "publication" ? props.publication ?? {} : undefined}
             onChange={(patch) => setItem(i, patch)}
             onMove={(dir) => set({ items: moveItem(items, i, dir) })}
             onRemove={() => set({ items: items.filter((_, j) => j !== i) })}
@@ -453,7 +462,7 @@ export function BriefingRoomPanel({ props, onChange }: Props) {
 
       <PanelSection title="Advanced: edit as JSON" hint="Bulk edits. Applied only when it validates.">
         <p className={`text-[11px] ${jsonError ? "text-destructive" : "text-muted-foreground"}`}>
-          {jsonError || "format: video | podcast | report | article | guide | event. Articles take dek, stats, quote and sections."}
+          {jsonError || "format: video | podcast | report | article | guide | event | tool. Articles take dek, stats, quote and sections."}
         </p>
         <Textarea rows={16} className="font-mono text-[11px]" value={json} onChange={(e) => applyJson(e.target.value)} />
       </PanelSection>

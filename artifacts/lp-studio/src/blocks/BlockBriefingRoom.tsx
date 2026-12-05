@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ElementType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUpRight, BookOpen, CalendarDays, ChevronLeft, ChevronRight, Download, FileText, Headphones, Lock, Play, Search, Unlock, X } from "lucide-react";
+import { ArrowUpRight, BookOpen, CalendarDays, ChevronLeft, ChevronRight, Download, FileText, Headphones, Lock, Play, Search, SlidersHorizontal, Unlock, X } from "lucide-react";
 import type { BrandConfig } from "@/lib/brand-config";
 import type { BriefingFormat, BriefingItem, BriefingRoomBlockProps } from "@/lib/block-types";
 import { usePageContext } from "@/lib/page-context";
@@ -66,13 +66,14 @@ export function collectionLayout(items: BriefingItem[]): "cards" | "list" {
   return withThumb / items.length >= 0.75 ? "cards" : "list";
 }
 
-const FORMAT_ICON: Record<BriefingFormat, typeof Play> = {
+export const FORMAT_ICON: Record<BriefingFormat, typeof Play> = {
   video: Play,
   podcast: Headphones,
   report: FileText,
   article: BookOpen,
   guide: FileText,
   event: CalendarDays,
+  tool: SlidersHorizontal,
 };
 
 function hex(c: string | undefined, fallback: string): string {
@@ -587,9 +588,11 @@ function Card({ item, wide, locked, free, edit, onOpen }: { item: BriefingItem; 
   );
 }
 
-function Viewer({
+export function Viewer({
   item,
   items,
+  related: relatedOverride,
+  relatedLabel,
   onClose,
   onSwitch,
   onDownload,
@@ -600,6 +603,9 @@ function Viewer({
 }: {
   item: BriefingItem;
   items: BriefingItem[];
+  /** Items to suggest under the piece. Default: the others in its collection. */
+  related?: BriefingItem[];
+  relatedLabel?: string;
   onClose: () => void;
   onSwitch: (it: BriefingItem) => void;
   onDownload: (it: BriefingItem) => void;
@@ -627,7 +633,7 @@ function Viewer({
   }, [onClose]);
 
   const mode = briefingViewMode(item);
-  const related = items.filter((i) => i !== item && i.collection === item.collection).slice(0, 3);
+  const related = (relatedOverride ?? items.filter((i) => i !== item && i.collection === item.collection)).slice(0, 3);
   const body = (() => {
     if (mode === "player") {
       const src = item.videoUrl ?? "";
@@ -716,7 +722,7 @@ function Viewer({
         {body}
         {related.length > 0 ? (
           <div className="brm-v-related">
-            <p className="brm-coll-label">More in this collection</p>
+            <p className="brm-coll-label">{relatedLabel || "More in this collection"}</p>
             <div className="brm-v-rel-grid">
               {related.map((r) => (
                 <button key={r.key || r.title} type="button" className="brm-v-rel" onClick={() => onSwitch(r)}>
@@ -815,7 +821,7 @@ function Article({ item, compact }: { item: BriefingItem; compact?: boolean }) {
   );
 }
 
-const BRM_CSS = `
+export const BRM_CSS = `
 .brm{--brm-line:rgba(255,255,255,.14);--brm-lineD:rgba(11,31,26,.12);font-family:var(--brm-body);color:var(--brm-ink);-webkit-font-smoothing:antialiased}
 .brm *,.brm *:before,.brm *:after{box-sizing:border-box}
 :where(.brm) button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}

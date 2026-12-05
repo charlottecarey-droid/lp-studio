@@ -628,7 +628,11 @@ export interface CustomHtmlBlockProps {
 }
 
 /* ── Briefing Room ("briefing-room") ─────────────────────────────────────── */
-export type BriefingFormat = "video" | "podcast" | "report" | "article" | "guide" | "event";
+export type BriefingFormat = "video" | "podcast" | "report" | "article" | "guide" | "event" | "tool";
+/** Who may see an item. Missing = published. Only published items reach visitors. */
+export type BriefingStatus = "draft" | "scheduled" | "published" | "archived";
+/** Small drawn motif used on topic entries and interactive-tool previews. */
+export type BriefingMotif = "matrix" | "network" | "magnify" | "scan" | "converge" | "signal";
 export interface BriefingStat { value: string; label: string }
 export interface BriefingSection { heading?: string; /** Blank line between paragraphs; lines starting "- " become a list. */ body: string }
 /** One piece of content. Which fields matter depends on `format` (see the MCP prop doc). */
@@ -667,11 +671,102 @@ export interface BriefingItem {
   sections?: BriefingSection[];
   /** Part of the free sampler: opens without the gate. */
   free?: boolean;
+  /* ── Publication layout (all optional; ignored by the library layout) ── */
+  /** Topic ids this item belongs to. The first is its primary topic. */
+  topics?: string[];
+  /** Role ids (ceo, cfo, …) this item is relevant to; searchable and filterable. */
+  roles?: string[];
+  /** Format label shown to readers ("Customer story", "Executive guide"). Blank = a default for the format. */
+  kind?: string;
+  /** Editorial headline shown on the page. The approved `title` stays on the record and in the viewer. */
+  displayTitle?: string;
+  /** Featured executive or guest (searchable). */
+  guest?: string;
+  /** Real publication date, YYYY-MM-DD. Never invented: blank shows no date. */
+  date?: string;
+  status?: BriefingStatus;
+  /** Higher sorts earlier in curated order. */
+  priority?: number;
+  /** Extra search terms ("remakes, chair time"). */
+  keywords?: string;
+  /** Drawn preview for an interactive tool. */
+  motif?: BriefingMotif;
+}
+/** A business topic: the primary way the publication layout is organised. */
+export interface BriefingTopic {
+  id: string;
+  /** Short navigation label ("Growth"). */
+  label: string;
+  /** Full name ("Growth & Economics"). */
+  name?: string;
+  /** The executive question on the topic index. */
+  question?: string;
+  description?: string;
+  motif?: BriefingMotif;
+  /** Lead story on the topic page (item key). Blank = the highest-priority item. */
+  leadKey?: string;
+  /** Supporting "essential reading" (item keys). Blank = the next items. */
+  essentialKeys?: string[];
+  /** Interactive tool featured under "Put it into practice" (item key). */
+  toolKey?: string;
+  /** Adjacent topic ids. */
+  related?: string[];
+}
+/** A curated briefing for one executive role, shareable as ?role=<id>. */
+export interface BriefingRole {
+  id: string;
+  /** Tab label ("CFO"). */
+  label: string;
+  /** "CFO briefing". */
+  title?: string;
+  headline?: string;
+  itemKeys: string[];
+}
+export interface BriefingNavLink { label: string; href?: string; current?: boolean }
+/** Settings for `layout: "publication"`. */
+export interface BriefingPublication {
+  /** Line under the publication name. */
+  tagline?: string;
+  /** Label at the start of the site navigation ("Dandy for DSOs"). */
+  siteLabel?: string;
+  /** Site navigation above the masthead. A link without an href shows as "Soon". */
+  siteNav?: BriefingNavLink[];
+  topics?: BriefingTopic[];
+  roles?: BriefingRole[];
+  /** Editor's briefing: the lead story and up to two supporting stories (item keys). */
+  leadKey?: string;
+  supportKeys?: string[];
+  /** Items in the latest feed (item keys). Blank = curated order. */
+  latestKeys?: string[];
+  latestHeadline?: string;
+  topicsHeadline?: string;
+  /** Name of the podcast series ("The Margin Line"). */
+  podcastName?: string;
+  podcastHeadline?: string;
+  podcastBody?: string;
+  podcastFeatureKey?: string;
+  toolkitHeadline?: string;
+  toolkitBody?: string;
+  rolesHeadline?: string;
+  experiencesEyebrow?: string;
+  experiencesHeadline?: string;
+  libraryHeadline?: string;
+  libraryBody?: string;
+  subscribeHeadline?: string;
+  subscribeBody?: string;
+  briefingHeadline?: string;
+  briefingBody?: string;
+  footerLinks?: BriefingNavLink[];
+  footerNote?: string;
 }
 export interface BriefingCollection { id: string; label: string; title?: string; description?: string }
 export interface BriefingRoomGate extends CtaModalConfig {
   enabled?: boolean;
   alertSlack?: boolean;
+  /** Publication layout: ask for an email only, with an "email updates" tick box the visitor can clear. */
+  subscribe?: boolean;
+  /** Label of the tick box. */
+  updatesLabel?: string;
 }
 /** Executive content library: collections of stories, episodes, reports, guides and events, all viewed on the page. */
 export interface BriefingRoomBlockProps {
@@ -690,6 +785,9 @@ export interface BriefingRoomBlockProps {
   closingHeadline?: string;
   closingBody?: string;
   closingCtaLabel?: string;
+  /** "library" (default) = collections grid · "publication" = topic-led editorial publication. */
+  layout?: "library" | "publication";
+  publication?: BriefingPublication;
 }
 
 /** Personal note shown as page 2 of a report (page variables like {{company}} allowed). */

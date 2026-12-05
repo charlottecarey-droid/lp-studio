@@ -99,6 +99,7 @@ import { BlockRichText } from "./BlockRichText";
 import { BlockCustomHtml } from "./BlockCustomHtml";
 import { BlockReportReader } from "./BlockReportReader";
 import { BlockBriefingRoom } from "./BlockBriefingRoom";
+import { BlockBriefingPublication } from "./BlockBriefingPublication";
 import {
   BlockGridImage,
   BlockGridHeadlineSub,
@@ -940,6 +941,16 @@ function BlockRendererInner({ block: rawBlock, brand, onCtaClick, onBlockChange:
       case "report-reader":
         return <BlockReportReader props={block.props} brand={brand} blockId={block.id} />;
       case "briefing-room":
+        if (block.props.layout === "publication") {
+          return (
+            <BlockBriefingPublication
+              props={block.props}
+              brand={brand}
+              blockId={block.id}
+              onFieldChange={onBlockChange ? (updated) => onBlockChange({ ...block, props: updated }) : undefined}
+            />
+          );
+        }
         return (
           <BlockBriefingRoom
             props={block.props}

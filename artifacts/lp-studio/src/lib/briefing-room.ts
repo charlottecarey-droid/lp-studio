@@ -19,6 +19,7 @@ export const BRIEFING_FORMAT_LABEL: Record<BriefingFormat, string> = {
   article: "Story",
   guide: "Guide",
   event: "Event",
+  tool: "Tool",
 };
 
 /** The verb on an item's action ("Watch", "Listen", "Read", "Register"). */
@@ -30,6 +31,8 @@ export function briefingVerb(item: BriefingItem): string {
       return item.videoUrl ? "Watch" : "Listen";
     case "event":
       return "View event";
+    case "tool":
+      return "Open";
     default:
       return "Read";
   }
@@ -43,6 +46,7 @@ export function briefingViewMode(item: BriefingItem): BriefingViewMode {
   if ((item.format === "video" || item.format === "podcast") && has(item.videoUrl)) return "player";
   if (item.format === "podcast" && has(item.audioUrl)) return "audio";
   if ((item.format === "report" || item.format === "guide") && has(item.fileUrl)) return "document";
+  if (item.format === "tool") return "external";
   if (item.format === "event") return "event";
   if (has(item.dek) || (item.sections?.length ?? 0) > 0 || has(item.summary)) return "article";
   return has(item.externalUrl) ? "external" : "article";
