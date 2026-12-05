@@ -68,6 +68,8 @@ export interface SlackChannel {
   id: string;
   name: string;
   isPrivate: boolean;
+  /** Whether the app has been invited to the channel. It can only post where it is a member. */
+  isMember?: boolean;
 }
 
 interface SlackOAuthAccessResponse extends SlackApiResponse {
@@ -300,8 +302,8 @@ export class SlackService {
 
     if (FAKE_MODE) {
       const channels: SlackChannel[] = [
-        { id: "C-FAKE", name: "sales-alerts", isPrivate: false },
-        { id: "C-GENERAL", name: "general", isPrivate: false },
+        { id: "C-FAKE", name: "sales-alerts", isPrivate: false, isMember: true },
+        { id: "C-GENERAL", name: "general", isPrivate: false, isMember: false },
       ];
       this.channelCache.set(connection.id, { fetchedAt: Date.now(), channels });
       return channels;
@@ -321,7 +323,7 @@ export class SlackService {
         headers: { Authorization: `Bearer ${token}` },
       });
       const json = (await response.json()) as SlackApiResponse & {
-        channels?: { id: string; name: string; is_private?: boolean }[];
+        channels?: { id: string; name: string; is_private?: boolean; is_member?: boolean }[];
         response_metadata?: { next_cursor?: string };
       };
       if (!json.ok) {
@@ -329,7 +331,7 @@ export class SlackService {
         break;
       }
       for (const c of json.channels ?? []) {
-        channels.push({ id: c.id, name: c.name, isPrivate: !!c.is_private });
+        channels.push({ id: c.id, name: c.name, isPrivate: !!c.is_private, ...(typeof c.is_member === "boolean" ? { isMember: c.is_member } : {}) });
       }
       cursor = json.response_metadata?.next_cursor || undefined;
     } while (cursor);

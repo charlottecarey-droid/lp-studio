@@ -235,7 +235,7 @@ export function hubSetupItems(props: Record<string, unknown> | null, facts: { pu
     ...(facts.signup
       ? [{ key: "signup" as const, title: facts.signup.published ? "Practice sign-up page is published" : "Publish the practice sign-up page", why: `The hub links to “${facts.signup.title}”, which is still a draft, so the link is dead for the customer and on the one-pager’s QR code.`, done: facts.signup.published, where: "signup" as const, href: `/builder/${facts.signup.pageId}` }]
       : []),
-    { key: "slack", title: "Link the hub's Slack channel", why: "Requests, uploads and the weekly digest are posted there. Without it they go to the workspace's default channel.", done: facts.slackLinked === true, where: "notify" },
+    { key: "slack", title: "Link the hub's Slack channel", why: "Requests, uploads and the weekly digest are posted there. Without it they go to the workspace's default channel. Invite LP Studio to the channel in Slack first, or nothing can post there.", done: facts.slackLinked === true, where: "notify" },
     { key: "publish", title: "Publish the hub", why: "The customer's link does not work until it is published.", done: facts.published, where: "publish" },
     { key: "invite", title: facts.invited ? `Invite the customer (${facts.invited} invited)` : "Invite the customer", why: "Each person gets their own link by email.", done: facts.invited > 0, where: "invite" },
   ];

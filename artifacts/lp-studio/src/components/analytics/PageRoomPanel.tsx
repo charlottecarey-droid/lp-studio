@@ -120,6 +120,7 @@ const textToActions = (t: string): RoomMinutesDraft["actions"] =>
     return { text: text ?? "", ...(owner ? { owner } : {}), ...(due ? { due } : {}), ...(done ? { done: true } : {}) };
   });
 
+type SlackChannelOption = { id: string; name: string; isMember?: boolean };
 const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "");
 const fmtSize = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / (1024 * 1024)).toFixed(1)} MB`);
 
@@ -523,16 +524,23 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
   const [revopsMention, setRevopsMention] = useState("");
   const [notifyVia, setNotifyVia] = useState<"slack" | "email" | "both">("slack");
   // The workspace's Slack channels, so a rep picks one by name instead of pasting an ID. Empty = Slack isn't connected.
-  const { data: slackChannels } = useQuery({
-    queryKey: ["slack-channels"],
-    staleTime: 5 * 60_000,
-    queryFn: async () => {
-      const r = await fetch("/api/sales/slack/channels");
-      if (!r.ok) return [] as { id: string; name: string }[];
-      const j = (await r.json().catch(() => ({}))) as { channels?: { id: string; name: string }[] };
-      return Array.isArray(j.channels) ? j.channels : [];
-    },
-  });
+  const loadSlackChannels = async (fresh = false) => {
+    const r = await fetch(`/api/sales/slack/channels${fresh ? "?refresh=1" : ""}`);
+    if (!r.ok) return [] as SlackChannelOption[];
+    const j = (await r.json().catch(() => ({}))) as { channels?: SlackChannelOption[] };
+    return Array.isArray(j.channels) ? j.channels : [];
+  };
+  const { data: slackChannels } = useQuery({ queryKey: ["slack-channels"], staleTime: 5 * 60_000, queryFn: () => loadSlackChannels() });
+  const [slackChecking, setSlackChecking] = useState(false);
+  // After the rep invites the app in Slack: read the channels again, past the server's hour-long cache.
+  const recheckSlack = async () => {
+    setSlackChecking(true);
+    try {
+      qc.setQueryData(["slack-channels"], await loadSlackChannels(true));
+    } finally {
+      setSlackChecking(false);
+    }
+  };
   const [digestOn, setDigestOn] = useState(false);
   const [digestTo, setDigestTo] = useState("");
   const [lastShown, setLastShown] = useState(false);
@@ -1830,6 +1838,20 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                   <Input value={channel} onChange={(e) => setChannel(e.target.value)} />
                 )}
               </label>
+              {(() => {
+                if (!channel.trim()) return null;
+                const picked = slackChannels?.find((c) => c.id === channel);
+                if (picked?.isMember === true) return <p className="text-xs text-muted-foreground" data-room-slack-member="yes">LP Studio is in #{picked.name}.</p>;
+                const how = <>In Slack, open {picked ? `#${picked.name}` : "the channel"} and send <code className="rounded bg-muted px-1 py-0.5 font-mono">/invite @LP Studio</code>.</>;
+                if (picked?.isMember === false)
+                  return (
+                    <div className="max-w-xl space-y-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900" role="alert" data-room-slack-member="no">
+                      <p><span className="font-medium">LP Studio isn’t in #{picked.name} yet, so nothing can post there.</span> {how}</p>
+                      <Button size="sm" variant="outline" className="h-7" disabled={slackChecking} onClick={recheckSlack}>{slackChecking ? "Checking…" : "Check again"}</Button>
+                    </div>
+                  );
+                return <p className="max-w-xl text-xs text-muted-foreground" data-room-slack-member="unknown">LP Studio can only post in channels it has been invited to. {how}</p>;
+              })()}
               {slackChannels && slackChannels.length === 0 && <p className="text-xs text-muted-foreground">Slack isn’t connected, or it has no channels to list. <a href="/sales/slack" className="underline">Connect Slack</a>, or paste a channel ID.</p>}
                 </>
               );
