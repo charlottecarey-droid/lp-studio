@@ -491,6 +491,55 @@ blockquote .dim{color:rgba(0,58,48,.62)}
 .feat .ph.ui .pay{padding-top:16px;font-size:13px}
 @media(max-width:860px){.feat .ph.ui .card{padding:18px 16px}.feat .ph.ui .heat{grid-template-columns:70px repeat(8,1fr);gap:4px}.feat .ph.ui .heat i{height:18px}}
 
+/* mosaic: tiles of different sizes instead of a zig-zag */
+.mz{display:grid;grid-template-columns:repeat(12,1fr);gap:16px;margin-top:clamp(56px,6vw,96px)}
+.tile{position:relative;overflow:hidden;border-radius:22px;padding:clamp(26px,3.2vw,48px);display:flex;flex-direction:column;gap:32px}
+.tile::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(rgba(10,31,26,.055) 1px,transparent 1px) 0 0/100% 44px,linear-gradient(90deg,rgba(10,31,26,.055) 1px,transparent 1px) 0 0/44px 100%;-webkit-mask-image:radial-gradient(80% 80% at 70% 60%,#000,transparent);mask-image:radial-gradient(80% 80% at 70% 60%,#000,transparent)}
+.tile>*{position:relative;z-index:2}
+.tile .num{display:block;margin-bottom:18px;font-size:12px;font-weight:600;letter-spacing:.14em;opacity:.6}
+.tile h3{font-family:var(--display);font-weight:400;font-size:clamp(24px,2.3vw,34px);line-height:1.1;letter-spacing:-.015em;max-width:15em}
+.tile p{margin-top:14px;font-size:16px;color:var(--mute);max-width:26em}
+.tile .tx>*{opacity:0;transform:translateY(14px);transition:opacity .7s ease,transform .7s ease}
+.tile.go .tx>*{opacity:1;transform:none}.tile.go .tx h3{transition-delay:.08s}.tile.go .tx p{transition-delay:.16s}
+.tile .vis{display:flex;flex-direction:column;gap:14px;justify-content:center}
+.tile .card{position:relative;padding:22px 24px 20px;border-radius:14px;background:#fff;color:var(--ink);box-shadow:0 30px 60px -30px rgba(20,30,0,.45);opacity:0;transform:translateY(22px) scale(.97);transition:opacity .6s .25s ease,transform .8s .25s cubic-bezier(.2,.7,.2,1)}
+.tile.go .card{opacity:1;transform:none}
+.tile .card small{display:block;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.tile .card .viz{height:auto;margin-top:16px;gap:8px;font-size:13px}
+.tile .chip{position:relative;right:auto;top:auto;align-self:flex-end;background:var(--green);color:#fff}
+.tile .chip i{background:var(--lime);animation-name:vLime}
+.tile.wide{grid-column:span 12;flex-direction:row;align-items:center;gap:clamp(28px,5vw,80px);min-height:440px}
+.tile.wide .tx{flex:1}.tile.wide .vis{flex:1.25}
+.tile.wide .heat{grid-template-columns:84px repeat(8,1fr);gap:7px}.tile.wide .heat i{height:26px;border-radius:5px}
+.tile.tall{grid-column:span 7;grid-row:span 2;justify-content:space-between}
+.tile.tan{grid-column:span 5}
+.tile.small{grid-column:span 5;gap:26px}
+.tile.lime{background:radial-gradient(110% 90% at 0 100%,#E4F28C 0,rgba(228,242,140,0) 60%),var(--lime)}
+.tile.lime p{color:rgba(10,31,26,.75)}
+.tile.green{background:radial-gradient(120% 70% at 90% 0,#0b5a49 0,rgba(0,58,48,0) 60%),var(--green);color:#fff}
+.tile.green::after{background:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px) 0 0/100% 44px,linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px) 0 0/44px 100%}
+.tile.green p{color:rgba(255,255,255,.72)}.tile.green .num{color:var(--lime);opacity:1}
+.tile.green .vis{padding-top:12px}
+.tile.tan{background:radial-gradient(110% 90% at 100% 0,#F6F0E4 0,rgba(246,240,228,0) 60%),#E6DCCB}
+.tile.tan .card.inv li{padding:12px 0;font-size:14px}
+.tile.white{background:#fff;box-shadow:inset 0 0 0 1px var(--line)}
+.tile.white::after{display:none}
+.tile .fl{display:grid;grid-template-columns:84px 1fr;gap:10px;align-items:center;font-size:13px;color:var(--mute)}
+.tile .fl span:last-child{display:flex;gap:6px}
+.tile .fl i{width:13px;height:13px;border-radius:50%;background:#5fb39a;opacity:0;transform:scale(0)}
+.tile .fl.hot i{background:#D98A1F}.tile .fl.hot span:first-child{color:var(--ink);font-weight:600}
+.tile.go .fl i{animation:vDot .4s cubic-bezier(.2,1.5,.4,1) both;animation-delay:calc(.4s + var(--i)*70ms)}
+@keyframes vDot{from{opacity:0;transform:scale(0)}to{opacity:1;transform:none}}
+.tile.small .viz{height:auto;gap:9px}
+@media(max-width:860px){
+  .mz{grid-template-columns:1fr;gap:12px}
+  .tile,.tile.wide,.tile.tall,.tile.tan,.tile.small{grid-column:auto;grid-row:auto;flex-direction:column;align-items:stretch;min-height:0;padding:26px 18px;gap:24px}
+  .tile.wide .heat{grid-template-columns:70px repeat(8,1fr);gap:4px}.tile.wide .heat i{height:18px}
+  .tile .card{padding:18px 16px}.tile .toast{align-self:stretch;width:auto}
+}
+.tile.tall .vis{flex:1;justify-content:center}.tile.tall .uih strong{font-size:64px}.tile.tall .uiw{padding:28px 30px 26px}.tile.tall .uiw .viz{gap:14px;font-size:14px}.tile.tall .hb i{height:18px}
+@media(max-width:860px){.tile.tall .uih strong{font-size:44px}.tile.tall .uiw{padding:20px 18px}}
+
 /* other pillars */
 .pcs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:52px}
 .pc{display:flex;flex-direction:column;padding:16px 16px 26px;border-radius:var(--r);background:var(--paper);transition:background .25s ease}
@@ -568,28 +617,29 @@ blockquote .dim{color:rgba(0,58,48,.62)}
 <section class="sec paper" id="questions">
   <div class="wrap">
     <h2 class="hl rv">What would you want to know <span class="dim">about your organization today?</span></h2>
-    <div class="feat an">
-      <div class="ph ui lime">
-        <div class="chip"><i></i>3 practices trending up</div>
-        <div class="card"><small>Order activity by practice</small><div class="viz" id="vz1"></div></div></div>
-      <div class="tx"><span class="num">01</span><h3>Where is adoption gaining momentum?</h3><p>See which practices and providers are embracing digital workflows. Momentum shows up in order activity first.</p></div>
-    </div>
-    <div class="feat flip an">
-      <div class="ph ui">
-        <div class="uiw">
-          <div class="uih"><div><small>Remake rate</small><strong><span data-n="2.1" data-d="1">2.1</span>%</strong></div><em>Benchmark under 5%</em></div>
-          <div class="viz" id="vz2"></div>
-        </div>
-        <div class="toast"><i></i><div><b>Implant remakes rose in August</b><span>One provider drove most of it.</span></div></div>
+    <div class="mz">
+      <div class="tile lime wide an">
+        <div class="tx"><span class="num">01</span><h3>Where is adoption gaining momentum?</h3><p>See which practices and providers are embracing digital workflows. Momentum shows up in order activity first.</p></div>
+        <div class="vis"><div class="chip"><i></i>3 practices trending up</div>
+          <div class="card"><small>Order activity by practice</small><div class="viz" id="vz1"></div></div></div>
       </div>
-      <div class="tx"><span class="num">02</span><h3>What's driving our remakes?</h3><p>A rate tells you where to look. The reasons tell you what to ask, and which doctors could use more support.</p></div>
-    </div>
-    <div class="feat an">
-      <div class="ph ui tan">
-        <div class="card inv"><small>Invoices &middot; all practices</small>
+      <div class="tile green tall an">
+        <div class="tx"><span class="num">02</span><h3>What's driving our remakes?</h3><p>A rate tells you where to look. The reasons tell you what to ask.</p></div>
+        <div class="vis">
+          <div class="uiw"><div class="uih"><div><small>Remake rate</small><strong><span data-n="2.1" data-d="1">2.1</span>%</strong></div><em>Benchmark under 5%</em></div><div class="viz" id="vz2"></div></div>
+          <div class="toast"><i></i><div><b>Implant remakes rose in August</b><span>One provider drove most of it.</span></div></div>
+        </div>
+      </div>
+      <div class="tile tan an">
+        <div class="tx"><span class="num">03</span><h3>Where are we spending our lab dollars?</h3></div>
+        <div class="vis"><div class="card inv"><small>Invoices &middot; all practices</small>
           <ul><li><span>Lakeview Dental</span><b>$22,140</b><em>Paid</em></li><li><span>Riverside Dental</span><b>$15,380</b><em>Paid</em></li><li><span>Oak Park Dental</span><b>$10,920</b><em class="due">Due</em></li></ul>
           <div class="pay"><span>3 invoices selected</span><u>Pay all</u></div></div></div>
-      <div class="tx"><span class="num">03</span><h3>Where are we spending our lab dollars?</h3><p>Follow Dandy lab spend by month, location and product line, with invoices for every practice in one account.</p></div>
+      </div>
+      <div class="tile white small an">
+        <div class="viz" id="vz4"></div>
+        <div class="tx"><span class="num">04</span><h3>Which doctors could use more support?</h3><p>More flagged scans than their peers is a reason for a conversation, not a conclusion.</p></div>
+      </div>
     </div>
     <p class="fineL rv">Screens and figures are illustrative.</p>
   </div>
@@ -692,7 +742,8 @@ blockquote .dim{color:rgba(0,58,48,.62)}
 
   /* small illustrative UI for the three questions */
   (function(){var o='';for(var r=0;r<5;r++){o+='<div class="heat"><span>Practice '+(r+1)+'</span>';for(var c=0;c<8;c++){var v=Math.max(.08,Math.min(1,(c-r*1.25+1.5)/6));o+='<i style="--o:'+v.toFixed(2)+';--i:'+(c+r)+'"></i>';}o+='</div>';}$('vz1').innerHTML=o;
-    $('vz2').innerHTML=[['Preparation',44],['Scan quality',31],['Other reasons',25]].map(function(x,i){return '<div class="hb"><span>'+x[0]+'</span><span><i style="display:block;width:'+x[1]*2+'%;--i:'+i+'"></i></span><b>'+x[1]+'%</b></div>';}).join('');})();
+    $('vz2').innerHTML=[['Preparation',44],['Scan quality',31],['Other reasons',25]].map(function(x,i){return '<div class="hb"><span>'+x[0]+'</span><span><i style="display:block;width:'+x[1]*2+'%;--i:'+i+'"></i></span><b>'+x[1]+'%</b></div>';}).join('');
+    $('vz4').innerHTML=[9,4,3,2,1].map(function(n,i){var s='';for(var k=0;k<n;k++)s+='<i style="--i:'+(i*2+k)+'"></i>';return '<div class="fl'+(i===0?' hot':'')+'"><span>Provider '+(i+1)+'</span><span>'+s+'</span></div>';}).join('');})();
   /* zoom path: organization to case */
   (function(){function dots(n,cols,hl,x){var s='<div class="zd" style="grid-template-columns:repeat('+cols+',1fr)">';for(var i=0;i<n;i++)s+='<i class="'+(i===x?'x':hl(i)?'h':'')+'"></i>';return s+'</div>';}
     var L=[['Organization','01',dots(100,10,function(i){return i%10>6&&i>=60;},-1),'100 practices'],
