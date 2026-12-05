@@ -616,6 +616,12 @@ blockquote .dim{color:rgba(0,58,48,.62)}
 .bleed .tlink{display:inline-block;margin-top:36px;color:#fff}
 .bleed .wrap{padding-bottom:80px}
 
+/* tour on tan */
+#tour .ways{border-top-color:var(--tanline)}
+#tour .ways li{border-bottom-color:var(--tanline)}
+#tour .ways b{color:var(--ink)}#tour .ways span{color:var(--mute)}
+#tour .tv{box-shadow:0 30px 70px -34px rgba(40,30,10,.55)}
+
 /* other pillars */
 .pcs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:52px}
 .pc{display:flex;flex-direction:column;padding:16px 16px 26px;border-radius:var(--r);background:var(--paper);transition:background .25s ease}
@@ -704,6 +710,16 @@ blockquote .dim{color:rgba(0,58,48,.62)}
   </div>
 </section>
 
+<section class="bleed" id="proof">
+  <img class="bg" src="https://partners.meetdandy.com/event-assets/carousel-lab-floor.jpg" alt="Rows of automated production equipment on Dandy's lab floor" loading="lazy">
+  <div class="wrap rv">
+    <span class="eyebrow">Customer story &middot; Apex Dental Partners</span>
+    <blockquote>&ldquo;You&rsquo;re really tech-driven, and I think in the industry now, <span class="dim">those who are not tech-forward are going to be left behind at some point.&rdquo;</span></blockquote>
+    <cite>Dr. Layla Lohmann, Co-Founder and Clinical Director, Apex Dental Partners</cite>
+    <a class="tlink" href="https://www.meetdandy.com/customer-stories/apex-revenue-growth-engine/" target="_blank" rel="noopener">Read the Apex story <i>&rarr;</i></a>
+  </div>
+</section>
+
 <section class="sec" id="products">
   <div class="wrap">
     <h2 class="hl rv">Different restorations. <span class="dim">The same commitment to quality.</span></h2>
@@ -738,23 +754,13 @@ blockquote .dim{color:rgba(0,58,48,.62)}
   </div>
 </section>
 
-<section class="bleed" id="proof">
-  <img class="bg" src="https://partners.meetdandy.com/event-assets/carousel-lab-floor.jpg" alt="Rows of automated production equipment on Dandy's lab floor" loading="lazy">
-  <div class="wrap rv">
-    <span class="eyebrow">Customer story &middot; Apex Dental Partners</span>
-    <blockquote>&ldquo;You&rsquo;re really tech-driven, and I think in the industry now, <span class="dim">those who are not tech-forward are going to be left behind at some point.&rdquo;</span></blockquote>
-    <cite>Dr. Layla Lohmann, Co-Founder and Clinical Director, Apex Dental Partners</cite>
-    <a class="tlink" href="https://www.meetdandy.com/customer-stories/apex-revenue-growth-engine/" target="_blank" rel="noopener">Read the Apex story <i>&rarr;</i></a>
-  </div>
-</section>
-
-<section class="sec ink" id="tour">
+<section class="sec tan" id="tour">
   <div class="wrap tour">
     <div class="rv">
       <h2 class="hl">Seeing <span class="dim">is believing.</span></h2>
       <p class="lead">Step inside Dandy&rsquo;s manufacturing operation and follow a real case from scan to quality control.</p>
       <ul class="ways"><li><b>Remotely</b><span>Dandy ships a VR headset to your office.</span></li><li><b>At your office</b><span>The spatial tour comes to your leadership team.</span></li><li><b>In person</b><span>Walk the floor of the Utah lab with the people who run it.</span></li></ul>
-      <a class="btn btn-lime" href="https://meetdandy.chilipiper.com/round-robin/enterprise--discovery-call" target="_blank" rel="noopener" data-cp>Talk to sales</a>
+      <a class="btn btn-ink" href="https://meetdandy.chilipiper.com/round-robin/enterprise--discovery-call" target="_blank" rel="noopener" data-cp>Talk to sales</a>
     </div>
     <div class="tv rv"><video controls playsinline preload="none" poster="https://images.prismic.io/dandy/hdvgiFyZfyh2Sugn_US-Based-Lab-4.png?auto=format,compress&amp;w=1400" src="https://partners.meetdandy.com/videos/spatial-lab-tour-trailer.mp4" aria-label="Trailer for Dandy's spatial lab tour"></video></div>
   </div>
