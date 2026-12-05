@@ -270,6 +270,13 @@ footer a:hover{color:#fff}
   .next{gap:22px}
 }
 @media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}.bar i{transition:none}.gd .d{transition:none}.hf circle{animation:none}}
+/* proof: stat panel in place of the video */
+.pstv{border:1px solid rgba(255,255,255,.18);border-radius:var(--r);background:rgba(0,0,0,.16);padding:8px clamp(24px,3vw,40px)}
+.pstv .pst{display:block;margin:0;border:0}
+.pstv .pst>div{display:flex;align-items:baseline;justify-content:space-between;gap:20px;padding:26px 0;border-left:0;border-top:1px solid rgba(255,255,255,.16)}
+.pstv .pst>div:first-child{border-top:0}
+.pstv .pst b{font-size:clamp(40px,4.4vw,64px);color:var(--lime)}
+.pstv .pst span{margin:0;text-align:right;font-size:15px;max-width:14em}
 
 /* other pillars */
 .pcs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:52px}
@@ -324,8 +331,8 @@ footer a:hover{color:#fff}
       </form>
     </div>
     <div class="hst">
-      <div><b>$9.1M</b><span>estimated annualized opportunity</span><small>Enable Dental, projection</small></div>
-      <div><b>1.6</b><span>fewer appointments per denture</span><small>Enable Dental</small></div>
+      <div><b>$9.1M</b><span>estimated annualized opportunity</span><small>A large multi-state DSO, projection</small></div>
+      <div><b>1.6</b><span>fewer appointments per denture</span><small>A large multi-state DSO</small></div>
       <div><b>29%</b><span>lower remake rate</span><small>Apex Dental Partners</small></div>
       <div><b>$0</b><span>upfront scanner cost</span><small>Included with partnership</small></div>
     </div>
@@ -420,17 +427,18 @@ footer a:hover{color:#fff}
 <section class="sec dk" id="proof">
   <div class="wrap pf">
     <div class="rv">
-      <span class="eyebrow">Customer story &middot; Enable Dental</span>
+      <span class="eyebrow">Customer story &middot; A large multi-state DSO</span>
       <h2 class="hl">One workflow. A $9.1M estimated annual opportunity.</h2>
-      <p class="lead">Enable Dental moved dentures to a digital workflow that takes 1.6 fewer appointments per case. Across roughly 6,000 cases a year, that returns about 9,600 appointments to the schedule.</p>
+      <p class="lead">A large multi-state DSO moved dentures to a digital workflow that takes 1.6 fewer appointments per case. Across roughly 6,000 cases a year, that returns about 9,600 appointments to the schedule.</p>
+      <small class="fine">Estimated annualized figures based on the organization's projection.<sup>4</sup></small>
+    </div>
+    <div class="pstv rv">
       <div class="pst">
         <div><b>~$2.5M</b><span>hard cost savings</span></div>
         <div><b>~$6.7M</b><span>potential production, not profit</span></div>
         <div><b>~9,600</b><span>appointments returned</span></div>
       </div>
-      <small class="fine">Estimated annualized figures based on Enable Dental's projection.<sup>4</sup></small>
     </div>
-    <div class="media rv"><span>Enable Dental customer story</span><iframe src="https://fast.wistia.net/embed/iframe/srm79zv45w?videoFoam=true" title="Enable Dental customer story" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>
   </div>
 </section>
 
@@ -460,7 +468,7 @@ footer a:hover{color:#fff}
 <li>Dental Care Alliance customer results, as reported by the customer.</li>
 <li>Apex Dental Partners customer results. Revenue figures are projected and annualized.</li>
 <li>National Dental Practice-Based Research Network study of 3,750 single-unit crowns.</li>
-<li>Enable Dental projection: about 6,000 denture cases a year at 1.6 fewer appointments per case. Potential production is not profit.</li>
+<li>Projection from a large multi-state DSO: about 6,000 denture cases a year at 1.6 fewer appointments per case. Potential production is not profit.</li>
 <li>Calculator benchmarks: ADA Health Policy Institute, average gross billings per general dentist, 2024 ($942,290); lab fees budgeted at 8% of billings. Results are directional estimates, not a guarantee of savings or revenue.</li>
 </ol></details></div></section>
 <footer><div class="wrap"><a class="logo" href="https://www.meetdandy.com/"><img src="https://app.lpstudio.ai/api/storage/objects/uploads/2b26b0de-79a7-407b-8adb-67f89bca51ba" alt="Dandy" onerror="this.outerHTML='<span>dandy</span>'"></a><nav><a href="https://partners.meetdandy.com/dso-wf1">DSO solutions</a><a href="https://www.meetdandy.com/privacy-policy/">Privacy policy</a><a href="https://www.meetdandy.com/terms-of-use/">Terms of use</a></nav><small>&copy; 2026 Dandy</small></div></footer>
@@ -481,7 +489,7 @@ var GROWTH_TEASER=(function(){
     refill:.5,             /* share of recovered chair time that gets rebooked (placeholder) */
     range:.2,              /* estimate shown as plus or minus 20% */
     wf:{
-      dent:{n:'Digital dentures',now:.20,tgt:.60,cases:48,appts:1.6,hrs:.5,hard:40,fee:0,margin:0},   /* 1.6 appointments: Enable Dental (verified) */
+      dent:{n:'Digital dentures',now:.20,tgt:.60,cases:48,appts:1.6,hrs:.5,hard:40,fee:0,margin:0},   /* 1.6 appointments: customer projection */
       align:{n:'Clear aligners',now:.10,tgt:.40,cases:24,appts:0,hrs:0,hard:0,fee:200,margin:450},
       impl:{n:'Implant restorations',now:.15,tgt:.45,cases:36,appts:.25,hrs:.75,hard:40,fee:75,margin:0}
     }
@@ -552,7 +560,7 @@ var GROWTH_TEASER=(function(){
     $('oA').textContent='~'+num(r.appts);$('oL').textContent='~'+money(r.spend);
     var rrTxt=s.remake>0?'your '+s.remake+'% remake rate':'a '+B.remakeRate+'% national crown remake rate';
     var spTxt=s.spend>0?'your lab spend':'lab spend of $'+B.labSpendPerDoc.toLocaleString('en-US')+' per doctor (8% of average ADA-reported billings)';
-    $('how').innerHTML='<ul><li>'+Math.round(B.adoption*100)+'% of your doctors active on Dandy at target.</li><li>'+rrTxt.charAt(0).toUpperCase()+rrTxt.slice(1)+', reduced by 29%, the Apex Dental Partners result.</li><li>'+spTxt.charAt(0).toUpperCase()+spTxt.slice(1)+'.</li><li>Dentures at 1.6 fewer appointments per case, the Enable Dental result.</li><li>Half of recovered chair time rebooked at $'+B.chairHour+' per hour, below the ADA-reported average.</li></ul><p>Shown as a range of plus or minus '+Math.round(B.range*100)+'%. Includes potential production, which is not profit or EBITDA. See sources and notes below.</p>';
+    $('how').innerHTML='<ul><li>'+Math.round(B.adoption*100)+'% of your doctors active on Dandy at target.</li><li>'+rrTxt.charAt(0).toUpperCase()+rrTxt.slice(1)+', reduced by 29%, the Apex Dental Partners result.</li><li>'+spTxt.charAt(0).toUpperCase()+spTxt.slice(1)+'.</li><li>Dentures at 1.6 fewer appointments per case, the result at a large multi-state DSO.</li><li>Half of recovered chair time rebooked at $'+B.chairHour+' per hour, below the ADA-reported average.</li></ul><p>Shown as a range of plus or minus '+Math.round(B.range*100)+'%. Includes potential production, which is not profit or EBITDA. See sources and notes below.</p>';
   }
   $('hf').addEventListener('input',function(){$('iD').value=$('hD').value;$('iN').value=$('hN').value;draw();});
   $('tf').addEventListener('input',draw);$('tf').addEventListener('change',draw);draw();
