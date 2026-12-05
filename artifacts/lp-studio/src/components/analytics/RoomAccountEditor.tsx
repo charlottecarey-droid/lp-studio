@@ -106,7 +106,7 @@ export function CollapseItem({ header, startOpen, children }: { header: ReactNod
         </button>
         <div className="min-w-0 flex-1">{header}</div>
       </div>
-      {open && <div className="space-y-1.5 border-t p-2">{children}</div>}
+      {open && <div className="space-y-2.5 border-t p-3">{children}</div>}
     </div>
   );
 }

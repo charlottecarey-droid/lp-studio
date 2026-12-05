@@ -87,6 +87,16 @@ const BarePart = createContext(false);
 /** One part of the hub's content, shown by itself on the hub's page. */
 export type RoomContentPart = "sections" | "extras" | "checklist" | "phases" | "marketing" | "assets" | "calendar" | "meetings";
 
+/** A field with its name above it. */
+function F({ label, className = "", children }: { label: string; className?: string; children: ReactNode }) {
+  return (
+    <div className={`min-w-0 ${className}`}>
+      <span className="mb-1 block text-xs font-medium text-muted-foreground">{label}</span>
+      {children}
+    </div>
+  );
+}
+
 function SectionBody({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   const bare = useContext(BarePart);
   if (bare) return <div className="space-y-2.5">{children}</div>;
@@ -483,8 +493,8 @@ export function RoomWorkspacePanel({ props, onChange, brandName, part }: { props
                 <div className="space-y-2" data-room-ov-videos>
                   {vids.length > 1 && <p className="text-[11px] text-muted-foreground">{vids.length} videos: customers click through them as a carousel.</p>}
                   {vids.map((v, j) => (
-                    <div key={j} className="space-y-1.5 rounded border p-2" data-room-ov-video>
-                      <div className="flex items-center gap-1">
+                    <div key={j} className="space-y-2.5 rounded border p-3" data-room-ov-video>
+                      <div className="flex items-center gap-2">
                         <span className="text-[11px] font-semibold text-muted-foreground">Video {j + 1}</span>
                         <span className="flex-1" />
                         {vids.length > 1 && (
@@ -495,12 +505,12 @@ export function RoomWorkspacePanel({ props, onChange, brandName, part }: { props
                           </>
                         )}
                       </div>
-                      <Field label="Name"><Input value={v.title ?? ""} onChange={(e) => setVid(j, { title: e.target.value })} className="h-8 text-xs font-semibold" placeholder="A welcome from your team" /></Field>
+                      <Field label="Name"><Input value={v.title ?? ""} onChange={(e) => setVid(j, { title: e.target.value })} className="h-8 text-xs font-semibold" /></Field>
                       <VideoPicker label="Video (YouTube, Vimeo, Loom, Wistia, or a file from the library)" value={v.url ?? ""} onChange={(u) => setVid(j, { url: u })} />
                       <Field label="A line about it (optional)"><Input value={v.body ?? ""} onChange={(e) => setVid(j, { body: e.target.value })} className="h-8 text-xs" /></Field>
                       {vids.length > 1 && (
                         <Field label="Picture for the Up next strip (optional; YouTube, Loom and video files have their own)">
-                          <Input value={v.thumbnailUrl ?? ""} onChange={(e) => setVid(j, { thumbnailUrl: e.target.value.trim() })} className="h-8 text-xs" placeholder="https://… or a library image link" />
+                          <Input value={v.thumbnailUrl ?? ""} onChange={(e) => setVid(j, { thumbnailUrl: e.target.value.trim() })} className="h-8 text-xs" />
                         </Field>
                       )}
                     </div>
@@ -513,21 +523,21 @@ export function RoomWorkspacePanel({ props, onChange, brandName, part }: { props
             })()}
             {x.kind === "text" && (
               <div className="space-y-3" data-room-note-fields>
-                <Field label="Eyebrow (clear it to show none)"><Input value={x.eyebrow ?? OVERVIEW_NOTE_EYEBROW} onChange={(e) => setExtra(i, { eyebrow: e.target.value })} className="h-8 text-xs" placeholder={OVERVIEW_NOTE_EYEBROW} /></Field>
+                <Field label="Eyebrow (clear it to show none)"><Input value={x.eyebrow ?? OVERVIEW_NOTE_EYEBROW} onChange={(e) => setExtra(i, { eyebrow: e.target.value })} className="h-8 text-xs" /></Field>
                 <div className="space-y-1">
-                  <Field label="Message"><Textarea value={x.body ?? ""} onChange={(e) => setExtra(i, { body: e.target.value, pinnedAt: new Date().toISOString() })} rows={6} className="text-xs" placeholder={"Hi {first name},\n\nYour message.\n\nYour team"} /></Field>
+                  <Field label="Message"><Textarea value={x.body ?? ""} onChange={(e) => setExtra(i, { body: e.target.value, pinnedAt: new Date().toISOString() })} rows={6} className="text-xs" /></Field>
                   <p className="text-[11px] leading-snug text-muted-foreground">{"{first name}"} greets each visitor by name. A short last line becomes the sign-off. You can also edit the words on the note in the preview.</p>
                 </div>
 
                 <div className="space-y-1.5">
                   <p className="text-[11px] font-medium text-muted-foreground">Buttons under the message</p>
                   {(x.items ?? []).map((it, j) => (
-                    <div key={j} className="space-y-1 rounded-md border p-1.5" data-room-note-link-edit>
-                      <div className="flex gap-1">
-                        <Input value={it.title} onChange={(e) => setExtraItem(i, j, { title: e.target.value })} className="h-7 text-xs" placeholder="Button text" aria-label="Link button text" />
+                    <div key={j} className="space-y-2.5 rounded-md border p-3" data-room-note-link-edit>
+                      <div className="items-end flex gap-2">
+                        <F label="Button text"><Input value={it.title} onChange={(e) => setExtraItem(i, j, { title: e.target.value })} className="h-7 text-xs" aria-label="Link button text" /></F>
                         <Button type="button" variant="ghost" size="sm" className="h-7 w-7 shrink-0 p-0 text-muted-foreground" aria-label="Remove this link" onClick={() => setExtra(i, { items: (x.items ?? []).filter((_, k) => k !== j) })}><X className="h-3.5 w-3.5" /></Button>
                       </div>
-                      <Input value={it.url} onChange={(e) => setExtraItem(i, j, { url: e.target.value.trim() })} className="h-7 text-xs" placeholder="https://… or {booking link}" aria-label="Link address" />
+                      <F label="Address"><Input value={it.url} onChange={(e) => setExtraItem(i, j, { url: e.target.value.trim() })} className="h-7 text-xs" aria-label="Link address" /></F>
                     </div>
                   ))}
                   <Button type="button" variant="outline" size="sm" className="h-7 gap-1 text-[11px]" onClick={() => setExtra(i, { items: [...(x.items ?? []), { title: "", url: "" }] })} data-room-note-add-link>
@@ -583,13 +593,13 @@ export function RoomWorkspacePanel({ props, onChange, brandName, part }: { props
               <div className="space-y-1.5">
                 <Field label="A line under the title (optional)"><Input value={x.body ?? ""} onChange={(e) => setExtra(i, { body: e.target.value })} className="h-8 text-xs" /></Field>
                 {(x.items ?? []).map((it, j) => (
-                  <div key={j} className="space-y-1 rounded border p-1.5" data-room-ov-resource>
-                    <div className="flex gap-1">
-                      <Input value={it.title} onChange={(e) => setExtraItem(i, j, { title: e.target.value })} className="h-7 text-xs" placeholder="Name" aria-label="Resource name" />
+                  <div key={j} className="space-y-2.5 rounded border p-3" data-room-ov-resource>
+                    <div className="items-end flex gap-2">
+                      <F label="Name"><Input value={it.title} onChange={(e) => setExtraItem(i, j, { title: e.target.value })} className="h-7 text-xs" aria-label="Resource name" /></F>
                       <Button type="button" variant="ghost" size="sm" className="h-7 w-7 shrink-0 p-0 text-muted-foreground" aria-label="Remove this resource" onClick={() => setExtra(i, { items: (x.items ?? []).filter((_, k) => k !== j) })}><X className="h-3.5 w-3.5" /></Button>
                     </div>
-                    <Input value={it.url} onChange={(e) => setExtraItem(i, j, { url: e.target.value })} className="h-7 text-xs" placeholder="https://…" aria-label="Resource link" />
-                    <Input value={it.description ?? ""} onChange={(e) => setExtraItem(i, j, { description: e.target.value })} className="h-7 text-xs" placeholder="What it is (optional)" aria-label="Resource description" />
+                    <F label="Link"><Input value={it.url} onChange={(e) => setExtraItem(i, j, { url: e.target.value })} className="h-7 text-xs" aria-label="Resource link" /></F>
+                    <F label="What it is (optional)"><Input value={it.description ?? ""} onChange={(e) => setExtraItem(i, j, { description: e.target.value })} className="h-7 text-xs" aria-label="Resource description" /></F>
                   </div>
                 ))}
                 <Button type="button" variant="outline" size="sm" className="h-7 gap-1 text-[11px]" onClick={() => setExtra(i, { items: [...(x.items ?? []), { title: "", url: "" }] })}><Plus className="h-3 w-3" /> Add a resource</Button>
@@ -636,23 +646,25 @@ export function RoomWorkspacePanel({ props, onChange, brandName, part }: { props
           <Switch checked={!onboarding.hidden} onCheckedChange={(v) => setOnboarding({ hidden: !v })} aria-label="Show the onboarding checklist" />
         </label>
         <div className="grid grid-cols-2 gap-2">
-          <Field label="Title"><Input value={onboarding.title ?? ""} onChange={(e) => setOnboarding({ title: e.target.value })} className="h-8 text-xs" placeholder="Blank = Welcome, first name!" /></Field>
+          <Field label="Title (blank greets them by first name)"><Input value={onboarding.title ?? ""} onChange={(e) => setOnboarding({ title: e.target.value })} className="h-8 text-xs" /></Field>
           <Field label="Intro"><Input value={onboarding.intro ?? ""} onChange={(e) => setOnboarding({ intro: e.target.value })} className="h-8 text-xs" /></Field>
         </div>
         {steps.map((x, i) => (
           <CollapseItem key={i} startOpen={String(x.title || `Step ${i + 1}`).startsWith("New ")} header={<ItemHeader label={x.title || `Step ${i + 1}`} index={i} total={steps.length} onMove={(dir) => setOnboarding({ steps: moveItem(steps, i, dir) })} onRemove={() => setOnboarding({ steps: steps.filter((_, idx) => idx !== i) })} />}>
-            <Input value={x.title ?? ""} onChange={(e) => setStep(i, { title: e.target.value })} className="h-8 text-xs font-semibold" placeholder="Upload your logo" />
-            <Input value={x.description ?? ""} onChange={(e) => setStep(i, { description: e.target.value })} className="h-7 text-xs" placeholder="Why we need it" />
-            <div className="grid grid-cols-2 gap-1">
+            <F label="Step"><Input value={x.title ?? ""} onChange={(e) => setStep(i, { title: e.target.value })} className="h-8 text-xs font-semibold" /></F>
+            <F label="Why it is needed"><Input value={x.description ?? ""} onChange={(e) => setStep(i, { description: e.target.value })} className="h-7 text-xs" /></F>
+            <div className="items-end grid grid-cols-2 gap-2">
+              <F label="What the customer does">
               <Select value={x.action} onValueChange={(v) => setStep(i, { action: v as RoomStepAction })}>
                 <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {(Object.keys(STEP_ACTION_LABEL) as RoomStepAction[]).map((a) => <SelectItem key={a} value={a} className="text-xs">{STEP_ACTION_LABEL[a]}</SelectItem>)}
                 </SelectContent>
               </Select>
-              <Input value={x.buttonLabel ?? ""} onChange={(e) => setStep(i, { buttonLabel: e.target.value })} className="h-7 text-xs" placeholder="Button label" />
+              </F>
+              <F label="Button label"><Input value={x.buttonLabel ?? ""} onChange={(e) => setStep(i, { buttonLabel: e.target.value })} className="h-7 text-xs" /></F>
             </div>
-            {x.action === "link" && <Input value={x.url ?? ""} onChange={(e) => setStep(i, { url: e.target.value })} className="h-7 text-xs" placeholder="https://…" />}
+            {x.action === "link" && <F label="Link"><Input value={x.url ?? ""} onChange={(e) => setStep(i, { url: e.target.value })} className="h-7 text-xs" /></F>}
             <div className="flex items-center justify-between gap-2">
               <label className="flex items-center gap-1.5 text-[11px]">
                 <Switch checked={!!x.done} onCheckedChange={(v) => setStep(i, { done: v })} aria-label="Mark this step done" />
@@ -674,14 +686,14 @@ export function RoomWorkspacePanel({ props, onChange, brandName, part }: { props
           <span>Ask the customer to agree to these goals</span>
           <Switch checked={!!goals.askAgreement} onCheckedChange={(v) => setGoals({ askAgreement: v })} aria-label="Ask the customer to agree" />
         </label>
-        <Field label="What the customer calls a location"><Input value={props.locationsNoun ?? ""} onChange={(e) => update({ locationsNoun: e.target.value })} className="h-8 text-xs" placeholder="locations" /></Field>
+        <Field label="What the customer calls a location"><Input value={props.locationsNoun ?? ""} onChange={(e) => update({ locationsNoun: e.target.value })} className="h-8 text-xs" /></Field>
         {goalItems.map((g, i) => (
           <CollapseItem key={i} startOpen={String(g.title || `Goal ${i + 1}`).startsWith("New ")} header={<ItemHeader label={g.title || `Goal ${i + 1}`} index={i} total={goalItems.length} onMove={(dir) => setGoals({ items: moveItem(goalItems, i, dir) })} onRemove={() => setGoals({ items: goalItems.filter((_, idx) => idx !== i) })} />}>
-            <Input value={g.title ?? ""} onChange={(e) => setGoal(i, { title: e.target.value })} className="h-8 text-xs font-semibold" placeholder="Goal" />
-            <Input value={g.detail ?? ""} onChange={(e) => setGoal(i, { detail: e.target.value })} className="h-7 text-xs" placeholder="Detail (optional)" />
-            <div className="grid grid-cols-[1fr_90px] gap-1">
-              <Input value={g.target ?? ""} onChange={(e) => setGoal(i, { target: e.target.value })} className="h-7 text-xs" placeholder="Target as it reads (40 by Day 90)" />
-              <Input type="number" value={g.targetValue ?? ""} onChange={(e) => setGoal(i, { targetValue: e.target.value === "" ? undefined : Number(e.target.value) })} className="h-7 text-xs" placeholder="As a number" />
+            <F label="Goal"><Input value={g.title ?? ""} onChange={(e) => setGoal(i, { title: e.target.value })} className="h-8 text-xs font-semibold" /></F>
+            <F label="Detail (optional)"><Input value={g.detail ?? ""} onChange={(e) => setGoal(i, { detail: e.target.value })} className="h-7 text-xs" /></F>
+            <div className="grid grid-cols-[1fr_90px] gap-2">
+              <F label="Target as it reads"><Input value={g.target ?? ""} onChange={(e) => setGoal(i, { target: e.target.value })} className="h-7 text-xs" /></F>
+              <F label="As a number"><Input type="number" value={g.targetValue ?? ""} onChange={(e) => setGoal(i, { targetValue: e.target.value === "" ? undefined : Number(e.target.value) })} className="h-7 text-xs" /></F>
             </div>
             <Select value={g.metric ?? "manual"} onValueChange={(v) => setGoal(i, { metric: v as RoomGoalMetric })}>
               <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
@@ -690,13 +702,13 @@ export function RoomWorkspacePanel({ props, onChange, brandName, part }: { props
               </SelectContent>
             </Select>
             {(g.metric ?? "manual") === "manual" && (
-              <div className="grid grid-cols-[1fr_90px] gap-1">
-                <Input value={g.current ?? ""} onChange={(e) => setGoal(i, { current: e.target.value })} className="h-7 text-xs" placeholder="Today as it reads (22%)" />
-                <Input type="number" value={g.currentValue ?? ""} onChange={(e) => setGoal(i, { currentValue: e.target.value === "" ? undefined : Number(e.target.value) })} className="h-7 text-xs" placeholder="As a number" />
-                <Input value={g.source ?? ""} onChange={(e) => setGoal(i, { source: e.target.value })} className="col-span-2 h-7 text-xs" placeholder="Where the number came from, and when" />
+              <div className="grid grid-cols-[1fr_90px] gap-2">
+                <F label="Today as it reads"><Input value={g.current ?? ""} onChange={(e) => setGoal(i, { current: e.target.value })} className="h-7 text-xs" /></F>
+                <F label="As a number"><Input type="number" value={g.currentValue ?? ""} onChange={(e) => setGoal(i, { currentValue: e.target.value === "" ? undefined : Number(e.target.value) })} className="h-7 text-xs" /></F>
+                <F label="Where the number came from, and when" className="col-span-2"><Input value={g.source ?? ""} onChange={(e) => setGoal(i, { source: e.target.value })} className="h-7 text-xs" /></F>
               </div>
             )}
-            <div className="grid grid-cols-[1fr_1fr_auto] items-center gap-1">
+            <div className="grid grid-cols-[1fr_1fr_auto] items-center gap-2">
               <Select value={g.status ?? "on-track"} onValueChange={(v) => setGoal(i, { status: v as RoomGoal["status"] })}>
                 <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -705,7 +717,7 @@ export function RoomWorkspacePanel({ props, onChange, brandName, part }: { props
                   <SelectItem value="done" className="text-xs">Achieved</SelectItem>
                 </SelectContent>
               </Select>
-              <Input value={g.owner ?? ""} onChange={(e) => setGoal(i, { owner: e.target.value })} className="h-7 text-xs" placeholder="Owner" list="room-people-all" />
+              <F label="Owner"><Input value={g.owner ?? ""} onChange={(e) => setGoal(i, { owner: e.target.value })} className="h-7 text-xs" list="room-people-all" /></F>
               <HideToggle hidden={g.hidden} onChange={(h) => setGoal(i, { hidden: h })} />
             </div>
           </CollapseItem>
@@ -720,19 +732,21 @@ export function RoomWorkspacePanel({ props, onChange, brandName, part }: { props
       <SectionBody title={`Calendar (${events.length})`} hint="Meetings, trainings and sends. The next three also show on the overview">
         {events.map((ev, i) => (
           <CollapseItem key={i} startOpen={String(ev.title || `Event ${i + 1}`).startsWith("New ")} header={<ItemHeader label={ev.title || `Event ${i + 1}`} index={i} total={events.length} onMove={(dir) => setCalendar({ events: moveItem(events, i, dir) })} onRemove={() => setCalendar({ events: events.filter((_, idx) => idx !== i) })} />}>
-            <Input value={ev.title ?? ""} onChange={(e) => setEvent(i, { title: e.target.value })} className="h-8 text-xs font-semibold" placeholder="Event" />
-            <div className="grid grid-cols-2 gap-1">
-              <Input type="date" value={ev.date ?? ""} onChange={(e) => setEvent(i, { date: e.target.value })} className="h-7 text-xs" aria-label="Date" />
-              <Input value={ev.time ?? ""} onChange={(e) => setEvent(i, { time: e.target.value })} className="h-7 text-xs" placeholder="2:00 pm CT · 30 min" />
+            <F label="Event"><Input value={ev.title ?? ""} onChange={(e) => setEvent(i, { title: e.target.value })} className="h-8 text-xs font-semibold" /></F>
+            <div className="grid grid-cols-2 gap-2">
+              <F label="Date"><Input type="date" value={ev.date ?? ""} onChange={(e) => setEvent(i, { date: e.target.value })} className="h-7 text-xs" aria-label="Date" /></F>
+              <F label="Time"><Input value={ev.time ?? ""} onChange={(e) => setEvent(i, { time: e.target.value })} className="h-7 text-xs" /></F>
             </div>
-            <Input value={ev.detail ?? ""} onChange={(e) => setEvent(i, { detail: e.target.value })} className="h-7 text-xs" placeholder="Detail (who it is for, where)" />
-            <div className="grid grid-cols-[1fr_auto] items-center gap-1">
+            <F label="Detail"><Input value={ev.detail ?? ""} onChange={(e) => setEvent(i, { detail: e.target.value })} className="h-7 text-xs" /></F>
+            <div className="grid grid-cols-[1fr_auto] items-end gap-2">
+              <F label="Kind">
               <Select value={ev.kind ?? "meeting"} onValueChange={(v) => setEvent(i, { kind: v as RoomEventKind })}>
                 <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {(Object.keys(ROOM_EVENT_KIND_LABEL) as RoomEventKind[]).map((k) => <SelectItem key={k} value={k} className="text-xs">{ROOM_EVENT_KIND_LABEL[k]}</SelectItem>)}
                 </SelectContent>
               </Select>
+              </F>
               <HideToggle hidden={ev.hidden} onChange={(h) => setEvent(i, { hidden: h })} />
             </div>
           </CollapseItem>
@@ -752,22 +766,27 @@ export function RoomWorkspacePanel({ props, onChange, brandName, part }: { props
       <SectionBody title={`Meetings (${meetingItems.length})`} hint="Minutes: decisions and action items, newest first">
         {meetingItems.map((m, i) => (
           <CollapseItem key={i} startOpen={String(m.title || `Meeting ${i + 1}`).startsWith("New ")} header={<ItemHeader label={m.title || `Meeting ${i + 1}`} index={i} total={meetingItems.length} onMove={(dir) => setMinutes({ items: moveItem(meetingItems, i, dir) })} onRemove={() => setMinutes({ items: meetingItems.filter((_, idx) => idx !== i) })} />}>
-            <div className="grid grid-cols-[1fr_130px] gap-1">
-              <Input value={m.title ?? ""} onChange={(e) => setMeeting(i, { title: e.target.value })} className="h-8 text-xs font-semibold" placeholder="Meeting" />
-              <Input type="date" value={m.date ?? ""} onChange={(e) => setMeeting(i, { date: e.target.value })} className="h-8 text-xs" aria-label="Date" />
+            <div className="grid grid-cols-[1fr_130px] gap-2">
+              <F label="Meeting"><Input value={m.title ?? ""} onChange={(e) => setMeeting(i, { title: e.target.value })} className="h-8 text-xs font-semibold" /></F>
+              <F label="Date"><Input type="date" value={m.date ?? ""} onChange={(e) => setMeeting(i, { date: e.target.value })} className="h-8 text-xs" aria-label="Date" /></F>
             </div>
-            <Input value={m.attendees ?? ""} onChange={(e) => setMeeting(i, { attendees: e.target.value })} className="h-7 text-xs" placeholder="Who attended" />
-            <Textarea value={m.summary ?? ""} onChange={(e) => setMeeting(i, { summary: e.target.value })} rows={2} className="text-xs" placeholder="Summary (two or three sentences)" />
+            <F label="Who attended"><Input value={m.attendees ?? ""} onChange={(e) => setMeeting(i, { attendees: e.target.value })} className="h-7 text-xs" /></F>
+            <F label="Summary"><Textarea value={m.summary ?? ""} onChange={(e) => setMeeting(i, { summary: e.target.value })} rows={2} className="text-xs" /></F>
             <Field label="Decisions, one per line">
               <Textarea value={(m.decisions ?? []).join("\n")} onChange={(e) => setMeeting(i, { decisions: e.target.value.split("\n") })} rows={3} className="text-xs" />
             </Field>
             <Field label="Action items">
               <div className="space-y-1">
+                {(m.actions ?? []).length > 0 && (
+                  <div className="grid grid-cols-[1fr_70px_70px_auto_auto] gap-2 text-xs font-medium text-muted-foreground" aria-hidden>
+                    <span>Action</span><span>Owner</span><span>Due</span><span className="w-9 text-center">Done</span><span className="w-3.5" />
+                  </div>
+                )}
                 {(m.actions ?? []).map((a, ai) => (
                   <div key={ai} className="grid grid-cols-[1fr_70px_70px_auto_auto] items-center gap-1">
-                    <Input value={a.text ?? ""} onChange={(e) => setAction(i, ai, { text: e.target.value })} className="h-7 text-xs" placeholder="Action" />
-                    <Input value={a.owner ?? ""} onChange={(e) => setAction(i, ai, { owner: e.target.value })} className="h-7 text-xs" placeholder="Owner (pick from Our Team)" list="room-people-all" />
-                    <Input value={a.due ?? ""} onChange={(e) => setAction(i, ai, { due: e.target.value })} className="h-7 text-xs" placeholder="Due" />
+                    <Input value={a.text ?? ""} onChange={(e) => setAction(i, ai, { text: e.target.value })} className="h-7 text-xs" aria-label="Action" />
+                    <Input value={a.owner ?? ""} onChange={(e) => setAction(i, ai, { owner: e.target.value })} className="h-7 text-xs" list="room-people-all" aria-label="Owner" />
+                    <Input value={a.due ?? ""} onChange={(e) => setAction(i, ai, { due: e.target.value })} className="h-7 text-xs" aria-label="Due" />
                     <Switch checked={!!a.done} onCheckedChange={(v) => setAction(i, ai, { done: v })} aria-label="Done" title="Done" />
                     <button type="button" className="text-muted-foreground hover:text-foreground" aria-label="Remove action" onClick={() => setMeeting(i, { actions: (m.actions ?? []).filter((_, idx) => idx !== ai) })}><X className="h-3.5 w-3.5" /></button>
                   </div>
@@ -777,9 +796,9 @@ export function RoomWorkspacePanel({ props, onChange, brandName, part }: { props
                 </Button>
               </div>
             </Field>
-            <div className="grid grid-cols-2 gap-1">
-              <Input value={m.notesUrl ?? ""} onChange={(e) => setMeeting(i, { notesUrl: e.target.value })} className="h-7 text-xs" placeholder="Notes link" />
-              <Input value={m.recordingUrl ?? ""} onChange={(e) => setMeeting(i, { recordingUrl: e.target.value })} className="h-7 text-xs" placeholder="Recording link" />
+            <div className="grid grid-cols-2 gap-2">
+              <F label="Notes link"><Input value={m.notesUrl ?? ""} onChange={(e) => setMeeting(i, { notesUrl: e.target.value })} className="h-7 text-xs" /></F>
+              <F label="Recording link"><Input value={m.recordingUrl ?? ""} onChange={(e) => setMeeting(i, { recordingUrl: e.target.value })} className="h-7 text-xs" /></F>
             </div>
             <HideToggle hidden={m.hidden} onChange={(h) => setMeeting(i, { hidden: h })} />
           </CollapseItem>
@@ -794,41 +813,42 @@ export function RoomWorkspacePanel({ props, onChange, brandName, part }: { props
       <SectionBody title="Marketing plan" hint="Programs the customer includes, skips or picks an option for">
         {mGroups.map((g, gi) => (
           <CollapseItem key={gi} startOpen={String(g.title || `Group ${gi + 1}`).startsWith("New ")} header={<ItemHeader label={g.title || `Group ${gi + 1}`} index={gi} total={mGroups.length} onMove={(dir) => setMarketing({ groups: moveItem(mGroups, gi, dir) })} onRemove={() => setMarketing({ groups: mGroups.filter((_, idx) => idx !== gi) })} />}>
-            <div className="grid grid-cols-[1fr_1fr_auto] items-center gap-1">
-              <Input value={g.title ?? ""} onChange={(e) => setMGroup(gi, { title: e.target.value })} className="h-7 text-xs font-semibold" placeholder="Standard launch package" />
-              <Input value={g.note ?? ""} onChange={(e) => setMGroup(gi, { note: e.target.value })} className="h-7 text-xs" placeholder="Note (Included)" />
+            <div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2">
+              <F label="Group name"><Input value={g.title ?? ""} onChange={(e) => setMGroup(gi, { title: e.target.value })} className="h-7 text-xs font-semibold" /></F>
+              <F label="Note beside the name"><Input value={g.note ?? ""} onChange={(e) => setMGroup(gi, { note: e.target.value })} className="h-7 text-xs" /></F>
               <HideToggle hidden={g.hidden} onChange={(h) => setMGroup(gi, { hidden: h })} />
             </div>
             {(g.programs ?? []).map((x, pi) => (
-              <div key={pi} className="space-y-1 rounded border border-dashed p-1.5">
-                <div className="flex items-center gap-2">
+              <div key={pi} className="space-y-2.5 rounded border border-dashed p-3">
+                <div className="flex items-end gap-2">
                   <ThumbButton value={x.imageUrl ?? ""} onChange={(url) => setProgram(gi, pi, { imageUrl: url })} label="Program image" size="sm" />
-                  <Input value={x.title ?? ""} onChange={(e) => setProgram(gi, pi, { title: e.target.value })} className="h-7 flex-1 text-xs font-medium" placeholder="Program" />
+                  <F label="Program" className="flex-1"><Input value={x.title ?? ""} onChange={(e) => setProgram(gi, pi, { title: e.target.value })} className="h-7 text-xs font-medium" /></F>
                   <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-[11px] text-muted-foreground" onClick={() => setMGroup(gi, { programs: g.programs.filter((_, idx) => idx !== pi) })}>Remove</Button>
                 </div>
-                <Input value={x.description ?? ""} onChange={(e) => setProgram(gi, pi, { description: e.target.value })} className="h-7 text-xs" placeholder="What it is" />
-                <Textarea value={x.details ?? ""} onChange={(e) => setProgram(gi, pi, { details: e.target.value })} rows={3} className="text-xs" placeholder="More about it, shown when the row is opened: what it involves, what the customer needs to do" />
+                <F label="What it is"><Input value={x.description ?? ""} onChange={(e) => setProgram(gi, pi, { description: e.target.value })} className="h-7 text-xs" /></F>
+                <F label="More about it (shown when the row is opened)"><Textarea value={x.details ?? ""} onChange={(e) => setProgram(gi, pi, { details: e.target.value })} rows={3} className="text-xs" /></F>
                 {(x.links ?? []).map((l, li) => (
                   <div key={li} className="grid grid-cols-[1fr_1.4fr_auto] gap-1">
-                    <Input value={l.label ?? ""} onChange={(e) => setProgram(gi, pi, { links: (x.links ?? []).map((y, yi) => (yi === li ? { ...y, label: e.target.value } : y)) })} className="h-7 text-xs" placeholder="Link text (See an example)" />
-                    <Input value={l.url ?? ""} onChange={(e) => setProgram(gi, pi, { links: (x.links ?? []).map((y, yi) => (yi === li ? { ...y, url: e.target.value.trim() } : y)) })} className="h-7 text-xs" placeholder="https://…" />
+                    <F label="Link text"><Input value={l.label ?? ""} onChange={(e) => setProgram(gi, pi, { links: (x.links ?? []).map((y, yi) => (yi === li ? { ...y, label: e.target.value } : y)) })} className="h-7 text-xs" /></F>
+                    <F label="Link"><Input value={l.url ?? ""} onChange={(e) => setProgram(gi, pi, { links: (x.links ?? []).map((y, yi) => (yi === li ? { ...y, url: e.target.value.trim() } : y)) })} className="h-7 text-xs" /></F>
                     <Button type="button" variant="ghost" size="sm" className="h-7 px-1.5" aria-label="Remove link" onClick={() => setProgram(gi, pi, { links: (x.links ?? []).filter((_, yi) => yi !== li) })}><X className="h-3 w-3" /></Button>
                   </div>
                 ))}
                 <Button type="button" variant="outline" size="sm" className="h-6 gap-1 px-2 text-[11px]" onClick={() => setProgram(gi, pi, { links: [...(x.links ?? []), { label: "", url: "" }] })}>
                   <Plus className="h-3 w-3" /> Add a link to more info
                 </Button>
-                <div className="grid grid-cols-2 gap-1">
-                  <Input value={x.audience ?? ""} onChange={(e) => setProgram(gi, pi, { audience: e.target.value })} className="h-7 text-xs" placeholder="Who it reaches" />
-                  <Input value={x.when ?? ""} onChange={(e) => setProgram(gi, pi, { when: e.target.value })} className="h-7 text-xs" placeholder="When (Day 15)" />
+                <div className="grid grid-cols-2 gap-2">
+                  <F label="Who it reaches"><Input value={x.audience ?? ""} onChange={(e) => setProgram(gi, pi, { audience: e.target.value })} className="h-7 text-xs" /></F>
+                  <F label="When"><Input value={x.when ?? ""} onChange={(e) => setProgram(gi, pi, { when: e.target.value })} className="h-7 text-xs" /></F>
                 </div>
-                <div className="grid grid-cols-[1fr_auto] items-center gap-1">
+                <div className="grid grid-cols-[1fr_auto] items-end gap-2">
+                  <F label="Choices, comma-separated (blank = fixed)">
                   <Input
                     value={roomProgramOptions(x).join(", ")}
                     onChange={(e) => setProgram(gi, pi, { options: e.target.value.split(",").map((o) => o.trim()).filter(Boolean) })}
                     className="h-7 text-xs"
-                    placeholder="Choices, comma-separated (Include, Not now). Blank = fixed"
                   />
+                  </F>
                   <HideToggle hidden={x.hidden} onChange={(h) => setProgram(gi, pi, { hidden: h })} />
                 </div>
               </div>
@@ -849,7 +869,7 @@ export function RoomWorkspacePanel({ props, onChange, brandName, part }: { props
         {phases.map((p, i) => (
           <CollapseItem key={i} startOpen={String(p.title || `Phase ${i + 1}`).startsWith("New ")} header={<ItemHeader label={p.title || `Phase ${i + 1}`} index={i} total={phases.length} onMove={(dir) => update({ phases: moveItem(phases, i, dir) })} onRemove={() => update({ phases: phases.filter((_, idx) => idx !== i) })} />}>
             <div className="grid grid-cols-[1fr_90px] gap-2">
-              <Field label="Label"><Input value={p.label ?? ""} onChange={(e) => setPhase(i, { label: e.target.value })} className="h-8 text-xs" placeholder="Days 1–30" /></Field>
+              <Field label="Label"><Input value={p.label ?? ""} onChange={(e) => setPhase(i, { label: e.target.value })} className="h-8 text-xs" /></Field>
               <Field label="Ends on day"><Input type="number" min={1} value={p.endDay ?? ""} onChange={(e) => setPhase(i, { endDay: Number(e.target.value) || undefined })} className="h-8 text-xs" /></Field>
             </div>
             <Field label="Title"><Input value={p.title ?? ""} onChange={(e) => setPhase(i, { title: e.target.value })} className="h-8 text-xs font-semibold" /></Field>
@@ -868,23 +888,23 @@ export function RoomWorkspacePanel({ props, onChange, brandName, part }: { props
       <SectionBody title="Action plan" hint="Milestones by phase, an owner on each side">
         {groups.map((g, gi) => (
           <CollapseItem key={gi} startOpen={String(g.title || `Phase ${gi + 1}`).startsWith("New ")} header={<ItemHeader label={g.title || `Phase ${gi + 1}`} index={gi} total={groups.length} onMove={(dir) => update({ planGroups: moveItem(groups, gi, dir) })} onRemove={() => update({ planGroups: groups.filter((_, idx) => idx !== gi) })} />}>
-            <div className="flex items-center gap-2">
-              <Input value={g.title ?? ""} onChange={(e) => setGroup(gi, { title: e.target.value })} className="h-8 flex-1 text-xs font-semibold" placeholder="Days 1–30 · Foundation" />
+            <div className="flex items-end gap-2">
+              <F label="Phase" className="flex-1"><Input value={g.title ?? ""} onChange={(e) => setGroup(gi, { title: e.target.value })} className="h-8 text-xs font-semibold" /></F>
               <HideToggle hidden={g.hidden} onChange={(h) => setGroup(gi, { hidden: h })} />
             </div>
-            <Input value={g.checkpoint ?? ""} onChange={(e) => setGroup(gi, { checkpoint: e.target.value })} className="h-7 text-xs" placeholder="Checkpoint: what done looks like for this phase" />
+            <F label="Checkpoint"><Input value={g.checkpoint ?? ""} onChange={(e) => setGroup(gi, { checkpoint: e.target.value })} className="h-7 text-xs" /></F>
             {(g.rows ?? []).map((r, ri) => (
-              <div key={ri} className="space-y-1 rounded border border-dashed p-1.5">
-                <div className="flex items-center gap-1">
-                  <Input value={r.task ?? ""} onChange={(e) => setRow(gi, ri, { task: e.target.value })} className="h-7 flex-1 text-xs font-medium" placeholder="Milestone" />
+              <div key={ri} className="space-y-2.5 rounded border border-dashed p-3">
+                <div className="flex items-end gap-2">
+                  <F label="Milestone" className="flex-1"><Input value={r.task ?? ""} onChange={(e) => setRow(gi, ri, { task: e.target.value })} className="h-7 text-xs font-medium" /></F>
                   <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-[11px] text-muted-foreground" onClick={() => setGroup(gi, { rows: g.rows.filter((_, idx) => idx !== ri) })}>Remove</Button>
                 </div>
-                <div className="grid grid-cols-3 gap-1">
-                  <Input value={r.target ?? ""} onChange={(e) => setRow(gi, ri, { target: e.target.value })} className="h-7 text-xs" placeholder="Target (Oct 22)" />
-                  <Input value={r.ourOwner ?? ""} onChange={(e) => setRow(gi, ri, { ourOwner: e.target.value })} className="h-7 text-xs" placeholder="Your owner (pick from Our Team)" list="room-people-ours" />
-                  <Input value={r.partnerOwner ?? ""} onChange={(e) => setRow(gi, ri, { partnerOwner: e.target.value })} className="h-7 text-xs" placeholder="Their owner (pick from Our Team)" list="room-people-theirs" />
+                <div className="grid grid-cols-3 gap-2">
+                  <F label="Target"><Input value={r.target ?? ""} onChange={(e) => setRow(gi, ri, { target: e.target.value })} className="h-7 text-xs" /></F>
+                  <F label="Your owner"><Input value={r.ourOwner ?? ""} onChange={(e) => setRow(gi, ri, { ourOwner: e.target.value })} className="h-7 text-xs" list="room-people-ours" /></F>
+                  <F label="Their owner"><Input value={r.partnerOwner ?? ""} onChange={(e) => setRow(gi, ri, { partnerOwner: e.target.value })} className="h-7 text-xs" list="room-people-theirs" /></F>
                 </div>
-                <div className="grid grid-cols-2 gap-1">
+                <div className="grid grid-cols-2 gap-2">
                   <Select value={resolveRoomStatus(r.status)} onValueChange={(v) => setRow(gi, ri, { status: v as RoomMilestoneStatus })}>
                     <SelectTrigger className="h-7 text-xs"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -903,9 +923,9 @@ export function RoomWorkspacePanel({ props, onChange, brandName, part }: { props
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="grid grid-cols-2 gap-1">
-                  <Input value={r.note ?? ""} onChange={(e) => setRow(gi, ri, { note: e.target.value })} className="h-7 text-xs" placeholder="Note (optional)" />
-                  {r.customerAction === "upload" && <Input value={r.uploadLabel ?? ""} onChange={(e) => setRow(gi, ri, { uploadLabel: e.target.value })} className="h-7 text-xs" placeholder="Button label (Upload file)" />}
+                <div className="grid grid-cols-2 gap-2">
+                  <F label="Note (optional)"><Input value={r.note ?? ""} onChange={(e) => setRow(gi, ri, { note: e.target.value })} className="h-7 text-xs" /></F>
+                  {r.customerAction === "upload" && <F label="Button label"><Input value={r.uploadLabel ?? ""} onChange={(e) => setRow(gi, ri, { uploadLabel: e.target.value })} className="h-7 text-xs" /></F>}
                 </div>
                 <div className="flex justify-end"><HideToggle hidden={r.hidden} onChange={(h) => setRow(gi, ri, { hidden: h })} /></div>
               </div>
@@ -925,14 +945,16 @@ export function RoomWorkspacePanel({ props, onChange, brandName, part }: { props
       <SectionBody title={`${props.stage === "expansion" ? "Marketing" : "Launch kit"} (${assets.length})`} hint="Assets with View, Download and Request changes">
         {assets.map((a, i) => (
           <CollapseItem key={i} startOpen={String(a.title || `Asset ${i + 1}`).startsWith("New ")} header={<ItemHeader label={a.title || `Asset ${i + 1}`} index={i} total={assets.length} onMove={(dir) => update({ assets: moveItem(assets, i, dir) })} onRemove={() => update({ assets: assets.filter((_, idx) => idx !== i) })} />}>
-            <div className="grid grid-cols-[1fr_120px] gap-2">
-              <Input value={a.title ?? ""} onChange={(e) => setAsset(i, { title: e.target.value })} className="h-8 text-xs font-semibold" placeholder="Title" />
+            <div className="items-end grid grid-cols-[1fr_120px] gap-2">
+              <F label="Title"><Input value={a.title ?? ""} onChange={(e) => setAsset(i, { title: e.target.value })} className="h-8 text-xs font-semibold" /></F>
+              <F label="Kind">
               <Select value={a.kind} onValueChange={(v) => setAsset(i, { kind: v as RoomAssetKind })}>
                 <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {(Object.keys(KIND_LABEL) as RoomAssetKind[]).map((k) => <SelectItem key={k} value={k} className="text-xs">{KIND_LABEL[k]}</SelectItem>)}
                 </SelectContent>
               </Select>
+              </F>
             </div>
             <Field label="Icon">
               <Select value={a.icon || "auto"} onValueChange={(v) => setAsset(i, { icon: v === "auto" ? "" : v })}>
@@ -946,12 +968,12 @@ export function RoomWorkspacePanel({ props, onChange, brandName, part }: { props
                 </SelectContent>
               </Select>
             </Field>
-            <div className="grid grid-cols-[1fr_auto] items-center gap-2">
-              <Input value={a.description ?? ""} onChange={(e) => setAsset(i, { description: e.target.value })} className="h-7 text-xs" placeholder="One line about it" />
+            <div className="grid grid-cols-[1fr_auto] items-end gap-2">
+              <F label="One line about it"><Input value={a.description ?? ""} onChange={(e) => setAsset(i, { description: e.target.value })} className="h-7 text-xs" /></F>
               <HideToggle hidden={a.hidden} onChange={(h) => setAsset(i, { hidden: h })} />
             </div>
-            {a.kind === "text" && <Textarea value={a.body ?? ""} onChange={(e) => setAsset(i, { body: e.target.value })} rows={5} className="text-xs" placeholder="The copy people will copy" />}
-            {a.kind === "link" && <Input value={a.externalUrl ?? ""} onChange={(e) => setAsset(i, { externalUrl: e.target.value })} className="h-7 text-xs" placeholder="https://…" />}
+            {a.kind === "text" && <F label="Copy"><Textarea value={a.body ?? ""} onChange={(e) => setAsset(i, { body: e.target.value })} rows={5} className="text-xs" /></F>}
+            {a.kind === "link" && <F label="Link"><Input value={a.externalUrl ?? ""} onChange={(e) => setAsset(i, { externalUrl: e.target.value })} className="h-7 text-xs" /></F>}
             {a.kind === "image" && (
               <div className="flex items-center gap-2">
                 <ThumbButton value={a.fileUrl ?? ""} onChange={(url) => setAsset(i, { fileUrl: url })} label="Image" />
@@ -960,7 +982,7 @@ export function RoomWorkspacePanel({ props, onChange, brandName, part }: { props
             )}
             {(a.kind === "pdf" || a.kind === "file") && (
               <div className="space-y-1">
-                <Input value={a.fileUrl ?? ""} onChange={(e) => setAsset(i, { fileUrl: e.target.value })} className="h-7 text-xs" placeholder="File URL" />
+                <F label="File link"><Input value={a.fileUrl ?? ""} onChange={(e) => setAsset(i, { fileUrl: e.target.value })} className="h-7 text-xs" /></F>
                 {a.kind === "pdf" && <PdfUploadButton onUploaded={(r) => setAsset(i, { fileUrl: r.url, title: a.title || r.title })} />}
               </div>
             )}
@@ -972,14 +994,14 @@ export function RoomWorkspacePanel({ props, onChange, brandName, part }: { props
         {!part && <div className="space-y-2 pt-2">
           <span className="text-[11px] font-medium text-muted-foreground">Links</span>
           {links.map((l, i) => (
-            <div key={i} className="space-y-1 rounded border p-1.5" data-room-link-edit>
-              <div className="grid grid-cols-[1fr_1fr_auto_auto] items-center gap-1">
-                <Input value={l.title} onChange={(e) => update({ links: links.map((x, idx) => (idx === i ? { ...x, title: e.target.value } : x)) })} className="h-7 text-xs" placeholder="Title" />
-                <Input value={l.url} onChange={(e) => update({ links: links.map((x, idx) => (idx === i ? { ...x, url: e.target.value } : x)) })} className="h-7 text-xs" placeholder="https://…" />
+            <div key={i} className="space-y-2.5 rounded border p-3" data-room-link-edit>
+              <div className="grid grid-cols-[1fr_1fr_auto_auto] items-end gap-2">
+                <F label="Title"><Input value={l.title} onChange={(e) => update({ links: links.map((x, idx) => (idx === i ? { ...x, title: e.target.value } : x)) })} className="h-7 text-xs" /></F>
+                <F label="Link"><Input value={l.url} onChange={(e) => update({ links: links.map((x, idx) => (idx === i ? { ...x, url: e.target.value } : x)) })} className="h-7 text-xs" /></F>
                 <HideToggle hidden={l.hidden} onChange={(h) => update({ links: links.map((x, idx) => (idx === i ? { ...x, hidden: h } : x)) })} />
                 <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-[11px] text-muted-foreground" onClick={() => update({ links: links.filter((_, idx) => idx !== i) })}>Remove</Button>
               </div>
-              <Input value={l.description ?? ""} onChange={(e) => update({ links: links.map((x, idx) => (idx === i ? { ...x, description: e.target.value } : x)) })} className="h-7 text-xs" placeholder="One line about it (shown under the name; blank shows the address)" aria-label="Link description" />
+              <F label="One line about it (blank shows the address)"><Input value={l.description ?? ""} onChange={(e) => update({ links: links.map((x, idx) => (idx === i ? { ...x, description: e.target.value } : x)) })} className="h-7 text-xs" aria-label="Link description" /></F>
             </div>
           ))}
           <Button type="button" variant="outline" size="sm" className="h-7 gap-1 text-[11px]" onClick={() => update({ links: [...links, { title: "New link", url: "" }] })}>
