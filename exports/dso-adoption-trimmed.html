@@ -192,7 +192,7 @@ footer a:hover{color:#fff}
 .fr.on{flex-grow:4.2}
 .fr img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;filter:saturate(.75) brightness(.8);transition:filter .8s ease}
 .fr.on img{filter:none}
-.fr:nth-child(1) img{object-position:56% 50%}.fr:nth-child(2) img{object-position:72% 50%}.fr:nth-child(3) img{object-position:60% 50%}.fr:nth-child(4) img{object-position:36% 50%}.fr:nth-child(5) img{object-position:70% 50%}
+.fr:nth-child(1) img{object-position:56% 50%}.fr:nth-child(2) img{object-position:72% 50%}.fr:nth-child(3) img{object-position:60% 50%}.fr:nth-child(4) img{object-position:50% 50%}.fr:nth-child(5) img{object-position:70% 50%}
 .fr:focus-visible{outline:2px solid var(--green);outline-offset:3px}
 /* challenge */
 .both{display:grid;grid-template-columns:1fr 220px 1fr;gap:0;margin-top:56px;align-items:stretch}
@@ -289,6 +289,18 @@ cite{display:block;margin-top:22px;font-style:normal;font-size:15px;color:rgba(2
 }
 @media (prefers-reduced-motion:reduce){.fr,.fr img,.ph img,.tl span{transition:none}}
 
+/* audit: mobile hero strip and headshots */
+.people li b{text-wrap:balance}
+@media (max-width:640px){
+  .film{height:300px;gap:4px}
+  .fr{flex:0 0 34px;transition:flex-grow .8s cubic-bezier(.2,.7,.2,1)}
+  .fr.on{flex:1 1 0}
+  .people ul{grid-template-columns:repeat(4,1fr);gap:18px 8px}
+  .people li:nth-child(n+5){transform:translateX(calc(50% + 4px))}
+  .people img{width:60px;height:60px}
+  .people li b{font-size:12px}.people li span{font-size:11.5px}
+}
+
 /* other pillars */
 .pcs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:52px}
 .pc{display:flex;flex-direction:column;padding:16px 16px 26px;border-radius:var(--r);background:var(--paper);transition:background .25s ease}
@@ -329,7 +341,7 @@ cite{display:block;margin-top:22px;font-style:normal;font-size:15px;color:rgba(2
       <button type="button" class="fr" aria-pressed="false"><img src="https://images.prismic.io/dandy/b_vAoYC_HuPKg1PY_099A1477-1.jpg?auto=format,compress&amp;w=1400" alt="A first scan, with the patient in the chair"></button>
       <button type="button" class="fr on" aria-pressed="true"><img src="https://images.prismic.io/dandy/WAnqK5ijP6_mzpl0_Dr.JaskarenRandhawa-9683-1.jpeg?auto=format,compress&amp;w=1400" alt="Dr. Jaskaren Randhawa reviews a scan on screen"></button>
       <button type="button" class="fr" aria-pressed="false"><img src="https://images.prismic.io/dandy/nLCe1b1pEbOd4VeT_Kristi.00_00_34_14.Still001-2.webp?auto=format,compress&amp;w=1400" alt="Clinicians at a Dental Care Alliance practice"></button>
-      <button type="button" class="fr" aria-pressed="false"><img src="https://images.prismic.io/dandy/0VRMb-0-KpZsMkPC_Webster_Action_05470-2.webp?auto=format,compress&amp;w=1400" alt="A Dental Care Alliance doctor with a patient"></button>
+      <button type="button" class="fr" aria-pressed="false"><img src="https://images.prismic.io/dandy/qHlIH75Ewsdg9aoZ_wow-factor.jpg?auto=format,compress&amp;w=1400" alt="A clinician shows a patient their scan on a tablet"></button>
       <button type="button" class="fr" aria-pressed="false"><img src="https://images.prismic.io/dandy/XcfViQRPBnD9woSw_Tioga_Celebration_Action-DSC01993_LE_upscale_gentle.webp?auto=format,compress&amp;w=1400" alt="Chairside at a Dental Care Alliance practice"></button>
     </div>
   </div>
@@ -452,7 +464,10 @@ cite{display:block;margin-top:22px;font-style:normal;font-size:15px;color:rgba(2
   /* hero photo strip: hover or click a frame to open it */
   var fr=[].slice.call(d.querySelectorAll('#film .fr'));
   function open(el){fr.forEach(function(f){var on=f===el;f.classList.toggle('on',on);f.setAttribute('aria-pressed',on?'true':'false');});}
-  fr.forEach(function(f){f.addEventListener('mouseenter',function(){open(f);});f.addEventListener('click',function(){open(f);});f.addEventListener('focus',function(){open(f);});});
+  var auto=null,cur=1;function stop(){if(auto){clearInterval(auto);auto=null;}}
+  fr.forEach(function(f){['mouseenter','click','focus','touchstart'].forEach(function(ev){f.addEventListener(ev,function(){stop();open(f);},{passive:true});});});
+  /* slow tour of the frames until someone touches it */
+  if(fr.length&&!(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)){auto=setInterval(function(){cur=(cur+1)%fr.length;open(fr[cur]);},4200);}
   /* support list: each item shows its own photo */
   var tb=[].slice.call(d.querySelectorAll('#teamTl button')),ph=[].slice.call(d.querySelectorAll('#teamPh img'));
   function pick(i){tb.forEach(function(b,k){b.setAttribute('aria-pressed',k===i?'true':'false');});ph.forEach(function(p,k){p.classList.toggle('on',k===i);});}

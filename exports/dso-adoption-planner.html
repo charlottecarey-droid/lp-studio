@@ -710,6 +710,11 @@ body{background:#fff;color:var(--ink)}
 .ad-form{align-items:center}
 .ptool .ad-pl{box-shadow:0 0 0 1px var(--line)}
 .ad-conv .sec{padding:0}
+
+/* audit: calmer roadmap bar, single contact point */
+.ad-weeks .w0{background:#E4E9E4}.ad-weeks .w1{background:#5fb39a;color:#062a22}.ad-weeks .w2{background:var(--green);color:#fff}
+.pp-tag{white-space:nowrap}
+.final .btn{margin-top:32px}
 </style></head><body>
 <section class="hero warm"><div class="wrap"><div class="nav">
       <a class="logo" href="https://www.meetdandy.com/" target="_blank" rel="noopener"><img src="https://app.lpstudio.ai/api/storage/objects/uploads/2b26b0de-79a7-407b-8adb-67f89bca51ba" alt="Dandy" onerror="this.outerHTML='<span>dandy</span>'"></a>
@@ -723,7 +728,7 @@ body{background:#fff;color:var(--ink)}
     </div></div></section>
 <section class="ptool" id="planner"><div class="wrap">
 <div class="ad-pl rv" id="adPlanner">
-      <div class="ad-plbar"><span>Adoption planner</span><span class="pp-tag">Illustrative planning tool · not a forecast</span></div>
+      <div class="ad-plbar"><span>Adoption planner</span><span class="pp-tag">Illustrative · not a forecast</span></div>
       <div class="ad-plgrid">
         <div class="ad-in">
           <div class="ad-step open">
@@ -796,9 +801,9 @@ body{background:#fff;color:var(--ink)}
         <form class="ad-form" id="adForm" novalidate="">
           <label for="adEmail" style="position:absolute;left:-9999px">Work email</label>
           <input class="ad-email" id="adEmail" type="email" autocomplete="email" placeholder="What's your work email?">
-          <button type="submit" class="pp-btn pp-btn-dark">Build my personalized rollout plan</button>
+          <button type="submit" class="pp-btn pp-btn-dark">Talk to sales</button>
         </form>
-        <div class="sec"><button type="button" id="adCopy">Copy my plan summary</button><a href="https://meetdandy.chilipiper.com/round-robin/enterprise--discovery-call" target="_blank" rel="noopener" data-cp-pop="" data-track="pilot_interest:planner">Discuss a pilot</a><span class="msg" id="adMsg" role="status"></span></div>
+        <div class="sec"><button type="button" id="adCopy">Copy my plan summary</button><span class="msg" id="adMsg" role="status"></span></div>
         <textarea class="ad-sum" id="adSummary" readonly="" aria-label="Your plan summary"></textarea>
       </div>
       <p class="ad-plnote">This planner arranges the numbers you enter into a possible sequence. Cohort sizes are simple proportions of your inputs, the picture assumes how doctors are distributed across practices, and the 90-day view is a planning aid. None of it is a forecast, an activation rate or a committed timeline. Rollout approaches and pilot scope are agreed with Dandy's team.</p>
@@ -808,7 +813,7 @@ body{background:#fff;color:var(--ink)}
 <section class="final dk"><div class="wrap">
     <h2>Bring your plan.<br>We'll help you pressure-test it.</h2>
     <p>Walk through your rollout with our enterprise team and agree what a pilot should prove.</p>
-    <div class="ecta" data-cp-url="https://meetdandy.chilipiper.com/round-robin/enterprise--discovery-call"><input type="email" inputmode="email" autocomplete="email" placeholder="What's your work email?" aria-label="Work email"><button class="btn btn-lime" type="button">Talk to sales</button></div><p class="ecta-msg" role="alert">Enter a valid work email to continue.</p>
+    <a class="btn btn-lime" href="#adEmail">Take your plan to sales</a><p class="ecta-msg" role="alert">Enter a valid work email to continue.</p>
 </div></section>
 <footer><div class="wrap"><a class="logo" href="https://www.meetdandy.com/"><img src="https://app.lpstudio.ai/api/storage/objects/uploads/2b26b0de-79a7-407b-8adb-67f89bca51ba" alt="Dandy" onerror="this.outerHTML='<span>dandy</span>'"></a><nav><a href="https://partners.meetdandy.com/dso-wf1">DSO solutions</a><a href="https://www.meetdandy.com/privacy-policy/">Privacy policy</a><a href="https://www.meetdandy.com/terms-of-use/">Terms of use</a></nav><small>&copy; 2026 Dandy</small></div></footer>
 <script>
