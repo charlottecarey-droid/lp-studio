@@ -683,6 +683,32 @@ blockquote .dim{color:rgba(0,58,48,.62)}
 .sp-q .tlink{color:var(--green)}
 .sp-m{background:#fff}
 
+/* decision-making refinements */
+.r-cap b{color:var(--ink);font-weight:600}
+.r-cap .cue{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:#1faa78;vertical-align:1px;animation:rPulse 2.4s ease-out infinite}
+.vs li:nth-child(5){transition-delay:.4s}.vs.go .vs-b li:nth-child(5){transition-delay:.85s}
+.bx .cap{display:block;margin-bottom:12px;font-size:11.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:rgba(0,58,48,.6)}
+.bx h3{font-size:clamp(24px,2.3vw,32px)}
+.bx p{margin-top:10px;max-width:30em}
+.bc{gap:26px}
+.bc.c2{background:var(--cool);border-color:#d5e4dc}
+.bc.c2 .sb span+span{background:#fff}
+.bc.c2 .sb{grid-template-columns:128px 1fr 78px;margin-top:16px}.bc.c2 .sb span+span{height:22px;border-radius:11px}.bc.c2 .sb i{border-radius:11px}.bc.c2 .sb b{font-size:17px}
+.bc.c3 .br{padding:9px 0}.bc.c3 .br span+span{height:16px;border-radius:8px}.bc.c3 .br i{border-radius:8px}
+.bc.c4{flex-direction:column-reverse;justify-content:flex-end}
+.bc.c4 .mix{height:34px;border-radius:10px}
+.bc.c1 .rule{padding:22px}
+.pc .pcd{display:block;margin-top:8px;font-size:15px;line-height:1.45;color:var(--mute)}
+.zact{margin-top:28px;padding-top:20px;border-top:1px solid rgba(255,255,255,.14);display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px;align-items:start}
+.zact small{font-size:11.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--lime)}
+.zact small em{display:block;margin-top:6px;font-style:normal;font-weight:500;letter-spacing:.02em;text-transform:none;font-size:12.5px;color:rgba(255,255,255,.5)}
+.zact p{font-size:16.5px;line-height:1.5;color:rgba(255,255,255,.92);max-width:40em}
+@media(max-width:860px){.zact{grid-template-columns:1fr;gap:10px;margin-top:22px}.zact p{font-size:15px}.bc.c2 .sb{grid-template-columns:100px 1fr 70px}}
+.bc.c4{justify-content:space-between}
+.bc.c2 .sb b{white-space:nowrap}
+@media(max-width:860px){.bc.c2 .sb{grid-template-columns:92px 1fr 76px;gap:10px}.bc.c2 .sb b{font-size:15px}}
+.pc .pcd{margin:8px 6px 0}
+
 /* other pillars */
 .pcs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:52px}
 .pc{display:flex;flex-direction:column;padding:16px 16px 26px;border-radius:var(--r);background:var(--paper);transition:background .25s ease}
@@ -718,7 +744,7 @@ blockquote .dim{color:rgba(0,58,48,.62)}
     <div class="r-hin">
       <span class="eyebrow">Dandy Hub &amp; Insights</span>
       <h1>One dashboard. Every practice. <span class="dim">Zero blind spots.</span></h1>
-      <p class="sub">The only dental lab that replaces fragmented spreadsheets and end-of-month surprises with real-time clinical, turnaround and spend data across every location.</p>
+      <p class="sub">See where your organization is performing, where it needs support and where your next opportunity lies. From network-wide trends down to a single practice, get the clarity to make better decisions at every level.</p>
       <div class="r-cta">
         <div><div class="ecta lt" data-cp-url="https://meetdandy.chilipiper.com/round-robin/enterprise--discovery-call"><input type="email" inputmode="email" autocomplete="email" placeholder="What's your work email?" aria-label="Work email"><button class="btn btn-ink" type="button">See it live</button></div><p class="ecta-msg" role="alert">Enter a valid work email to continue.</p></div>
         <a class="tlink" href="https://meetdandy.chilipiper.com/round-robin/enterprise--discovery-call" target="_blank" rel="noopener" data-cp>Book a 15-min walkthrough <i>&rarr;</i></a>
@@ -726,31 +752,33 @@ blockquote .dim{color:rgba(0,58,48,.62)}
     </div>
 
     <div class="hs" id="hub"><div class="lap"><div class="lap-scr"><div id="vsM0" class="vi" role="group" aria-label="Illustrative view of Dandy Hub &amp; Insights. Figures are examples, not customer data."></div></div></div><div class="lap-base" aria-hidden="true"></div></div>
-    <p class="r-cap"><b>Every tab and row is live.</b> Illustrative view of Dandy Hub &amp; Insights. Figures are examples, not customer data.<sup>2</sup></p>
+    <p class="r-cap"><b><i class="cue"></i>Click any tab or row to explore.</b> Illustrative view of Dandy Hub &amp; Insights. Figures are examples, not customer data.<sup>2</sup></p>
   </div>
 </section>
 
 <section class="sec" id="contrast">
   <div class="wrap">
     <h2 class="hl rv">You can't run 100 practices <span class="dim">on 30-day-old PDFs.</span></h2>
-    <p class="lead rv">Legacy labs leave regional leaders guessing between quarterly reviews. Dandy Hub &amp; Insights centralizes every scan, remake and invoice the moment it happens.</p>
+    <p class="lead rv">By the time a monthly statement arrives, the moment to act has passed. Dandy Hub &amp; Insights shows leaders what is changing while they can still do something about it.</p>
     <div class="vs an">
       <div class="vs-a">
-        <small>Without Dandy Hub &amp; Insights</small>
+        <small>Traditional lab reporting</small>
         <ul>
-          <li>Lab spend scattered across dozens of local monthly statements</li>
-          <li>Remake spikes discovered weeks later, after chair time is already lost</li>
-          <li>Manual CSV exports required just to compare regional performance</li>
-          <li>Zero visibility into why individual doctors revert to physical impressions</li>
+          <li>Discover performance issues at month-end</li>
+          <li>Manually reconcile fragmented lab statements</li>
+          <li>Rely on anecdotal feedback from practices</li>
+          <li>Roll out broad initiatives across every location</li>
+          <li>Struggle to see where adoption has stalled</li>
         </ul>
       </div>
       <div class="vs-b">
         <small>With Dandy Hub &amp; Insights</small>
         <ul>
-          <li>Single consolidated DSO ledger broken down by region, practice and doctor</li>
-          <li>Automated alerts the moment a location's remake or turnaround rate drifts</li>
-          <li>Live percentile benchmarking across every clinic with zero spreadsheet prep</li>
-          <li>Chairside AI scan diagnostics tied directly to clinical coaching triggers</li>
+          <li>Spot emerging trends while there is still time to act</li>
+          <li>Work from one shared view of performance</li>
+          <li>See performance by region, practice and provider</li>
+          <li>Direct support to the practices that need it most</li>
+          <li>Identify where adoption can go deeper</li>
         </ul>
       </div>
     </div>
@@ -763,31 +791,31 @@ blockquote .dim{color:rgba(0,58,48,.62)}
     <span class="eyebrow rv">Real-time control</span>
     <h2 class="hl rv">Built for operators <span class="dim">who don't wait for month-end.</span></h2>
     <div class="bn">
-      <div class="bc w7 an">
-        <div class="bx"><h3>Automated outlier detection</h3><p>Catch clinical and operational drift before it hits EBITDA. Set custom thresholds for remakes, turnaround delays or scan rejections and route alerts automatically.</p></div>
+      <div class="bc w7 c1 an">
+        <div class="bx"><span class="cap">Automated outlier detection</span><h3>Know where to intervene.</h3><p>See which practices and providers have drifted from your benchmarks, so operations knows where to look first.</p></div>
         <div class="feed">
           <div class="rule"><span class="tg">Insights</span><b>Remake Rate &gt; 3.5%</b><p>Tampa &mdash; Westshore flagged at 4.8% on posterior zirconia</p><em><i></i>Action: Clinical prep review scheduled</em></div>
           <div class="rule"><span class="tg">Insights</span><b>Scanner Inactive &gt; 5 Days</b><p>Dallas &mdash; Uptown (Chair 3) offline</p><em><i></i>Action: Ops manager notified</em></div>
         </div>
       </div>
-      <div class="bc w5 an">
-        <div class="bx"><h3>Chairside-to-lab SLA tracker</h3><p>Track every case from intraoral scan to final delivery with live turnaround countdowns across your entire footprint.</p></div>
+      <div class="bc w5 c2 an">
+        <div class="bx"><span class="cap">Chairside-to-lab SLA tracking</span><h3>Protect consistency across your network.</h3><p>See where turnaround is slipping and look into it before a one-off becomes a pattern.</p></div>
         <div class="sla">
           <div class="sb"><span>Dandy Network Avg</span><span><i class="g" style="width:30%"></i></span><b>2.8 days</b></div>
           <div class="sb"><span>Legacy Lab Avg</span><span><i style="width:100%"></i></span><b>9.4 days</b></div>
           <div class="stg" id="stg"><span>Scanned</span><span>AI Verified</span><span>Milled</span><span>Out for Delivery</span></div>
         </div>
       </div>
-      <div class="bc w5 an">
-        <div class="bx"><h3>Instant peer benchmarking</h3><p>Stack-rank regions, clinics and providers on production, remake rates and margin contribution. See what your top performers do differently, then standardize it across your network through coaching.</p></div>
+      <div class="bc w5 c3 an">
+        <div class="bx"><span class="cap">Instant peer benchmarking</span><h3>Know where your next opportunity lies.</h3><p>Compare regions, practices and procedures to find where coaching or wider product use would pay off.</p></div>
         <div class="bm">
           <div class="tog" role="tablist" aria-label="Benchmark by"><button role="tab" aria-selected="true" data-b="region">By Region</button><button role="tab" aria-selected="false" data-b="practice">By Practice</button><button role="tab" aria-selected="false" data-b="procedure">By Procedure</button></div>
           <div class="bmr" id="bmr"></div>
           <small class="bml"><i></i>Top-quartile benchmark</small>
         </div>
       </div>
-      <div class="bc w7 an">
-        <div class="bx"><h3>Consolidated DSO billing and case mix</h3><p>Replace dozens of fragmented local lab bills with one clean, auditable invoice mapped to your exact chart of accounts.</p></div>
+      <div class="bc w7 c4 an">
+        <div class="bx"><span class="cap">Consolidated DSO billing and case mix</span><h3>Understand what&rsquo;s driving your costs.</h3><p>See how lab spend and product mix vary across the organization, on one consolidated invoice.</p></div>
         <div class="bill">
           <div class="bill-h"><span>October invoice &middot; 142 locations</span><u>Export NetSuite / Intacct CSV</u></div>
           <div class="mix"><i style="flex:54;background:#003A30"></i><i style="flex:22;background:#2f9e7f"></i><i style="flex:15;background:#9CCDBD"></i><i style="flex:9;background:#C7E738"></i></div>
@@ -803,9 +831,9 @@ blockquote .dim{color:rgba(0,58,48,.62)}
   <div class="wrap">
     <span class="eyebrow rv">Granular drill-down</span>
     <h2 class="hl rv">From 200 locations down to a single crown margin.</h2>
-    <p class="lead rv">Step down a level to see how Dandy Hub &amp; Insights connects executive rollups directly to chairside execution.</p>
+    <p class="lead rv">Step down a level. At each one, the question leadership can answer changes.</p>
     <div class="zt an" id="zt">
-      <div class="zrail" role="tablist" aria-label="Drill-down level"><button role="tab" aria-selected="true" style="--d:0"><small>Network</small><b>142 locations</b><span>Every location at once, with the ones that need attention flagged.</span></button><button role="tab" aria-selected="false" style="--d:1"><small>Region</small><b>Southeast Region</b><span>Practices in a region compared on volume and remake rate.</span></button><button role="tab" aria-selected="false" style="--d:2"><small>Practice</small><b>Tampa &mdash; Westshore</b><span>One practice’s turnaround against the network average.</span></button><button role="tab" aria-selected="false" style="--d:3"><small>Doctor</small><b>Dr. R. Chen</b><span>A provider’s scan rate and preparation quality.</span></button><button role="tab" aria-selected="false" style="--d:4"><small>Case</small><b>Case #DND-88412</b><span>The single scan behind the number.</span></button></div>
+      <div class="zrail" role="tablist" aria-label="Drill-down level"><button role="tab" aria-selected="true" style="--d:0"><small>Network</small><b>142 locations</b><span>Where should we focus our operational resources?</span></button><button role="tab" aria-selected="false" style="--d:1"><small>Region</small><b>Southeast Region</b><span>Which markets are ahead, and which are falling behind?</span></button><button role="tab" aria-selected="false" style="--d:2"><small>Practice</small><b>Tampa &mdash; Westshore</b><span>Which locations need additional support?</span></button><button role="tab" aria-selected="false" style="--d:3"><small>Doctor</small><b>Dr. R. Chen</b><span>Where is there room for coaching or deeper adoption?</span></button><button role="tab" aria-selected="false" style="--d:4"><small>Case</small><b>Case #DND-88412</b><span>What is actually happening at the chair?</span></button></div>
       <div class="zvp" id="zvp"></div>
     </div>
     <p class="zcap rv">Illustrative. Locations, names and figures are examples.<sup>2</sup></p>
@@ -845,13 +873,13 @@ blockquote .dim{color:rgba(0,58,48,.62)}
   </div>
 </section>
 
-<section class="sec pil" id="pillars"><div class="wrap"><h2 class="hl rv">Better visibility makes <span class="dim">everything else possible.</span></h2><div class="pcs rv"><a class="pc" href="https://partners.meetdandy.com/dso-adoption"><div class="m"><img src="https://images.prismic.io/dandy/qHlIH75Ewsdg9aoZ_wow-factor.jpg?auto=format,compress&amp;w=1000" alt="A doctor reviewing a case on a tablet" loading="lazy"></div><span class="eyebrow">Adoption</span><h3>Bring your doctors along.</h3><span class="go">Explore adoption <i>&rarr;</i></span></a><a class="pc" href="https://partners.meetdandy.com/dso-quality"><div class="m"><img src="https://partners.meetdandy.com/event-assets/carousel-lab-floor.jpg" alt="Automated milling machines on the Dandy lab floor" loading="lazy"></div><span class="eyebrow">Quality</span><h3>Deliver consistent outcomes.</h3><span class="go">Explore quality <i>&rarr;</i></span></a><a class="pc" href="https://partners.meetdandy.com/dso-growth"><div class="m"><img src="https://images.prismic.io/dandy/ih0V72CnynSQ5eF0_fusion-dentures-page-hero-image.png?auto=format,compress&amp;w=1000" alt="A Dandy Fusion denture" loading="lazy"></div><span class="eyebrow">Growth</span><h3>Grow the practices you have.</h3><span class="go">Explore growth <i>&rarr;</i></span></a></div></div></section>
+<section class="sec pil" id="pillars"><div class="wrap"><h2 class="hl rv">Better visibility makes <span class="dim">everything else possible.</span></h2><div class="pcs rv"><a class="pc" href="https://partners.meetdandy.com/dso-adoption"><div class="m"><img src="https://images.prismic.io/dandy/qHlIH75Ewsdg9aoZ_wow-factor.jpg?auto=format,compress&amp;w=1000" alt="A doctor reviewing a case on a tablet" loading="lazy"></div><span class="eyebrow">Adoption</span><h3>Know who needs support.</h3><p class="pcd">See where adoption is progressing, where it has stalled and where more resources would make a difference.</p><span class="go">Explore adoption <i>&rarr;</i></span></a><a class="pc" href="https://partners.meetdandy.com/dso-quality"><div class="m"><img src="https://partners.meetdandy.com/event-assets/carousel-lab-floor.jpg" alt="Automated milling machines on the Dandy lab floor" loading="lazy"></div><span class="eyebrow">Quality</span><h3>Know where consistency breaks down.</h3><p class="pcd">Spot performance differences between practices and find where clinical consistency can improve.</p><span class="go">Explore quality <i>&rarr;</i></span></a><a class="pc" href="https://partners.meetdandy.com/dso-growth"><div class="m"><img src="https://images.prismic.io/dandy/ih0V72CnynSQ5eF0_fusion-dentures-page-hero-image.png?auto=format,compress&amp;w=1000" alt="A Dandy Fusion denture" loading="lazy"></div><span class="eyebrow">Growth</span><h3>Know where to grow next.</h3><p class="pcd">Find where product use can go deeper and your lab partnership can deliver more.</p><span class="go">Explore growth <i>&rarr;</i></span></a></div></div></section>
 
 <section class="final dk">
   <div class="wrap rv">
     <h2>Know what's happening.<br>Know what to do next.</h2>
-    <p>See Dandy Hub &amp; Insights configured with your location count, regional hierarchy and remake benchmarks.</p>
-    <div class="ecta" data-cp-url="https://meetdandy.chilipiper.com/round-robin/enterprise--discovery-call"><input type="email" inputmode="email" autocomplete="email" placeholder="Work email" aria-label="Work email"><button class="btn btn-lime" type="button">Get a live demo</button></div><p class="ecta-msg" role="alert">Enter a valid work email to continue.</p>
+    <p>Give your leadership team the clarity to prioritize resources, support practices and make better-informed decisions across your whole organization.</p>
+    <div class="ecta" data-cp-url="https://meetdandy.chilipiper.com/round-robin/enterprise--discovery-call"><input type="email" inputmode="email" autocomplete="email" placeholder="Work email" aria-label="Work email"><button class="btn btn-lime" type="button">See Dandy Hub in action</button></div><p class="ecta-msg" role="alert">Enter a valid work email to continue.</p>
   </div>
 </section>
 
@@ -1135,8 +1163,13 @@ var VSI=(function(){
     function(){return '<div class="zhead"><h4>Dr. R. Chen</h4><p>Provider scorecard</p></div><div class="zdoc"><div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="10"/><circle class="zring" cx="60" cy="60" r="50" fill="none" stroke="#C7E738" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="94 100" transform="rotate(-90 60 60)"/></svg><b>94%</b><small>digital scan rate</small></div>'+hbars([['Margin prep score',91,'','91/100'],['Scan quality',88,'','88/100'],['First-time fit',79,'w','79/100']])+'</div>';},
     function(){return '<div class="zhead"><h4>Case #DND-88412</h4><p>Posterior zirconia crown &middot; AI scan review before milling</p></div><div class="zcase"><div class="zscan"><img src="https://partners.meetdandy.com/event-assets/carousel-ai-scan.jpg" alt="A 3D scan of a crown preparation with one area highlighted" loading="lazy"><i class="zsweep"></i></div><div class="zver"><em><i></i>Reviewed at the chair</em><b>1 area flagged</b><small>Highlighted for the doctor before the patient leaves, so it is fixed before milling.</small></div></div>';}
   ];
+  var ZA=['Three locations are flagged for remake rate. Start there, and ask whether targeted training or workflow support would bring them back in line.',
+    'Tampa — Westshore is at 4.8% against a regional 1.8%. Send regional support to that practice rather than launching a region-wide initiative.',
+    'Turnaround here has climbed to 3.9 days against a 2.8-day network average. Ask what changed at this location in recent months.',
+    'Scan rate is strong at 94%, but first-time fit trails the other scores. A candidate for a preparation and scanning coaching session.',
+    'One area was flagged before the case was milled. Cases like this show a clinical lead exactly what to cover in coaching.'];
   var zi=0,zauto=null,ztabs=[].slice.call(d.querySelectorAll('.zrail button'));
-  function zshow(i){zi=i;ztabs.forEach(function(b,k){b.setAttribute('aria-selected',k===i?'true':'false');b.className=k<i?'past':'';});var v=$('zvp');v.classList.remove('on');v.innerHTML=Z[i]();requestAnimationFrame(function(){requestAnimationFrame(function(){v.classList.add('on');});});}
+  function zshow(i){zi=i;ztabs.forEach(function(b,k){b.setAttribute('aria-selected',k===i?'true':'false');b.className=k<i?'past':'';});var v=$('zvp');v.classList.remove('on');v.innerHTML=Z[i]()+'<div class="zact"><small>From insight to action<em>Illustrative example</em></small><p>'+ZA[i]+'</p></div>';requestAnimationFrame(function(){requestAnimationFrame(function(){v.classList.add('on');});});}
   ztabs.forEach(function(b,k){b.addEventListener('click',function(){clearInterval(zauto);zshow(k);});});
   zshow(0);
   window.__zstart=function(){if(zauto)return;zauto=setInterval(function(){zshow((zi+1)%Z.length);},4200);};
