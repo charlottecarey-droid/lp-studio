@@ -1454,3 +1454,64 @@ export function setRoomProps(blocks: unknown, patch: Record<string, unknown>): u
   if (!block || !Array.isArray(blocks)) return null;
   return blocks.map((b) => (b === block ? { ...(b as object), props: { ...(block.props ?? {}), ...patch } } : b));
 }
+
+/* ── The hub's content, edited from the hub's own page ──────────────────── */
+
+/** What the hub page may change about a hub's content: which sections show and in what order, and what each one holds. */
+export const ROOM_CONTENT_KEYS = ["hiddenModules", "moduleOrder", "overviewExtras", "overviewOrder", "onboarding", "phases", "marketing", "calendar", "meetings", "assets"] as const;
+export type RoomContentKey = (typeof ROOM_CONTENT_KEYS)[number];
+const ROOM_CONTENT_LISTS = new Set<RoomContentKey>(["hiddenModules", "moduleOrder", "overviewExtras", "overviewOrder", "phases", "assets"]);
+const ROOM_MODULE_KEYS = ["overview", "practices", "goals", "plan", "marketing", "kit", "calendar", "meetings", "requests", "team", "wins"];
+/** The most one save may carry, as JSON. A hub's content is text and links; anything larger is a mistake. */
+const ROOM_CONTENT_MAX = 400_000;
+
+/** Plain data only: text, numbers, yes/no, lists and objects, to a sensible depth and size. Script links are blanked. */
+function plainContent(value: unknown, depth = 0, key = ""): unknown {
+  if (value === null || typeof value === "boolean") return value;
+  if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
+  if (typeof value === "string") {
+    const text = value.slice(0, 20_000);
+    return /url$/i.test(key) && /^\s*(javascript|data|vbscript):/i.test(text) ? "" : text;
+  }
+  if (depth >= 8) return undefined;
+  if (Array.isArray(value)) return value.slice(0, 300).map((v) => plainContent(v, depth + 1, key)).filter((v) => v !== undefined);
+  if (typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
+      const clean = plainContent(v, depth + 1, k);
+      if (clean !== undefined) out[k] = clean;
+    }
+    return out;
+  }
+  return undefined;
+}
+
+/** Check a change to the hub's content. Only the parts that were sent come back, so a save never touches the rest. */
+export function parseRoomContent(raw: unknown): { ok: true; value: Partial<Record<RoomContentKey, unknown>> } | { ok: false; error: string } {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, error: "Nothing to save." };
+  const src = raw as Record<string, unknown>;
+  const value: Partial<Record<RoomContentKey, unknown>> = {};
+  for (const k of ROOM_CONTENT_KEYS) {
+    if (src[k] === undefined) continue;
+    const list = ROOM_CONTENT_LISTS.has(k);
+    if (list ? !Array.isArray(src[k]) : !src[k] || typeof src[k] !== "object" || Array.isArray(src[k])) return { ok: false, error: "That doesn't look right. Reload the page and try again." };
+    value[k] = plainContent(src[k]);
+  }
+  if (Object.keys(value).length === 0) return { ok: false, error: "Nothing to save." };
+  if (JSON.stringify(value).length > ROOM_CONTENT_MAX) return { ok: false, error: "That is too much to save at once. Shorten it and try again." };
+  for (const k of ["hiddenModules", "moduleOrder"] as const) {
+    if (value[k]) value[k] = [...new Set((value[k] as unknown[]).filter((m): m is string => typeof m === "string" && ROOM_MODULE_KEYS.includes(m)))];
+  }
+  if (value.overviewOrder) value.overviewOrder = [...new Set((value.overviewOrder as unknown[]).filter((m): m is string => typeof m === "string" && m.length <= 120))];
+  // The Overview is where the hub opens: it stays unless something else is left to show.
+  const hidden = value.hiddenModules as string[] | undefined;
+  if (hidden && ROOM_MODULE_KEYS.every((m) => hidden.includes(m))) return { ok: false, error: "Leave at least one section showing." };
+  return { ok: true, value };
+}
+
+/** Everything the hub block holds, for the hub page's editors. Null when the page has no hub. */
+export function roomContentInfo(blocks: unknown): Record<string, unknown> | null {
+  const props = workspaceBlock(blocks)?.props;
+  return props ? { ...props } : null;
+}

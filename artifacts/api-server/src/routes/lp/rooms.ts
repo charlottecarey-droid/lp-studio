@@ -115,6 +115,8 @@ import {
   parseRoomAccount,
   parseRoomTeam,
   setRoomProps,
+  parseRoomContent,
+  roomContentInfo,
   parseRoomOverviewHidden,
   parseRoomLinks,
   roomLinksInfo,
@@ -2995,6 +2997,50 @@ router.put("/lp/partner-rooms/:pageId/goals", async (req: Request, res: Response
   } catch (err) {
     req.log.error({ err }, "room goals save failed");
     res.status(500).json({ error: "Could not save the goals" });
+  }
+});
+
+/* ── The hub's content, edited from the hub's own page ──────────────────── */
+
+/** Everything the hub holds, for the hub page's editors (sections and order, checklist, programs, kit items, events, notes). */
+router.get("/lp/partner-rooms/:pageId/content", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const page = await ownedRoomPage(req, res);
+    if (!page) return;
+    const [row] = await db.select({ blocks: lpPagesTable.blocks }).from(lpPagesTable).where(and(eq(lpPagesTable.id, page.id), eq(lpPagesTable.tenantId, page.tenantId))).limit(1);
+    const props = row ? roomContentInfo(row.blocks) : null;
+    if (!props) {
+      res.status(400).json({ error: "This page isn't a Partner Hub." });
+      return;
+    }
+    res.json({ props });
+  } catch (err) {
+    req.log.error({ err }, "room content load failed");
+    res.status(500).json({ error: "Could not load the hub" });
+  }
+});
+
+/** Save part of the hub's content. Only the parts sent change; the rest of the page is untouched. */
+router.put("/lp/partner-rooms/:pageId/content", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const page = await ownedRoomPage(req, res);
+    if (!page) return;
+    const parsed = parseRoomContent(req.body?.patch);
+    if (!parsed.ok) {
+      res.status(400).json({ error: parsed.error });
+      return;
+    }
+    const [row] = await db.select({ blocks: lpPagesTable.blocks }).from(lpPagesTable).where(and(eq(lpPagesTable.id, page.id), eq(lpPagesTable.tenantId, page.tenantId))).limit(1);
+    const next = row ? setRoomProps(row.blocks, parsed.value) : null;
+    if (!next) {
+      res.status(400).json({ error: "This page isn't a Partner Hub." });
+      return;
+    }
+    await db.update(lpPagesTable).set({ blocks: next as typeof row.blocks, updatedAt: new Date(), updatedBy: req.authUser?.email ?? undefined }).where(eq(lpPagesTable.id, page.id));
+    res.json({ ok: true, props: roomContentInfo(next) });
+  } catch (err) {
+    req.log.error({ err }, "room content save failed");
+    res.status(500).json({ error: "Could not save" });
   }
 });
 

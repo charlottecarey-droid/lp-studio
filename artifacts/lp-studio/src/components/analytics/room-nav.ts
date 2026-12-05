@@ -10,6 +10,7 @@ export type HubView =
   | "todo"
   | "requests"
   | "engagement"
+  | "sections"
   | "cover"
   | "overview"
   | "goals"
@@ -48,6 +49,7 @@ export function hubNav(kitLabel = "Launch kit"): HubNavGroup[] {
     {
       title: "What the customer sees",
       items: [
+        { key: "sections", label: "Sections and order" },
         { key: "cover", label: "Cover and branding" },
         { key: "overview", label: "Overview" },
         { key: "goals", label: "Goals" },
@@ -197,6 +199,14 @@ export const HUB_SEARCH: HubSearchEntry[] = [
   { view: "cover", label: "Cover style", words: "fading photo card full-bleed light" },
   { view: "cover", label: "Look of the whole hub", words: "classic polished theme design" },
   { view: "cover", label: "Top-bar button", words: "schedule booking link chili piper form video cta button text" },
+  { view: "sections", label: "Sections and order", words: "modules tabs menu show hide reorder move up down navigation" },
+  { view: "overview", label: "Your own sections", words: "video pinned note important links resources add section saved note" },
+  { view: "overview", label: "Onboarding checklist", words: "setup steps welcome checklist upload mark done customer tasks" },
+  { view: "overview", label: "Rollout phases", words: "track days 1-30 phase timeline" },
+  { view: "marketing", label: "Programs", words: "marketing programs groups choices include not now options lunch and learn" },
+  { view: "kit", label: "Kit items", words: "assets copy text pdf video image icon add asset title description" },
+  { view: "calendar", label: "Events you add", words: "event meeting training kickoff day 30 60 90 checkpoint date" },
+  { view: "calendar", label: "Meeting notes", words: "minutes decisions action items summary recording notes link" },
   { view: "overview", label: "Overview sections", words: "show hide progress next steps coming up overdue orders at a glance" },
   { view: "goals", label: "Goals", words: "target success metric agree" },
   { view: "goals", label: "Ask the customer to agree to these goals", words: "agreement" },

@@ -56,3 +56,15 @@ describe("searching the hub's settings", () => {
     expect(searchHub("salesforce", (v) => v !== "connections", label).some((r) => r.view === "connections")).toBe(false);
   });
 });
+
+describe("content brought over from the builder", () => {
+  it("lists Sections and order, and finds each part by its card's name", async () => {
+    const { hubNav, searchHub, HUB_VIEWS } = await import("./room-nav");
+    expect(HUB_VIEWS).toContain("sections");
+    const label = (v: string) => hubNav().flatMap((g) => g.items).find((i) => i.key === v)?.label ?? v;
+    for (const [words, view, card] of [["onboarding", "overview", "Onboarding checklist"], ["programs", "marketing", "Programs"], ["kit items", "kit", "Kit items"], ["meeting notes", "calendar", "Meeting notes"], ["reorder", "sections", "Sections and order"]] as const) {
+      const hit = searchHub(words, () => true, label)[0];
+      expect([hit.view, hit.label]).toEqual([view, card]);
+    }
+  });
+});

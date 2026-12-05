@@ -17,6 +17,8 @@ import { rolloutPace } from "@/lib/room-pace";
 import { RoomPractices } from "./RoomPractices";
 import { RoomSetupChecklist, type HubSetupItem } from "./RoomSetup";
 import { RoomAccountSettings, RoomTeamSettings, UnsavedSettings, accountHint, teamHint } from "./RoomAccountSettings";
+import { RoomContentEditor, roomContentKey } from "./RoomContent";
+import type { RoomContentPart } from "@/pages/builder/property-panels/RoomWorkspacePanel";
 import type { RoomAccountGroup, RoomAccountProps, RoomTeamProps } from "./RoomAccountEditor";
 import type { RoomTeamGroup } from "@/blocks/BlockRoomWorkspace";
 import { RoomStagePrompt, RoomStageSection, STAGE_LABEL, type HubStage } from "./RoomStage";
@@ -226,6 +228,24 @@ function Panel({ title, about, hint, actions, nav, children, ...rest }: { title?
       </div>
       {children}
     </section>
+  );
+}
+
+/**
+ * One part of the hub's content on the hub's page (the builder's own fields for it). Its editor is drawn the first
+ * time its section is opened and then stays, so a draft survives a look at another section.
+ */
+function ContentFold({ nav, part, title, pageId }: { nav: string; part: RoomContentPart; title: string; pageId: number }) {
+  const page = useContext(SettingsNav);
+  const active = page?.active === nav;
+  const [opened, setOpened] = useState(false);
+  useEffect(() => {
+    if (active) setOpened(true);
+  }, [active]);
+  return (
+    <Fold nav={nav} title={title} data-room-content-card={part}>
+      {(opened || active) && <RoomContentEditor pageId={pageId} part={part} name={`${nav}:${part}`} />}
+    </Fold>
   );
 }
 
@@ -541,7 +561,10 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
   if (!data || !data.isRoom) return null;
 
   const base = `/api/lp/partner-rooms/${pageId}`;
-  const refresh = () => qc.invalidateQueries({ queryKey: ["page-room", pageId] });
+  // The hub page's content editors read the same page, so they are told too.
+  const refresh = async () => {
+    await Promise.all([qc.invalidateQueries({ queryKey: ["page-room", pageId] }), qc.invalidateQueries({ queryKey: roomContentKey(pageId) })]);
+  };
   const run = async (p: Promise<string | null>) => {
     setSaved("");
     const err = await p;
@@ -626,10 +649,11 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
       requests: true,
       engagement: ws,
       cover: ws && !!data.account,
+      sections: ws,
       overview: ws && !!data.overviewHidden,
       goals: ws && !!data.goals,
       plan: ws && !!data.plan,
-      marketing: ws && (data.planQueue ?? []).length > 0,
+      marketing: ws,
       kit: ws && !!(data.kit || data.links),
       practices: ws,
       calendar: ws,
@@ -966,7 +990,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                   available,
                   counts: { todo: needsYou, calendar: (data.events ?? []).filter((e) => e.minutesStatus === "draft").length },
                   todo: new Set((data.setup ?? []).filter((i) => !i.done).map((i) => hubViewForSetup(i.where))),
-                  unsaved: new Set([...unsaved.map((k) => ({ "access-rules": "access", "stage-dates": "stage" })[k] ?? k), ...dirty]),
+                  unsaved: new Set([...unsaved.map((k) => (k.includes(":") ? k.split(":")[0] : ({ "access-rules": "access", "stage-dates": "stage" })[k] ?? k)), ...dirty]),
                   savedAt,
                 }
               : null
@@ -1622,6 +1646,19 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                   })}
                 </div>
               </Fold>
+            )}
+
+            {isPage && data.isWorkspace && (
+              <>
+                <ContentFold nav="sections" part="sections" title="Sections and order" pageId={pageId} />
+                <ContentFold nav="overview" part="extras" title="Your own sections" pageId={pageId} />
+                <ContentFold nav="overview" part="checklist" title="Onboarding checklist" pageId={pageId} />
+                <ContentFold nav="overview" part="phases" title="Rollout phases" pageId={pageId} />
+                <ContentFold nav="marketing" part="marketing" title="Programs" pageId={pageId} />
+                <ContentFold nav="kit" part="assets" title="Kit items" pageId={pageId} />
+                <ContentFold nav="calendar" part="calendar" title="Events you add" pageId={pageId} />
+                <ContentFold nav="calendar" part="meetings" title="Meeting notes" pageId={pageId} />
+              </>
             )}
 
             {data.isWorkspace && (

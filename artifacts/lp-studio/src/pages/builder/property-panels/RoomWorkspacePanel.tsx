@@ -50,7 +50,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PdfUploadButton } from "@/components/PdfUploadButton";
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRoute } from "wouter";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { RoomKitAssetChange, RoomPanelTab } from "@/components/analytics/PageRoomPanel";
@@ -81,7 +81,15 @@ const STEP_ACTION_LABEL: Record<RoomStepAction, string> = {
 };
 
 
+/** On the hub's own page each part sits in a card that already carries its name, so the heading here is left out. */
+const BarePart = createContext(false);
+
+/** One part of the hub's content, shown by itself on the hub's page. */
+export type RoomContentPart = "sections" | "extras" | "checklist" | "phases" | "marketing" | "assets" | "calendar" | "meetings";
+
 function SectionBody({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  const bare = useContext(BarePart);
+  if (bare) return <div className="space-y-2.5">{children}</div>;
   return (
     <div className="space-y-2.5">
       <div>
@@ -96,7 +104,7 @@ function SectionBody({ title, hint, children }: { title: string; hint?: string; 
 
 const KIND_LABEL: Record<RoomAssetKind, string> = { pdf: "PDF", video: "Video", image: "Image", text: "Copy (text)", link: "Link", file: "Other file" };
 
-export function RoomWorkspacePanel({ props, onChange, brandName }: { props: RoomWorkspaceBlockProps; onChange: (p: RoomWorkspaceBlockProps) => void; brandName?: string }) {
+export function RoomWorkspacePanel({ props, onChange, brandName, part }: { props: RoomWorkspaceBlockProps; onChange: (p: RoomWorkspaceBlockProps) => void; brandName?: string; /** Show only this part, with no way back to the list (the hub's own page). */ part?: RoomContentPart }) {
   const update = (patch: Partial<RoomWorkspaceBlockProps>) => onChange({ ...props, ...patch });
   // One screen at a time: the list of modules, or one module's settings.
   const [active, setActive] = useState<string | null>(null);
@@ -313,34 +321,17 @@ export function RoomWorkspacePanel({ props, onChange, brandName }: { props: Room
     wins: "Posts, photos and comments",
     goals: `${goalItems.length} goal${goalItems.length === 1 ? "" : "s"}`,
     plan: `${groups.reduce((n, g) => n + (g.rows ?? []).length, 0)} milestones in ${groups.length} phases`,
-    practices: "Loaded under Manage → Practices",
-    marketing: `${mGroups.reduce((n, g) => n + (g.programs ?? []).length, 0)} programs`,
+    practices: part ? "The list is under Practices" : "Loaded under Manage → Practices",
+    marketing: ((n: number) => `${n} program${n === 1 ? "" : "s"}`)(mGroups.reduce((n, g) => n + (g.programs ?? []).length, 0)),
     kit: `${links.length} link${links.length === 1 ? "" : "s"} · ${assets.length} asset${assets.length === 1 ? "" : "s"}`,
     calendar: `${events.length} event${events.length === 1 ? "" : "s"}, plus synced meetings`,
     meetings: `Shown inside Calendar · ${meetingItems.length} typed in`,
-    requests: "Answered under Manage → To do",
+    requests: part ? "Answered under Requests and files" : "Answered under Manage → To do",
     team: `${team.reduce((n, g) => n + (g.members ?? []).length, 0)} people`,
   };
   const EDITABLE = new Set<string>(["overview", "goals", "plan", "marketing", "kit", "calendar", "meetings", "team"]);
 
-  if (active === null) {
-    return (
-      <div className="space-y-3">
-        {roomDialog}
-        <button type="button" onClick={() => setActive("account")} className="flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-3 text-left hover:bg-muted/50">
-          <span className="min-w-0">
-            <span className="block text-sm font-semibold">{props.partnerName || "Account"}</span>
-            <span className="block truncate text-[11px] text-muted-foreground">Name, logo, kickoff date and cover</span>
-          </span>
-          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-        </button>
-        <div>
-          <div className="mb-1.5 flex items-baseline justify-between px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-            <span>Modules</span>
-            {(props.moduleOrder ?? []).length > 0 && (
-              <button type="button" onClick={() => update({ moduleOrder: [] })} className="font-medium normal-case tracking-normal underline-offset-2 hover:underline">Reset order</button>
-            )}
-          </div>
+  const moduleList = (
           <div className="divide-y rounded-lg border">
             {ordered.map((m, at) => {
               const shown = !hidden.has(m.key);
@@ -353,7 +344,7 @@ export function RoomWorkspacePanel({ props, onChange, brandName }: { props: Room
               return (
                 <div key={m.key} className="flex items-center gap-2 px-3 py-2.5">
                   <Switch checked={shown} onCheckedChange={(v) => toggleModule(m.key, v)} aria-label={`Show ${m.label}`} />
-                  {EDITABLE.has(m.key) ? (
+                  {EDITABLE.has(m.key) && !part ? (
                     <button type="button" onClick={() => setActive(m.key)} className="flex min-w-0 flex-1 items-center gap-2 text-left hover:opacity-80" aria-label={`Edit ${m.label}`}>
                       {body}
                       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -373,6 +364,38 @@ export function RoomWorkspacePanel({ props, onChange, brandName }: { props: Room
               );
             })}
           </div>
+  );
+
+  if (part === "sections") {
+    return (
+      <div className="space-y-2" data-room-content-sections>
+        {moduleList}
+        {(props.moduleOrder ?? []).length > 0 && (
+          <button type="button" onClick={() => update({ moduleOrder: [] })} className="text-xs font-medium text-muted-foreground underline-offset-2 hover:underline">Reset order</button>
+        )}
+      </div>
+    );
+  }
+
+  if (active === null && !part) {
+    return (
+      <div className="space-y-3">
+        {roomDialog}
+        <button type="button" onClick={() => setActive("account")} className="flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-3 text-left hover:bg-muted/50">
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold">{props.partnerName || "Account"}</span>
+            <span className="block truncate text-[11px] text-muted-foreground">Name, logo, kickoff date and cover</span>
+          </span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+        </button>
+        <div>
+          <div className="mb-1.5 flex items-baseline justify-between px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+            <span>Modules</span>
+            {(props.moduleOrder ?? []).length > 0 && (
+              <button type="button" onClick={() => update({ moduleOrder: [] })} className="font-medium normal-case tracking-normal underline-offset-2 hover:underline">Reset order</button>
+            )}
+          </div>
+          {moduleList}
         </div>
         {Number.isFinite(pageId) && pageId > 0 && (
           <div>
@@ -409,22 +432,26 @@ export function RoomWorkspacePanel({ props, onChange, brandName }: { props: Room
   const named = (g: RoomTeamGroup | undefined) => (g?.members ?? []).map((m) => (m.name ?? "").trim()).filter((n) => n && !/^\[.*\]$/.test(n) && n !== "New person");
   const oursList = named(team[0]);
   const theirsList = team.slice(1).flatMap(named);
+  const at = (builder: string, here: RoomContentPart) => (part ? part === here : active === builder);
   return (
+    <BarePart.Provider value={!!part}>
     <div className="space-y-3">
       <datalist id="room-people-ours">{oursList.map((n) => <option key={n} value={n} />)}</datalist>
       <datalist id="room-people-theirs">{theirsList.map((n) => <option key={n} value={n} />)}</datalist>
       <datalist id="room-people-all">{[...new Set([...oursList, ...theirsList])].map((n) => <option key={n} value={n} />)}</datalist>
+      {!part && (
       <button type="button" onClick={() => setActive(null)} className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground">
         <ChevronLeft className="h-3.5 w-3.5" /> All modules
       </button>
-      {active === "account" && (
+      )}
+      {!part && active === "account" && (
       <SectionBody title="Account" hint="Who the hub is for, the kickoff date and the cover">
         <RoomAccountFields props={props} update={update} team={team} brandName={brandName} note={kitNote} />
       </SectionBody>
       )}
 
 
-      {active === "overview" && (
+      {at("overview", "extras") && (
       <SectionBody title={`Your own sections (${extras.length})`} hint="Add a video, the hub’s Important links or a pinned note. In the preview you can also add a section anywhere (+ Add section), drag sections to reorder them, set two side by side, or hide one.">
         {orderedExtras.map(({ x, i }, n) => (
           <CollapseItem
@@ -595,7 +622,7 @@ export function RoomWorkspacePanel({ props, onChange, brandName }: { props: Room
       </SectionBody>
       )}
 
-      {active === "overview" && (
+      {at("overview", "checklist") && (
       <SectionBody title={`Onboarding checklist (${steps.length})`} hint="Shows on the overview until every step is done">
         <label className="flex items-center justify-between gap-2 rounded-md border px-2 py-1.5 text-xs">
           <span>Show the checklist</span>
@@ -634,7 +661,7 @@ export function RoomWorkspacePanel({ props, onChange, brandName }: { props: Room
       </SectionBody>
       )}
 
-      {active === "goals" && (
+      {!part && active === "goals" && (
       <SectionBody title={`Goals (${goalItems.length})`} hint="What success looks like, and where each goal stands">
         <label className="flex items-center justify-between gap-2 rounded-md border px-2 py-1.5 text-xs">
           <span>Ask the customer to agree to these goals</span>
@@ -682,7 +709,7 @@ export function RoomWorkspacePanel({ props, onChange, brandName }: { props: Room
       </SectionBody>
       )}
 
-      {active === "calendar" && (
+      {at("calendar", "calendar") && (
       <SectionBody title={`Calendar (${events.length})`} hint="Meetings, trainings and sends. The next three also show on the overview">
         {events.map((ev, i) => (
           <CollapseItem key={i} startOpen={String(ev.title || `Event ${i + 1}`).startsWith("New ")} header={<ItemHeader label={ev.title || `Event ${i + 1}`} index={i} total={events.length} onMove={(dir) => setCalendar({ events: moveItem(events, i, dir) })} onRemove={() => setCalendar({ events: events.filter((_, idx) => idx !== i) })} />}>
@@ -714,7 +741,7 @@ export function RoomWorkspacePanel({ props, onChange, brandName }: { props: Room
       </SectionBody>
       )}
 
-      {active === "meetings" && (
+      {at("meetings", "meetings") && (
       <SectionBody title={`Meetings (${meetingItems.length})`} hint="Minutes: decisions and action items, newest first">
         {meetingItems.map((m, i) => (
           <CollapseItem key={i} startOpen={String(m.title || `Meeting ${i + 1}`).startsWith("New ")} header={<ItemHeader label={m.title || `Meeting ${i + 1}`} index={i} total={meetingItems.length} onMove={(dir) => setMinutes({ items: moveItem(meetingItems, i, dir) })} onRemove={() => setMinutes({ items: meetingItems.filter((_, idx) => idx !== i) })} />}>
@@ -756,7 +783,7 @@ export function RoomWorkspacePanel({ props, onChange, brandName }: { props: Room
       </SectionBody>
       )}
 
-      {active === "marketing" && (
+      {at("marketing", "marketing") && (
       <SectionBody title="Marketing plan" hint="Programs the customer includes, skips or picks an option for">
         {mGroups.map((g, gi) => (
           <CollapseItem key={gi} startOpen={String(g.title || `Group ${gi + 1}`).startsWith("New ")} header={<ItemHeader label={g.title || `Group ${gi + 1}`} index={gi} total={mGroups.length} onMove={(dir) => setMarketing({ groups: moveItem(mGroups, gi, dir) })} onRemove={() => setMarketing({ groups: mGroups.filter((_, idx) => idx !== gi) })} />}>
@@ -810,7 +837,7 @@ export function RoomWorkspacePanel({ props, onChange, brandName }: { props: Room
       </SectionBody>
       )}
 
-      {active === "overview" && (
+      {at("overview", "phases") && (
       <SectionBody title={`Rollout phases (${phases.length})`} hint="The track on the overview">
         {phases.map((p, i) => (
           <CollapseItem key={i} startOpen={String(p.title || `Phase ${i + 1}`).startsWith("New ")} header={<ItemHeader label={p.title || `Phase ${i + 1}`} index={i} total={phases.length} onMove={(dir) => update({ phases: moveItem(phases, i, dir) })} onRemove={() => update({ phases: phases.filter((_, idx) => idx !== i) })} />}>
@@ -830,7 +857,7 @@ export function RoomWorkspacePanel({ props, onChange, brandName }: { props: Room
       </SectionBody>
       )}
 
-      {active === "plan" && (
+      {!part && active === "plan" && (
       <SectionBody title="Action plan" hint="Milestones by phase, an owner on each side">
         {groups.map((g, gi) => (
           <CollapseItem key={gi} startOpen={String(g.title || `Phase ${gi + 1}`).startsWith("New ")} header={<ItemHeader label={g.title || `Phase ${gi + 1}`} index={gi} total={groups.length} onMove={(dir) => update({ planGroups: moveItem(groups, gi, dir) })} onRemove={() => update({ planGroups: groups.filter((_, idx) => idx !== gi) })} />}>
@@ -887,7 +914,7 @@ export function RoomWorkspacePanel({ props, onChange, brandName }: { props: Room
       </SectionBody>
       )}
 
-      {active === "kit" && (
+      {at("kit", "assets") && (
       <SectionBody title={`${props.stage === "expansion" ? "Marketing" : "Launch kit"} (${assets.length})`} hint="Assets with View, Download and Request changes">
         {assets.map((a, i) => (
           <CollapseItem key={i} startOpen={String(a.title || `Asset ${i + 1}`).startsWith("New ")} header={<ItemHeader label={a.title || `Asset ${i + 1}`} index={i} total={assets.length} onMove={(dir) => update({ assets: moveItem(assets, i, dir) })} onRemove={() => update({ assets: assets.filter((_, idx) => idx !== i) })} />}>
@@ -935,7 +962,7 @@ export function RoomWorkspacePanel({ props, onChange, brandName }: { props: Room
         <Button type="button" variant="outline" size="sm" className="h-7 gap-1 text-[11px]" onClick={() => update({ assets: [...assets, { kind: "pdf", title: "New asset", description: "" }] })}>
           <Plus className="h-3 w-3" /> Add asset
         </Button>
-        <div className="space-y-2 pt-2">
+        {!part && <div className="space-y-2 pt-2">
           <span className="text-[11px] font-medium text-muted-foreground">Links</span>
           {links.map((l, i) => (
             <div key={i} className="space-y-1 rounded border p-1.5" data-room-link-edit>
@@ -951,15 +978,16 @@ export function RoomWorkspacePanel({ props, onChange, brandName }: { props: Room
           <Button type="button" variant="outline" size="sm" className="h-7 gap-1 text-[11px]" onClick={() => update({ links: [...links, { title: "New link", url: "" }] })}>
             <Plus className="h-3 w-3" /> Add link
           </Button>
-        </div>
+        </div>}
       </SectionBody>
       )}
 
-      {active === "team" && (
+      {!part && active === "team" && (
       <SectionBody title="Team" hint="Named people on both sides">
         <RoomTeamFields props={{ team: props.team, teamNote: props.teamNote }} update={update} pageId={Number.isFinite(pageId) && pageId > 0 ? pageId : null} />
       </SectionBody>
       )}
     </div>
+    </BarePart.Provider>
   );
 }
