@@ -476,6 +476,21 @@ blockquote .dim{color:rgba(0,58,48,.62)}
   .heat i{opacity:var(--o,1)!important}.cv .flow{display:none}
 }
 
+/* zig-zag: UI panels on colour, no stock photos */
+.feat .ph.ui .card{position:relative;left:auto;right:auto;bottom:auto;width:100%;max-width:none;padding:24px 26px 22px;background:#fff;backdrop-filter:none}
+.feat .ph.ui .chip{position:relative;right:auto;top:auto;align-self:flex-end;background:var(--green);color:#fff}
+.feat .ph.ui .chip i{background:var(--lime);animation-name:vLime}
+.feat .ph.ui.lime{background:radial-gradient(110% 90% at 0 100%,#E4F28C 0,rgba(228,242,140,0) 60%),var(--lime)}
+.feat .ph.ui.tan{background:radial-gradient(110% 90% at 100% 0,#F6F0E4 0,rgba(246,240,228,0) 60%),#E6DCCB}
+.feat .ph.ui.lime::after,.feat .ph.ui.tan::after{background:linear-gradient(rgba(10,31,26,.06) 1px,transparent 1px) 0 0/100% 44px,linear-gradient(90deg,rgba(10,31,26,.06) 1px,transparent 1px) 0 0/44px 100%}
+.feat .ph.ui.lime .card,.feat .ph.ui.tan .card{box-shadow:0 30px 60px -30px rgba(40,50,0,.45)}
+.feat .ph.ui .heat{grid-template-columns:84px repeat(8,1fr);gap:7px}
+.feat .ph.ui .heat i{height:24px;border-radius:5px}
+.feat .ph.ui .card .viz{font-size:13px;gap:8px;margin-top:16px}
+.feat .ph.ui .card.inv li{padding:14px 0;font-size:14.5px}
+.feat .ph.ui .pay{padding-top:16px;font-size:13px}
+@media(max-width:860px){.feat .ph.ui .card{padding:18px 16px}.feat .ph.ui .heat{grid-template-columns:70px repeat(8,1fr);gap:4px}.feat .ph.ui .heat i{height:18px}}
+
 /* other pillars */
 .pcs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:52px}
 .pc{display:flex;flex-direction:column;padding:16px 16px 26px;border-radius:var(--r);background:var(--paper);transition:background .25s ease}
@@ -554,7 +569,7 @@ blockquote .dim{color:rgba(0,58,48,.62)}
   <div class="wrap">
     <h2 class="hl rv">What would you want to know <span class="dim">about your organization today?</span></h2>
     <div class="feat an">
-      <div class="ph"><img src="https://images.prismic.io/dandy/qHlIH75Ewsdg9aoZ_wow-factor.jpg?auto=format,compress&amp;w=1400" alt="A clinician reviewing Dandy on a tablet" loading="lazy">
+      <div class="ph ui lime">
         <div class="chip"><i></i>3 practices trending up</div>
         <div class="card"><small>Order activity by practice</small><div class="viz" id="vz1"></div></div></div>
       <div class="tx"><span class="num">01</span><h3>Where is adoption gaining momentum?</h3><p>See which practices and providers are embracing digital workflows. Momentum shows up in order activity first.</p></div>
@@ -570,7 +585,7 @@ blockquote .dim{color:rgba(0,58,48,.62)}
       <div class="tx"><span class="num">02</span><h3>What's driving our remakes?</h3><p>A rate tells you where to look. The reasons tell you what to ask, and which doctors could use more support.</p></div>
     </div>
     <div class="feat an">
-      <div class="ph"><img src="https://images.prismic.io/dandy/kPMXs-YviMieGMrx_meet-dandy-homepage-practice-Section-image-2%402x.png?auto=format,compress&amp;w=1400" alt="A dentist talking with a patient in the chair" loading="lazy">
+      <div class="ph ui tan">
         <div class="card inv"><small>Invoices &middot; all practices</small>
           <ul><li><span>Lakeview Dental</span><b>$22,140</b><em>Paid</em></li><li><span>Riverside Dental</span><b>$15,380</b><em>Paid</em></li><li><span>Oak Park Dental</span><b>$10,920</b><em class="due">Due</em></li></ul>
           <div class="pay"><span>3 invoices selected</span><u>Pay all</u></div></div></div>
