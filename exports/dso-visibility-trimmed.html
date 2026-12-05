@@ -316,6 +316,25 @@ cite{display:block;margin-top:24px;font-style:normal;font-size:15px;color:var(--
   .one{padding:24px 20px 16px}
   .hub-cap{padding-bottom:48px}
 }
+
+/* other pillars */
+.pcs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:52px}
+.pc{display:flex;flex-direction:column;padding:16px 16px 26px;border-radius:var(--r);background:var(--paper);transition:background .25s ease}
+.pc:hover{background:#ECEBE5}
+.pc .m{position:relative;aspect-ratio:6/5;overflow:hidden;border-radius:10px;background:#001E19}
+.pc .m img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;transition:transform .6s cubic-bezier(.2,.7,.2,1)}
+.pc:hover .m img{transform:scale(1.03)}
+.pc .m.mock{display:flex;align-items:flex-end;gap:10px;padding:34px;background:#EAF2EE}
+.pc .m.mock i{flex:1;border-radius:4px 4px 0 0;background:var(--green)}
+.pc .m.mock i:nth-child(even){background:#5fb39a}
+.pc .eyebrow{margin:22px 6px 0;color:var(--green)}
+.pc h3{margin:8px 6px 0;font-size:26px;line-height:1.15}
+.pc .go{margin:16px 6px 0;font-size:14.5px;font-weight:600;color:var(--green)}
+.pc .go i{font-style:normal;display:inline-block;transition:transform .2s ease}
+.pc:hover .go i{transform:translateX(3px)}
+.pil.paper .pc{background:#fff}
+.pil.paper .pc:hover{background:#FBFBF9}
+@media (max-width:980px){.pcs{grid-template-columns:1fr}.pc .m{aspect-ratio:16/9}}
 </style></head><body>
 <section class="hero lt">
   <div class="wrap">
@@ -421,12 +440,13 @@ cite{display:block;margin-top:24px;font-style:normal;font-size:15px;color:var(--
   </div>
 </section>
 
+<section class="sec pil" id="pillars"><div class="wrap"><h2 class="hl rv">Better visibility makes <span class="dim">everything else possible.</span></h2><div class="pcs rv"><a class="pc" href="https://partners.meetdandy.com/dso-adoption"><div class="m"><img src="https://images.prismic.io/dandy/qHlIH75Ewsdg9aoZ_wow-factor.jpg?auto=format,compress&amp;w=1000" alt="A doctor reviewing a case on a tablet" loading="lazy"></div><span class="eyebrow">Adoption</span><h3>Bring your doctors along.</h3><span class="go">Explore adoption <i>&rarr;</i></span></a><a class="pc" href="https://partners.meetdandy.com/dso-quality"><div class="m"><img src="https://partners.meetdandy.com/event-assets/carousel-lab-floor.jpg" alt="Automated milling machines on the Dandy lab floor" loading="lazy"></div><span class="eyebrow">Quality</span><h3>Deliver consistent outcomes.</h3><span class="go">Explore quality <i>&rarr;</i></span></a><a class="pc" href="https://partners.meetdandy.com/dso-growth"><div class="m"><img src="https://images.prismic.io/dandy/ih0V72CnynSQ5eF0_fusion-dentures-page-hero-image.png?auto=format,compress&amp;w=1000" alt="A Dandy Fusion denture" loading="lazy"></div><span class="eyebrow">Growth</span><h3>Grow the practices you have.</h3><span class="go">Explore growth <i>&rarr;</i></span></a></div></div></section>
+
 <section class="final dk">
   <div class="wrap rv">
     <h2>Know what's happening.<br>Know what to do next.</h2>
     <p>See how Dandy can give your leadership team a clearer view of lab performance.</p>
     <div class="ecta" data-cp-url="https://meetdandy.chilipiper.com/round-robin/enterprise--discovery-call"><input type="email" inputmode="email" autocomplete="email" placeholder="What's your work email?" aria-label="Work email"><button class="btn btn-lime" type="button">Talk to sales</button></div><p class="ecta-msg" role="alert">Enter a valid work email to continue.</p>
-    <nav class="next" aria-label="Other pillars"><a href="https://partners.meetdandy.com/dso-adoption">Adoption <i>&rarr;</i></a><a href="https://partners.meetdandy.com/dso-quality">Quality <i>&rarr;</i></a><a href="https://partners.meetdandy.com/dso-growth">Growth <i>&rarr;</i></a></nav>
   </div>
 </section>
 
