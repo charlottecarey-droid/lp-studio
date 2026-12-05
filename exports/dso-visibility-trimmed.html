@@ -667,6 +667,13 @@ blockquote .dim{color:rgba(0,58,48,.62)}
 .stg span.on{color:var(--green);font-weight:600}
 .stg span:not(:last-child):after{content:"/";margin:0 10px;font-weight:400;color:rgba(10,31,26,.22)}
 @media(max-width:640px){.stg{flex-wrap:nowrap;white-space:nowrap}.stg span,.stg span.done,.stg span.on{font-size:12.5px}.stg span:not(:last-child):after{margin:0 6px}}
+/* drill-down list: no side line, a horizontal rule under the active level */
+@media(min-width:861px){
+  .zrail button,.zrail button[aria-selected=true]{border-left:0;padding:14px 0 16px}
+  .zrail button:after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--lime);transform:scaleX(0);transform-origin:left;transition:transform .45s ease}
+  .zrail button[aria-selected=true]:after{transform:scaleX(1)}
+}
+@media(min-width:861px){.zrail button{transition:color .25s,margin .35s ease}.zrail button[aria-selected=true]{margin-bottom:10px}}
 
 /* other pillars */
 .pcs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:52px}
