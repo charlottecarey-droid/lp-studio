@@ -578,6 +578,17 @@ blockquote .dim{color:rgba(0,58,48,.62)}
 .r-hero .vs-prod h3{font-family:var(--display);font-weight:400}
 .r-hero .vs-prod h3{line-height:1.1;letter-spacing:-.015em}
 @media(min-width:861px){.hs{margin-left:calc((100% - min(1560px,100vw - 112px))/2);margin-right:calc((100% - min(1560px,100vw - 112px))/2)}.r-hero .r-cap{margin-left:calc((100% - min(1560px,100vw - 112px))/2)}}
+/* phone: fewer columns in the hub tables, so nothing scrolls sideways */
+@media(max-width:640px){
+  .vi th.m,.vi td.m,.vi th.m2,.vi td.m2,.vi th.m3,.vi td.m3{display:none}
+  .vi .ddt table{min-width:0;width:100%}
+  .vi table:not(.ord):has(th:nth-child(8)):not(:has(th.tot)) :is(th,td):nth-child(8){display:none}
+  .vi table:has(th.tot):has(th:nth-child(8)) :is(th,td):nth-child(4){display:none}
+  .vi table:has(th.tot):not(:has(th:nth-child(7))) :is(th,td):is(:nth-child(4),:nth-child(5)){display:none}
+  .vi table.ord :is(th,td):nth-child(3){display:none}
+  .vi table:has(th:nth-child(6)):not(:has(th:nth-child(7))):not(.ord):not(:has(th.tot)) :is(th,td):nth-child(6){display:none}
+  .vi table:has(th:nth-child(4)):not(:has(th:nth-child(5))) :is(th,td):nth-child(3){display:none}
+}
 
 /* other pillars */
 .pcs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:52px}
