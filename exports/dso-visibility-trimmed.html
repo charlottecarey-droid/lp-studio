@@ -633,7 +633,7 @@ blockquote .dim{color:rgba(0,58,48,.62)}
     </div>
 
     <div class="hs" id="hub"><div id="vsM0" class="vi" role="group" aria-label="Illustrative view of Dandy Hub and Insights. Figures are examples, not customer data."></div></div>
-    <p class="r-cap"><b>Every tab and row is live.</b> Illustrative view of Dandy Hub and Insights. Figures are examples, not customer data. Features marked Beta may change.<sup>2</sup></p>
+    <p class="r-cap"><b>Every tab and row is live.</b> Illustrative view of Dandy Hub and Insights. Figures are examples, not customer data.<sup>2</sup></p>
   </div>
 </section>
 
@@ -810,7 +810,7 @@ var VSI=(function(){
   var CH='<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
       CAL='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
   var NAV=[['ins','Insights'],['loc','Locations'],['inv','Invoices'],['staff','Staff &amp; Accounts']],
-      TABS=[['o','Orders'],['s','Spend'],['r','Remake rates'],['asr','AI Scan Review','Beta'],['scan','Scanner Utilization','Beta']];
+      TABS=[['o','Orders'],['s','Spend'],['r','Remake rates'],['asr','AI Scan Review'],['scan','Scanner Utilization']];
 
   function nice(m){var p=Math.pow(10,Math.floor(Math.log(m)/Math.LN10)),n=m/p,s=(n<=2?.25:n<=4?.5:n<=8?1:2)*p;return{mx:Math.ceil(m*1.06/s)*s,st:s};}
   function av(D,k,sq){return '<span class="dav'+(sq?' sq':'')+'" style="background:'+AVC[k%AVC.length]+'">'+D.i+'</span>';}
