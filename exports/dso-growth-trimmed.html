@@ -89,9 +89,12 @@ h1,h2,h3,h4{font-family:var(--display);font-weight:400;letter-spacing:-.01em}
 .w3.num b{display:block;margin-bottom:14px;font-family:var(--display);font-weight:400;font-size:clamp(40px,4.2vw,60px);line-height:1;letter-spacing:-.02em;color:var(--green)}
 .w3.num>div{padding-top:28px}
 sup{font-size:.62em;margin-left:2px;opacity:.7}
-.notes{padding:44px 0;background:var(--deep);color:rgba(255,255,255,.6);border-bottom:1px solid rgba(255,255,255,.12)}
-.notes h4{font:600 12px/1 Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.7)}
-.notes ol{margin-top:14px;padding-left:18px;list-style:decimal;font-size:12.5px;line-height:1.6;max-width:70em}
+.notes{padding:6px 0;background:var(--deep);color:rgba(255,255,255,.6);border-bottom:1px solid rgba(255,255,255,.12)}
+.notes details,.notes details:last-child{border:0}
+.notes summary{justify-content:flex-start;gap:10px;padding:16px 0;font:600 12px/1 Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.7)}
+.notes summary::after{font-size:16px;color:rgba(255,255,255,.7)}
+.notes summary:hover{color:#fff}
+.notes ol{margin:0 0 22px;padding-left:18px;list-style:decimal;font-size:12.5px;line-height:1.6;max-width:70em}
 /* levers */
 .lev{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:72px;align-items:center}
 .lv{margin-top:40px}
@@ -433,13 +436,13 @@ footer a:hover{color:#fff}
   </div>
 </section>
 
-<section class="notes"><div class="wrap"><h4>Sources and notes</h4><ol>
+<section class="notes"><div class="wrap"><details><summary>Sources and notes</summary><ol>
 <li>Dental Care Alliance customer results, as reported by the customer.</li>
 <li>Apex Dental Partners customer results. Revenue figures are projected and annualized.</li>
 <li>National Dental Practice-Based Research Network study of 3,750 single-unit crowns.</li>
 <li>Enable Dental projection: about 6,000 denture cases a year at 1.6 fewer appointments per case. Potential production is not profit.</li>
 <li>Calculator benchmarks: ADA Health Policy Institute, average gross billings per general dentist, 2024 ($942,290); lab fees budgeted at 8% of billings. Results are directional estimates, not a guarantee of savings or revenue.</li>
-</ol></div></section>
+</ol></details></div></section>
 <footer><div class="wrap"><a class="logo" href="https://www.meetdandy.com/"><img src="https://app.lpstudio.ai/api/storage/objects/uploads/2b26b0de-79a7-407b-8adb-67f89bca51ba" alt="Dandy" onerror="this.outerHTML='<span>dandy</span>'"></a><nav><a href="https://partners.meetdandy.com/dso-wf1">DSO solutions</a><a href="https://www.meetdandy.com/privacy-policy/">Privacy policy</a><a href="https://www.meetdandy.com/terms-of-use/">Terms of use</a></nav><small>&copy; 2026 Dandy</small></div></footer>
 
 <script>
