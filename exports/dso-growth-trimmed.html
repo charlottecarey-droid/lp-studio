@@ -521,7 +521,18 @@ html:not(.js) .gr-split .bar .a{width:27.2%}html:not(.js) .gr-split .bar .b{widt
 .gr-p .pc::after{content:"%";position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:14px;color:var(--muted);pointer-events:none}
 .gr-p .pc .gr-num{padding-right:26px;height:38px}
 .gr-p>.gr-adv{margin:0 0 16px 30px}
-@media(min-width:901px){.gr-in .scroll{position:static}.gr-calc{align-items:start}.gr-out{position:sticky;top:24px}}
+@media(min-width:981px){.gr-in .scroll{position:static}.gr-calc{align-items:stretch}
+.gr-dtabs{display:grid;grid-template-columns:1fr 1fr;margin:-34px -36px 30px;border-bottom:1px solid var(--line)}
+.gr-dtabs button{padding:20px 12px;font:600 14px Inter,sans-serif;letter-spacing:.02em;color:rgba(0,58,48,.5);background:var(--grey);cursor:pointer;border:0}
+.gr-dtabs button+button{border-left:1px solid var(--line)}
+.gr-dtabs button b{margin-right:10px;font-weight:600}
+.gr-dtabs button[aria-selected=true]{color:var(--green);background:#fff;box-shadow:inset 0 -2px 0 var(--green)}
+.gr-calc[data-view=org] #grStep2,.gr-calc[data-view=res] #grStep2,.gr-calc[data-view=prod] #grStep1,.gr-calc[data-view=prod] .gr-next{display:none}
+.gr-calc #grStep2{margin-top:0;padding-top:0;border-top:0}
+.gr-in .gr-step>h3{display:none}
+.gr-hint{margin-top:0}
+.gr-next{display:inline-flex;margin-top:30px}}
+@media(max-width:980px){.gr-dtabs,.gr-next{display:none}}
 @media(max-width:560px){.gr-p .pair{grid-template-columns:1fr 84px;padding-left:0}.gr-p>.gr-adv{margin-left:0}}
 .gr-conv .more #grCopy,.gr-conv .more a.pp-link{display:none}
 .pp-next{display:flex;gap:28px;justify-content:center;flex-wrap:wrap;margin-top:44px;padding-top:28px;border-top:1px solid rgba(255,255,255,.12);font:500 15px Inter,sans-serif}
@@ -686,14 +697,14 @@ html:not(.js) .gr-split .bar .a{width:27.2%}html:not(.js) .gr-split .bar .b{widt
 
     <div class="gr-mini" aria-hidden="true"><span>Incremental annual opportunity</span><b id="grMini">$0</b></div>
     <div class="gr-ctabs" role="tablist" aria-label="Calculator views" id="grCtabs">
-      <button type="button" role="tab" aria-selected="true" data-v="org">Organization</button>
+      <button type="button" role="tab" aria-selected="true" data-v="org">Doctors</button>
       <button type="button" role="tab" aria-selected="false" data-v="prod">Workflows</button>
       <button type="button" role="tab" aria-selected="false" data-v="res">Results</button>
     </div>
 
     <div class="gr-calc" id="grCalc" data-view="org">
       <div class="gr-in"><div class="scroll" tabindex="0" aria-label="Calculator inputs">
-        <div class="gr-step" id="grStep1">
+        <div class="gr-dtabs" role="tablist" aria-label="Calculator inputs"><button type="button" role="tab" aria-selected="true" data-v="org"><b>01</b>More doctors</button><button type="button" role="tab" aria-selected="false" data-v="prod"><b>02</b>More workflows</button></div><div class="gr-step" id="grStep1">
           <h3><b>01</b>More doctors</h3>
           <div class="gr-f"><label for="cTotal">Doctors in your organization</label><input class="gr-num" type="number" id="cTotal" min="1" max="20000" step="1" inputmode="numeric"></div>
           <div class="gr-f"><label for="cCur">Doctors using Dandy today<small id="cCurP"></small></label><input class="gr-num" type="number" id="cCur" min="0" step="1" inputmode="numeric"><input type="range" id="cCurR" min="0" step="1" aria-label="Doctors using Dandy today"></div>
@@ -705,7 +716,7 @@ html:not(.js) .gr-split .bar .a{width:27.2%}html:not(.js) .gr-split .bar .b{widt
             <div><b id="ablO"></b>remaining doctors</div>
           </div>
         </div>
-        <div class="gr-step" id="grStep2">
+        <button type="button" class="pp-link gr-next" data-go="prod">Next: workflows per doctor <i>→</i></button><div class="gr-step" id="grStep2">
           <h3><b>02</b>More workflows per doctor</h3><p class="gr-hint">Share of Dandy doctors using each product line, today and at target.</p>
           <div id="grProds"></div>
           <details class="gr-adv">
@@ -1245,5 +1256,11 @@ var GR_MODEL=(function(){
   post();
   setTimeout(post,100);
   setTimeout(post,500);
-})();</script></body>
+})();</script><script>(function(){var d=document,calc=d.getElementById('grCalc');if(!calc)return;
+var dt=[].slice.call(d.querySelectorAll('.gr-dtabs button'));
+function go(v){var m=d.querySelector('#grCtabs button[data-v="'+v+'"]');if(m)m.click();else calc.setAttribute('data-view',v);}
+function sync(){var v=calc.getAttribute('data-view');dt.forEach(function(x){x.setAttribute('aria-selected',String(x.getAttribute('data-v')===v||(v==='res'&&x.getAttribute('data-v')==='org')));});}
+dt.forEach(function(b){b.addEventListener('click',function(){go(b.getAttribute('data-v'));});});
+var nx=d.querySelector('.gr-next');if(nx)nx.addEventListener('click',function(){go('prod');});
+new MutationObserver(sync).observe(calc,{attributes:true,attributeFilter:['data-view']});sync();})();</script></body>
 </html>
