@@ -506,6 +506,50 @@ blockquote .dim{color:rgba(0,58,48,.62)}
 @media (max-width:640px){.port dl{grid-template-columns:1fr;gap:0;border-top:1px solid var(--line)}.port dl div{padding:16px 0;border-bottom:1px solid var(--line)}}
 #products .hl .dim{display:block}
 
+/* follow a crown: instrument console on tan */
+.trail{position:relative;margin-top:56px;padding:0 36px 36px;background:var(--night);color:#fff}
+.trail::before,.trail::after{content:"";position:absolute;width:18px;height:18px;border:1px solid var(--green);pointer-events:none}
+.trail::before{top:-7px;left:-7px;border-right:0;border-bottom:0}
+.trail::after{bottom:-7px;right:-7px;border-left:0;border-top:0}
+.rail{border-top:0;gap:0}
+.rail button{padding:26px 12px 22px 0;color:rgba(255,255,255,.42);font-size:15px}
+.rail button i{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;color:rgba(255,255,255,.4)}
+.rail button::before{top:auto;bottom:0;left:0;right:0;height:1px;background:rgba(255,255,255,.18);transform:none}
+.rail button::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--lime);transform:scaleX(0);transform-origin:left;box-shadow:0 0 12px rgba(199,231,56,.6)}
+.rail button.done::after{transform:none;box-shadow:none;background:rgba(199,231,56,.45)}
+.rail button[aria-selected=true]{color:#fff}
+.rail button[aria-selected=true] i{color:var(--lime)}
+.rail button[aria-selected=true]::after{transform:none}
+.trail.auto .rail button[aria-selected=true]::after{animation:fill 6.5s linear both}
+@keyframes fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.rail button:hover{color:#fff}
+.rail button:focus-visible{outline-color:var(--lime)}
+.stage{margin-top:32px;gap:48px}
+.simg.frame{border-radius:0;aspect-ratio:3/2;overflow:hidden;border:1px solid rgba(255,255,255,.18);background:#000}
+.simg.frame::before,.simg.frame::after{z-index:5}
+.simg .grid{position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px) 0 0/100% 25%,linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px) 0 0/16.666% 100%;mix-blend-mode:screen}
+.simg .grid::after{content:"";position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;background:linear-gradient(var(--lime),var(--lime)) 50% 50%/100% 1px no-repeat,linear-gradient(var(--lime),var(--lime)) 50% 50%/1px 100% no-repeat;opacity:.75}
+.simg .sweep{position:absolute;left:0;right:0;top:0;z-index:3;height:2px;background:linear-gradient(90deg,transparent,var(--lime),transparent);box-shadow:0 0 22px 3px rgba(199,231,56,.5);opacity:0;pointer-events:none}
+.simg.run .sweep{animation:swp 1.3s cubic-bezier(.4,0,.2,1) both}
+@keyframes swp{0%{top:0;opacity:0}10%{opacity:1}90%{opacity:1}100%{top:100%;opacity:0}}
+.simg::selection{background:none}
+.hud{position:absolute;z-index:4;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#fff}
+.hud.tl{left:14px;top:14px;padding:6px 9px;background:rgba(11,21,18,.7);color:var(--lime)}
+.hud.tr{right:14px;top:14px;padding:6px 9px;background:rgba(11,21,18,.7);color:rgba(255,255,255,.8)}
+.hud.tr::before{content:"";display:inline-block;width:6px;height:6px;margin-right:8px;border-radius:50%;background:var(--lime);animation:blink 2.4s ease-in-out infinite}
+@keyframes blink{50%{opacity:.25}}
+.hud.rd{left:0;right:0;bottom:0;padding:60px 16px 14px;background:linear-gradient(180deg,rgba(11,21,18,0),rgba(11,21,18,.9))}
+.hud.rd b{display:block;font-family:var(--display);font-weight:400;font-size:clamp(34px,3.6vw,52px);line-height:1;letter-spacing:-.02em;text-transform:none;color:#fff}
+.hud.rd em{display:block;margin-top:6px;font-style:normal;color:rgba(255,255,255,.78)}
+.stxt small{color:#C9B994}
+.stxt p{color:rgba(255,255,255,.78)}
+.stxt dl,.stxt dl div{border-color:rgba(255,255,255,.16)}
+.stxt dt{color:#C9B994;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px}
+.stxt dd{color:rgba(255,255,255,.9)}
+@media (max-width:980px){.trail{padding:0 22px 26px;margin-left:-8px;margin-right:-8px}.rail{margin:0 -22px;padding:0 22px}.rail button{padding-right:22px}}
+@media (max-width:640px){.hud.tr{display:none}.hud.rd b{font-size:32px}}
+@media (prefers-reduced-motion:reduce){.simg.run .sweep,.hud.tr::before,.trail.auto .rail button[aria-selected=true]::after{animation:none}}
+
 /* other pillars */
 .pcs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:52px}
 .pc{display:flex;flex-direction:column;padding:16px 16px 26px;border-radius:var(--r);background:var(--paper);transition:background .25s ease}
@@ -574,21 +618,24 @@ blockquote .dim{color:rgba(0,58,48,.62)}
         <button role="tab" aria-selected="false"><i>06</i>Inspect</button>
       </div>
       <div class="stage">
-        <div class="simg">
+        <div class="simg frame">
           <img class="on" src="https://partners.meetdandy.com/event-assets/carousel-ai-scan.jpg" alt="A crown preparation scan with an area flagged by AI Scan Review">
           <img src="https://images.prismic.io/dandy/DodfWfsYpztyOCV6_dandy-live-communication-2-column.png?auto=format,compress&amp;w=1400" alt="A clinician scanning a patient while a Dandy technician sends guidance" loading="lazy">
           <img src="https://images.prismic.io/dandy/1LCfYbqSj8HN9Wib_Dandy-Dental-Lab.jpg?auto=format,compress&amp;w=1400" alt="A Dandy technician examining a restoration" loading="lazy">
           <img src="https://images.prismic.io/dandy/Tbndp8-Naanfc_nl_DandyLab-0286.jpg?auto=format,compress&amp;w=1400" alt="A milling machine cutting a restoration from a zirconia disc" loading="lazy">
           <img src="https://images.prismic.io/dandy/pFGIMr8YrGFEFcGx_Standalone-Hero_Anterior.jpg?auto=format,compress&amp;w=1400" alt="A finished zirconia crown with Polychromatic Shade" loading="lazy">
           <img src="https://images.prismic.io/dandy/fa6QvT8fSLfWuguk_Dandy-Dental-Lab-140-1.jpg?auto=format,compress&amp;w=1400" alt="A crown held in an inspection fixture" loading="lazy">
+          <span class="grid" aria-hidden="true"></span><span class="sweep" aria-hidden="true"></span>
+          <span class="hud tl" id="hudS">Stage 01 / 06</span><span class="hud tr">Dandy lab</span>
+          <span class="hud rd"><b id="hudM">3 checks</b><em id="hudL">run while the patient is in the chair</em></span>
         </div>
         <div class="stxt">
-          <article class="on"><small>At the chair</small><h3>Find issues while the patient is still there.</h3><p>AI Scan Review checks a crown preparation and flags undercuts, margin obstructions and clearance issues before the patient leaves.</p><dl><div><dt>AI</dt><dd>Highlights the area of concern.</dd></div><div><dt>People</dt><dd>The doctor decides whether to re-scan.</dd></div></dl></article>
-          <article><small>At the chair</small><h3>A lab technician in the operatory, within a minute.</h3><p>A doctor can reach a Dandy technician by chat, text or video in about 60 seconds and have the scan reviewed.</p><dl><div><dt>People</dt><dd>Technicians and former clinicians averaging 20+ years.</dd></div><div><dt>Result</dt><dd>Fixed in the appointment, not at a second visit.</dd></div></dl></article>
-          <article><small>Dandy lab</small><h3>Designed to each doctor&rsquo;s preferences.</h3><p>Dandy&rsquo;s AI design engine proposes anatomy matched to the patient. Each doctor&rsquo;s preferences are saved and carry from case to case.</p><dl><div><dt>AI</dt><dd>Proposes the restoration&rsquo;s form.</dd></div><div><dt>People</dt><dd>Designers work to the prescription.</dd></div></dl></article>
-          <article><small>Utah lab</small><h3>Milled to within tens of microns.</h3><p>Five-axis mills in a climate-controlled room cut zirconia to the design.</p><dl><div><dt>Automated</dt><dd>Milling and material handling.</dd></div><div><dt>People</dt><dd>Technicians calibrate the mills weekly.</dd></div></dl></article>
-          <article><small>Utah lab</small><h3>Color applied by a robot, the same way each time.</h3><p>Polychromatic Shade&trade; is Dandy&rsquo;s patented robotic stain and glaze process for zirconia crowns.</p><dl><div><dt>Automated</dt><dd>Robotic color application.</dd></div><div><dt>Result</dt><dd>Consistent shade from crown to crown.</dd></div></dl></article>
-          <article><small>Utah lab</small><h3>Checked against the original scan.</h3><p>Computer vision images each crown from every angle. A crown that is 100 microns or more off is remade before it ships.<sup>2</sup></p><dl><div><dt>AI</dt><dd>3D imaging against the design.</dd></div><div><dt>People</dt><dd>Technicians inspect the finished crown.</dd></div></dl></article>
+          <article class="on" data-m="3 checks" data-l="run while the patient is in the chair"><small>At the chair</small><h3>Find issues while the patient is still there.</h3><p>AI Scan Review checks a crown preparation and flags undercuts, margin obstructions and clearance issues before the patient leaves.</p><dl><div><dt>AI</dt><dd>Highlights the area of concern.</dd></div><div><dt>People</dt><dd>The doctor decides whether to re-scan.</dd></div></dl></article>
+          <article data-m="60 sec" data-l="to reach a lab technician"><small>At the chair</small><h3>A lab technician in the operatory, within a minute.</h3><p>A doctor can reach a Dandy technician by chat, text or video in about 60 seconds and have the scan reviewed.</p><dl><div><dt>People</dt><dd>Technicians and former clinicians averaging 20+ years.</dd></div><div><dt>Result</dt><dd>Fixed in the appointment, not at a second visit.</dd></div></dl></article>
+          <article data-m="3D" data-l="preview before anything is made"><small>Dandy lab</small><h3>Designed to each doctor&rsquo;s preferences.</h3><p>Dandy&rsquo;s AI design engine proposes anatomy matched to the patient. Each doctor&rsquo;s preferences are saved and carry from case to case.</p><dl><div><dt>AI</dt><dd>Proposes the restoration&rsquo;s form.</dd></div><div><dt>People</dt><dd>Designers work to the prescription.</dd></div></dl></article>
+          <article data-m="5-axis" data-l="mills, calibrated weekly"><small>Utah lab</small><h3>Milled to within tens of microns.</h3><p>Five-axis mills in a climate-controlled room cut zirconia to the design.</p><dl><div><dt>Automated</dt><dd>Milling and material handling.</dd></div><div><dt>People</dt><dd>Technicians calibrate the mills weekly.</dd></div></dl></article>
+          <article data-m="Patented" data-l="robotic stain and glaze"><small>Utah lab</small><h3>Color applied by a robot, the same way each time.</h3><p>Polychromatic Shade&trade; is Dandy&rsquo;s patented robotic stain and glaze process for zirconia crowns.</p><dl><div><dt>Automated</dt><dd>Robotic color application.</dd></div><div><dt>Result</dt><dd>Consistent shade from crown to crown.</dd></div></dl></article>
+          <article data-m="100 &micro;m" data-l="off the scan and it is remade"><small>Utah lab</small><h3>Checked against the original scan.</h3><p>Computer vision images each crown from every angle. A crown that is 100 microns or more off is remade before it ships.<sup>2</sup></p><dl><div><dt>AI</dt><dd>3D imaging against the design.</dd></div><div><dt>People</dt><dd>Technicians inspect the finished crown.</dd></div></dl></article>
         </div>
       </div>
     </div>
@@ -712,17 +759,22 @@ blockquote .dim{color:rgba(0,58,48,.62)}
     tabs.forEach(function(b,k){b.addEventListener('click',function(){pick(k);});
       b.addEventListener('keydown',function(e){if(e.key==='ArrowDown'||e.key==='ArrowRight'){e.preventDefault();pick(k+1,true);}if(e.key==='ArrowUp'||e.key==='ArrowLeft'){e.preventDefault();pick(k-1,true);}});});
   })();
-  /* follow a crown: six stages */
+  /* follow a crown: six stages, touring slowly until someone takes over */
   (function(){
     var t=$('trail');if(!t)return;
-    var tabs=[].slice.call(t.querySelectorAll('.rail button')),im=[].slice.call(t.querySelectorAll('.simg img')),ar=[].slice.call(t.querySelectorAll('.stxt article'));
-    function pick(n,focus){n=(n+tabs.length)%tabs.length;tabs.forEach(function(b,k){var on=k===n;b.setAttribute('aria-selected',on?'true':'false');b.tabIndex=on?0:-1;});
+    var tabs=[].slice.call(t.querySelectorAll('.rail button')),box=t.querySelector('.simg'),im=[].slice.call(box.querySelectorAll('img')),ar=[].slice.call(t.querySelectorAll('.stxt article')),cur=0,timer=null,inView=false;
+    function pick(n,focus){n=(n+tabs.length)%tabs.length;cur=n;tabs.forEach(function(b,k){var on=k===n;b.setAttribute('aria-selected',on?'true':'false');b.tabIndex=on?0:-1;b.classList.toggle('done',k<n);});
       im.forEach(function(x,k){x.classList.toggle('on',k===n);});ar.forEach(function(x,k){x.classList.toggle('on',k===n);});
+      $('hudS').textContent='Stage 0'+(n+1)+' / 0'+tabs.length;$('hudM').innerHTML=ar[n].getAttribute('data-m');$('hudL').textContent=ar[n].getAttribute('data-l');
+      box.classList.remove('run');void box.offsetWidth;box.classList.add('run');
       if(focus){tabs[n].focus();}try{var r=t.querySelector('.rail');if(r.scrollWidth>r.clientWidth){r.scrollTo({left:tabs[n].offsetLeft-r.offsetLeft-22,behavior:'smooth'});}}catch(_){}}
-    tabs.forEach(function(b,k){b.addEventListener('click',function(){pick(k);});b.addEventListener('keydown',function(e){if(e.key==='ArrowRight'){e.preventDefault();pick(k+1,true);}if(e.key==='ArrowLeft'){e.preventDefault();pick(k-1,true);}});});
+    function stop(){if(timer){clearInterval(timer);timer=null;}t.classList.remove('auto');}
+    function start(){if(timer||reduce)return;t.classList.add('auto');pick(cur);timer=setInterval(function(){pick(cur+1);},6500);}
+    var taken=false;function take(){taken=true;stop();}
+    tabs.forEach(function(b,k){b.addEventListener('click',function(){take();pick(k);});b.addEventListener('keydown',function(e){if(e.key==='ArrowRight'){e.preventDefault();take();pick(k+1,true);}if(e.key==='ArrowLeft'){e.preventDefault();take();pick(k-1,true);}});});
     pick(0);
+    if('IntersectionObserver' in window){new IntersectionObserver(function(en){inView=en[0].isIntersecting;if(inView&&!taken){start();}else{stop();}},{threshold:.35}).observe(t);}
   })();
-
   var embedded=window.parent&&window.parent!==window;
   function openCp(url,email){if(embedded){try{window.parent.postMessage({__lpOpenCta:{mode:'chilipiper',email:email||'',url:url}},'*');return true;}catch(_){}}return false;}
   [].forEach.call(d.querySelectorAll('a[data-cp]'),function(a){a.addEventListener('click',function(e){if(openCp(a.href,'')){e.preventDefault();}});});
