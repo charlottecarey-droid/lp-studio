@@ -590,6 +590,19 @@ blockquote .dim{color:rgba(0,58,48,.62)}
   .vi table:has(th:nth-child(4)):not(:has(th:nth-child(5))) :is(th,td):nth-child(3){display:none}
 }
 
+/* hub: Regions view */
+.vi .rgk{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:14px 0 16px}
+.vi .rgk>div{padding:12px 14px;border:1px solid #ECECE7;border-radius:8px;background:#fff}
+.vi .rgk small{display:block;font-size:11px;color:#56615c}
+.vi .rgk b{display:inline-block;margin:6px 8px 0 0;font-size:20px;font-weight:600;color:#14231d}
+.vi .pl{display:inline-block;padding:3px 8px;border-radius:999px;background:#F1F1ED;font-size:10.5px;font-weight:600;color:#56615c;white-space:nowrap}
+.vi .pl.ok{background:#E3F3EC;color:#0E7C5B}.vi .pl.warn{background:#FBEBD3;color:#8a5208}
+.vi .rb{display:inline-block;width:64px;height:6px;margin-right:8px;border-radius:3px;background:#ECECE7;vertical-align:middle;overflow:hidden}
+.vi .rb i{display:block;height:100%;border-radius:3px;background:#003A30;animation:viGrow .8s ease both;transform-origin:0 50%}
+.vi .rb i.w{background:#D98A1F}
+.vi .dsub{margin-top:4px;font-size:12px;color:#56615c}
+@media(max-width:640px){.vi .rgk{grid-template-columns:1fr 1fr}.vi .rb{width:34px}}
+
 /* other pillars */
 .pcs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:52px}
 .pc{display:flex;flex-direction:column;padding:16px 16px 26px;border-radius:var(--r);background:var(--paper);transition:background .25s ease}
@@ -809,7 +822,8 @@ var VSI=(function(){
   var OM=['Priya Shah','Luis Ortega','Hannah Cole','Grace Kim','Omar Haddad'],AVC=['#5DB98B','#9B6BDB','#4C8BD8','#E2A23B','#3FAE9E','#7DB84A'];
   var CH='<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
       CAL='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
-  var NAV=[['ins','Insights'],['loc','Locations'],['inv','Invoices'],['staff','Staff &amp; Accounts']],
+  var REG=[{n:'Northeast',d:'Grace Kim',l:[0,1]},{n:'Southeast',d:'Omar Haddad',l:[2,3]},{n:'Midwest',d:'Elena Ruiz',l:[4]}];
+  var NAV=[['ins','Insights'],['reg','Regions'],['loc','Locations'],['inv','Invoices'],['staff','Staff &amp; Accounts']],
       TABS=[['o','Orders'],['s','Spend'],['r','Remake rates'],['asr','AI Scan Review'],['scan','Scanner Utilization']];
 
   function nice(m){var p=Math.pow(10,Math.floor(Math.log(m)/Math.LN10)),n=m/p,s=(n<=2?.25:n<=4?.5:n<=8?1:2)*p;return{mx:Math.ceil(m*1.06/s)*s,st:s};}
@@ -817,7 +831,7 @@ var VSI=(function(){
 
   function mount(el,o){
     o=o||{};
-    var st={nav:'ins',tab:'o',iv:'m',ct:'bar',loc:-1,drill:null,det:null,note:''},k;
+    var st={nav:'ins',tab:'o',iv:'m',ct:'bar',loc:-1,drill:null,det:null,rg:null,note:''},k;
     for(k in (o.state||{}))st[k]=o.state[k];
     /* months:12 gives this screen a full year on wide screens (the hero); phones and the default use the last six months plus the current one */
     var B=-1,NMo,lMS,ALLM,lORD,lSPD,lMIX,lRT,lRM,lstart,rng,TO,TS,TR;
@@ -833,7 +847,7 @@ var VSI=(function(){
     el.setAttribute('aria-label',o.label||'Illustrative view of Dandy Hub and Insights. Figures are examples, not customer data.');
     el.innerHTML='<div class="vi-win"><div class="vi-bar" aria-hidden="true"><span class="tl"><i></i><i></i><i></i></span><span class="url">Dandy Hub</span><span></span></div>'
       +'<div class="vi-nav">'+NAV.map(function(n){return '<button type="button" data-nav="'+n[0]+'" data-f="n-'+n[0]+'">'+n[1]+'</button>';}).join('')
-      +'<span class="rg" aria-hidden="true">Regions</span><small>Example DSO</small><span class="fb" aria-hidden="true">Submit feedback</span></div>'
+      +'<small>Example DSO</small><span class="fb" aria-hidden="true">Submit feedback</span></div>'
       +'<div class="vi-body" tabindex="-1"></div></div><span class="vi-cur" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 3l14 8.5-6.2 1.3 3.6 6.6-2.6 1.4-3.6-6.7L5 19z" fill="#14231d" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg></span>';
     var body=el.querySelector('.vi-body'),cur=el.querySelector('.vi-cur');
 
@@ -919,6 +933,19 @@ var VSI=(function(){
         +'<div class="ddt"><table class="ord"><thead><tr><th class="m2">Date</th><th>Doctor</th><th>Description</th><th>Status</th><th class="m">Items</th><th>Total</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
     }
     function head(t,sub){return '<div class="vi-top"><div><h4>'+t+'</h4>'+(sub?'<p class="sub">'+sub+'</p>':'')+'</div></div>';}
+    function lrate(i){var a=0,b=0,ta=0,tb=0;DOCS.forEach(function(D){ta+=D.t*D.o;tb+=D.o;if(D.l===i){a+=D.t*D.o;b+=D.o;}});return TR*(a/b)/(ta/tb);}
+    function rstat(R){var w=0,a=0,nd=0;R.l.forEach(function(i){w+=LOC[i].w;a+=lrate(i)*LOC[i].w;nd+=DOCS.filter(function(D){return D.l===i;}).length;});return{w:w,r:a/w,nd:nd};}
+    function rpill(r){return r>TR*1.1?'<span class="pl warn">Above org average</span>':r<TR*.9?'<span class="pl ok">Below org average</span>':'<span class="pl">In line</span>';}
+    function regions(){
+      if(st.det)return '<div class="vi-card dr solo">'+detail()+'</div>';
+      if(st.rg!==null){var R=REG[st.rg],S=rstat(R);
+        return '<div class="vi-card dr solo"><div class="dd2"><div class="ddh"><div><h5><button type="button" class="back" data-act="rback" data-f="back" aria-label="Back to regions">&larr;</button>'+R.n+' region</h5><p class="dsub">Regional director: '+R.d+' &bull; '+R.l.length+' location'+(R.l.length>1?'s':'')+' &bull; '+S.nd+' doctors</p></div></div>'
+          +'<div class="rgk"><div><small>Orders</small><b>'+int(TO*S.w)+'</b></div><div><small>Lab spend</small><b>$'+f1(TS*S.w)+'k</b></div><div><small>Remake rate</small><b>'+f1(S.r)+'%</b>'+rpill(S.r)+'</div><div><small>Organization remake rate</small><b>'+f1(TR)+'%</b></div></div>'
+          +'<div class="ddt"><table><thead><tr><th>Location</th><th class="m2">Doctors</th><th>Orders</th><th class="m">Lab spend</th><th>Remake rate</th><th></th></tr></thead><tbody>'
+          +R.l.map(function(i,k){var L=LOC[i],r=lrate(i);return '<tr data-locrow="'+i+'" data-f="loc-'+i+'" tabindex="0" role="button" aria-label="Open '+L.n+'" style="--d:'+k*55+'ms"><td><b class="nm">'+L.n+'</b></td><td class="m2">'+DOCS.filter(function(D){return D.l===i;}).length+'</td><td>'+int(TO*L.w)+'</td><td class="m">$'+f1(TS*L.w)+'k</td><td><span class="rb"><i style="width:'+Math.min(100,r/6*100).toFixed(0)+'%" class="'+(r>TR*1.1?'w':'')+'"></i></span>'+f1(r)+'%</td><td class="lk">View orders &rarr;</td></tr>';}).join('')+'</tbody></table></div></div></div>';}
+      return head('Regions','Compare regions, then open one to see its locations and doctors')+'<div class="vi-card dr"><div class="ddt flat"><table><thead><tr><th>Region</th><th class="m">Regional director</th><th class="m2">Locations</th><th>Orders</th><th class="m">Lab spend</th><th>Remake rate</th><th class="m">vs. organization</th><th></th></tr></thead><tbody>'
+        +REG.map(function(R,i){var S=rstat(R);return '<tr data-reg="'+i+'" data-f="reg-'+i+'" tabindex="0" role="button" aria-label="Open '+R.n+' region" style="--d:'+i*55+'ms"><td><b class="nm">'+R.n+'</b></td><td class="m">'+R.d+'</td><td class="m2">'+R.l.length+'</td><td>'+int(TO*S.w)+'</td><td class="m">$'+f1(TS*S.w)+'k</td><td><span class="rb"><i style="width:'+Math.min(100,S.r/6*100).toFixed(0)+'%" class="'+(S.r>TR*1.1?'w':'')+'"></i></span>'+f1(S.r)+'%</td><td class="m">'+rpill(S.r)+'</td><td class="lk">View region &rarr;</td></tr>';}).join('')+'</tbody></table></div></div>';
+    }
     function locations(){
       if(st.det)return '<div class="vi-card dr solo">'+detail()+'</div>';
       return head('Locations','Open a location to see its orders, invoices and staff')+'<div class="vi-card dr"><div class="ddt flat"><table><thead><tr><th>Location</th><th class="m2">Doctors</th><th class="m">Staff members</th><th>Orders</th><th>Lab spend</th><th></th></tr></thead><tbody>'
@@ -942,7 +969,7 @@ var VSI=(function(){
       nr=(lastW||900)<640;el.classList.toggle('nr',nr);range(o.months===12&&!nr?5:0);el.classList.toggle('md',(lastW||900)<880);
       [].forEach.call(el.querySelectorAll('[data-nav]'),function(b){b.setAttribute('aria-pressed',b.getAttribute('data-nav')===st.nav);});
       body.style.minHeight='';
-      body.innerHTML=st.nav==='inv'?invoices():st.nav==='loc'?locations():st.nav==='staff'?staff():insights();
+      body.innerHTML=st.nav==='reg'?regions():st.nav==='inv'?invoices():st.nav==='loc'?locations():st.nav==='staff'?staff():insights();
       if(w){maxH=Math.max(maxH,body.offsetHeight);body.style.minHeight=maxH+'px';}
       if(had){var f=fk&&el.querySelector('[data-f="'+fk+'"]');try{(f||el.querySelector('[data-f="back"]')||body).focus({preventScroll:true});}catch(_){}}
     }
@@ -950,8 +977,9 @@ var VSI=(function(){
     function view(){return st.nav!=='ins'?st.nav+(st.det?'-orders':''):st.det?'remakes-orders':st.drill?'remakes-by-doctor':st.tab;}
 
     el.addEventListener('click',function(e){
-      var t=e.target.closest('[data-nav],[data-t],[data-iv],[data-ct],[data-act],[data-doc],[data-locrow]');if(!t||!el.contains(t))return;var a;
-      if(t.hasAttribute('data-nav'))set({nav:t.getAttribute('data-nav')});
+      var t=e.target.closest('[data-nav],[data-t],[data-iv],[data-ct],[data-act],[data-doc],[data-locrow],[data-reg]');if(!t||!el.contains(t))return;var a;
+      if(t.hasAttribute('data-nav'))set({nav:t.getAttribute('data-nav'),rg:null});
+      else if(t.hasAttribute('data-reg'))set({rg:+t.getAttribute('data-reg')});
       else if(t.hasAttribute('data-t'))set({tab:t.getAttribute('data-t')});
       else if(t.hasAttribute('data-iv'))set({iv:t.getAttribute('data-iv')});
       else if(t.hasAttribute('data-ct'))set({ct:t.getAttribute('data-ct')});
@@ -959,6 +987,7 @@ var VSI=(function(){
       else if(t.hasAttribute('data-locrow'))set({det:{l:+t.getAttribute('data-locrow'),k:-1,from:'loc'}});
       else{a=t.getAttribute('data-act');
         if(a==='alert')set({drill:'docs'});
+        else if(a==='rback')set({rg:null});
         else if(a==='x'){dismissed=true;set({});}
         else if(a==='back')set(st.det&&st.det.from==='docs'?{drill:'docs'}:{});
         else set({note:a==='pay'?'Payments are made in Dandy Hub. This view is illustrative.':'Invoices download from Dandy Hub. This view is illustrative.'});}
@@ -1004,7 +1033,7 @@ var VSI=(function(){
   function each(q,f){[].forEach.call(d.querySelectorAll(q),f);}
 
   /* ---- hero: the drawn Dandy Hub screen (VSI). A pointer walks through it until someone takes over ---- */
-  VSI($('vsM0'),{state:{nav:'ins',tab:'o'},months:12,story:[{set:{nav:'ins',tab:'o'},w:2600},{s:'[data-t="s"]',w:2800},{s:'[data-t="r"]',w:3000},{s:'[data-act="alert"]',w:3200},{s:'tr[data-doc="0"]',w:4600}]});
+  VSI($('vsM0'),{state:{nav:'ins',tab:'o'},months:12,story:[{set:{nav:'ins',tab:'o'},w:2600},{s:'[data-t="s"]',w:2800},{s:'[data-t="r"]',w:3000},{s:'[data-act="alert"]',w:3200},{s:'tr[data-doc="0"]',w:4600},{s:'[data-nav="reg"]',w:3000},{s:'tr[data-reg="0"]',w:4200}]});
 
   /* ---- bento: SLA stages + benchmark toggle ---- */
   (function(){var s=$('stg').children,k=0;s[0].className='on';setInterval(function(){k=(k+1)%s.length;for(var i=0;i<s.length;i++)s[i].className=i<k?'done':i===k?'on':'';},1600);})();
