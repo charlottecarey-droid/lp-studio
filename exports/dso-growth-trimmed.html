@@ -40,8 +40,8 @@ h1,h2,h3,h4{font-family:var(--display);font-weight:400;letter-spacing:-.01em}
 .chev i:nth-child(6){--t:59%;background:#00241e}
 .hf{position:absolute;inset:0;overflow:hidden;pointer-events:none;background:radial-gradient(90% 120% at 100% 0%,#0a4a3b 0%,rgba(0,36,30,0) 60%)}
 .hf svg{position:absolute;right:0;top:0;height:100%;width:auto;min-width:100%}
-.hf circle{transform-box:fill-box;transform-origin:center;animation:hfin .9s cubic-bezier(.2,.7,.2,1) both}
-@keyframes hfin{from{opacity:0;transform:scale(.3)}to{opacity:var(--o,1);transform:none}}
+.hf circle{transform-box:fill-box;transform-origin:center;animation:hfin 2.4s cubic-bezier(.22,.61,.36,1) both}
+@keyframes hfin{from{opacity:0;transform:scale(.72)}to{opacity:var(--o,1);transform:none}}
 .hero .wrap{position:relative;z-index:2}
 .nav{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:20px 0}
 .logo img{height:22px;width:auto}
@@ -491,12 +491,12 @@ var GROWTH_TEASER=(function(){
   function v(id){var x=parseFloat($(id).value);return isNaN(x)?0:x;}
   /* hero field: an abstract version of the adoption grid. Columns are doctors, height is workflows in use; it fills in as it moves right. */
   (function(){
-    var W=1440,H=900,S=48,R=10,cols=Math.ceil(W/S)+1,rows=Math.ceil(H/S),base=4,o='';
+    var W=1440,H=900,S=48,R=8,cols=Math.ceil(W/S)+1,rows=Math.ceil(H/S),base=4,o='';
     for(var c=0;c<cols;c++){var t=c/(cols-1),x=W-(cols-1-c)*S-S/2,lit=Math.round((rows-base-2)*(.08+.92*Math.pow(Math.max(0,(t-.44)/.56),1.35)));
       var fx=Math.max(0,Math.min(1,(x-600)/300));if(fx<=0)continue;
       for(var r=base;r<rows;r++){var n=r-base,k=n/Math.max(1,lit),on=n<lit;
-        var fill=!on?'#ffffff':k<.4?'#12705a':k<.76?'#5fb39a':'#C7E738',op=(on?1:.06)*fx;
-        o+='<circle cx="'+x+'" cy="'+(H-r*S-S/2)+'" r="'+(on?R:R-3)+'" fill="'+fill+'" style="--o:'+op.toFixed(3)+';opacity:'+op.toFixed(3)+';animation-delay:'+(on?Math.round(150+(c-10)*30+n*26):0)+'ms"/>';}}
+        var fill=!on?'#ffffff':k<.45?'#0f6450':k<.84?'#4fa58c':'#C7E738',op=(on?(k<.45?.9:k<.84?.8:.92):.05)*fx;
+        o+='<circle cx="'+x+'" cy="'+(H-r*S-S/2)+'" r="'+(on?R:R-2.5)+'" fill="'+fill+'" style="--o:'+op.toFixed(3)+';opacity:'+op.toFixed(3)+';animation-delay:'+(on?Math.round(300+(c-12)*85+n*60):0)+'ms"/>';}}
     $('hfield').innerHTML='<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="xMaxYMid slice" xmlns="http://www.w3.org/2000/svg">'+o+'</svg>';
   })();
   /* adoption grid: 16 doctors x 4 workflows, three phases. Loops; hovering a step or a lever holds it. */
