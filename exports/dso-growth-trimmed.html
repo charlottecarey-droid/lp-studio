@@ -47,7 +47,25 @@ h1,h2,h3,h4{font-family:var(--display);font-weight:400;letter-spacing:-.01em}
 .nl a{font-size:15px;font-weight:500;color:rgba(255,255,255,.78);transition:color .15s ease}
 .nl a:hover{color:var(--lime)}
 .nl a[aria-current]{color:#fff;box-shadow:0 2px 0 var(--lime);padding-bottom:4px}
+.hgrid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:56px;align-items:center}
 .hin{padding:104px 0 112px;max-width:760px}
+.hc{padding:30px;border-radius:var(--r);background:#fff;color:var(--ink);box-shadow:0 40px 90px -30px rgba(0,12,9,.75)}
+.hcl{display:block;font-size:14px;color:var(--mute)}
+.hcb{display:block;margin-top:8px;font-family:var(--display);font-weight:400;font-size:42px;line-height:1;letter-spacing:-.02em;color:var(--green);white-space:nowrap}
+.hc .bar{margin-top:20px}
+.hc #hb1,.hc .d1{background:var(--green)}.hc #hb2,.hc .d2{background:#8fc7b3}
+.hsp{margin-top:12px}
+.hsp>div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:14.5px}
+.hsp dt i{display:inline-block;width:9px;height:9px;margin-right:9px;border-radius:50%}
+.hsp dd{font-weight:600}
+.hci{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px;padding-top:20px;border-top:1px solid var(--line)}
+.hci label{font-size:13.5px;font-weight:500}
+.hci input{display:block;width:100%;height:48px;margin-top:6px;padding:0 12px;border:0;border-radius:10px;background:var(--paper);font:400 17px/1 Inter,sans-serif;color:var(--ink);-moz-appearance:textfield}
+.hci input::-webkit-outer-spin-button,.hci input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.hci input:focus{outline:0;box-shadow:inset 0 0 0 2px var(--green)}
+.hcm{display:block;margin-top:18px;font-size:13.5px;white-space:nowrap;font-weight:600;color:var(--green)}
+.hcm:hover{text-decoration:underline}
+.hcm i{font-style:normal}
 .hero h1{font-size:clamp(46px,6.2vw,92px);line-height:1;letter-spacing:-.025em}
 .hero .sub{margin:26px 0 36px;max-width:27em;font-size:20px;line-height:1.45;color:rgba(255,255,255,.86)}
 .hst{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid rgba(255,255,255,.22)}
@@ -190,11 +208,14 @@ footer .logo span{font-size:22px}
 footer nav{display:flex;gap:26px;flex-wrap:wrap;margin-right:auto}
 footer a:hover{color:#fff}
 
+@media (max-width:1180px){.hgrid{grid-template-columns:minmax(0,1fr) 350px;gap:32px}.hcb{font-size:36px}}
 @media (max-width:980px){
   .sec{padding:80px 0}
   .wrap{padding:0 22px}
   .nl{display:none}
   .chev{--s:62%}
+  .hgrid{display:block}
+  .hc{display:none}
   .hin{padding:64px 0 72px}
   .hst{grid-template-columns:1fr 1fr}
   .hst>div{padding:22px 20px 26px}
@@ -243,11 +264,24 @@ footer a:hover{color:#fff}
       </nav>
       <a class="btn btn-lime" href="https://meetdandy.chilipiper.com/round-robin/enterprise--discovery-call" target="_blank" rel="noopener" data-cp>Talk to sales</a>
     </div>
+    <div class="hgrid">
     <div class="hin">
       <span class="eyebrow">Dandy for DSOs &middot; Growth</span>
       <h1>Grow the practices<br>you already own.</h1>
       <p class="sub">Same-store growth comes from two places: more of your doctors on one lab partner, and more workflows per doctor.</p>
       <a class="btn btn-lime" href="#calculator">Calculate your opportunity</a>
+    </div>
+      <form class="hc" id="hf" onsubmit="return false" novalidate aria-label="Quick estimate">
+        <span class="hcl">Estimated annual opportunity</span>
+        <b class="hcb" id="hR">&nbsp;</b>
+        <div class="bar" aria-hidden="true"><i id="hb1"></i><i id="hb2"></i></div>
+        <dl class="hsp"><div><dt><i class="d1"></i>More doctors</dt><dd id="h1"></dd></div><div><dt><i class="d2"></i>More workflows per doctor</dt><dd id="h2"></dd></div></dl>
+        <div class="hci">
+          <label>Doctors<input type="number" id="hD" min="1" step="1" value="120" inputmode="numeric"></label>
+          <label>On Dandy today<input type="number" id="hN" min="0" step="1" value="30" inputmode="numeric"></label>
+        </div>
+        <a class="hcm" href="#calculator">Refine with remake rate, spend and workflows <i>&darr;</i></a>
+      </form>
     </div>
     <div class="hst">
       <div><b>$9.1M</b><span>estimated annualized opportunity</span><small>Enable Dental, projection</small></div>
@@ -448,11 +482,14 @@ var GROWTH_TEASER=(function(){
     $('oPer').textContent=r.total>0?'About '+money(r.perPractice)+' per practice, per year, at '+r.target+' doctors on Dandy.':'Add doctors or a workflow to see an estimate.';
     $('o1').textContent=money(r.l1);$('o2').textContent=money(r.l2);
     $('b1').style.flexGrow=Math.max(.02,r.l1);$('b2').style.flexGrow=Math.max(.02,r.l2);
+    $('hR').textContent=$('oR').textContent;$('h1').textContent=money(r.l1);$('h2').textContent=money(r.l2);$('hb1').style.flexGrow=Math.max(.02,r.l1);$('hb2').style.flexGrow=Math.max(.02,r.l2);
+    if(d.activeElement!==$('hD'))$('hD').value=$('iD').value;if(d.activeElement!==$('hN'))$('hN').value=$('iN').value;
     $('oA').textContent='~'+num(r.appts);$('oL').textContent='~'+money(r.spend);
     var rrTxt=s.remake>0?'your '+s.remake+'% remake rate':'a '+B.remakeRate+'% national crown remake rate';
     var spTxt=s.spend>0?'your lab spend':'lab spend of $'+B.labSpendPerDoc.toLocaleString('en-US')+' per doctor (8% of average ADA-reported billings)';
     $('how').innerHTML='<ul><li>'+Math.round(B.adoption*100)+'% of your doctors active on Dandy at target.</li><li>'+rrTxt.charAt(0).toUpperCase()+rrTxt.slice(1)+', reduced by 29%, the Apex Dental Partners result.</li><li>'+spTxt.charAt(0).toUpperCase()+spTxt.slice(1)+'.</li><li>Dentures at 1.6 fewer appointments per case, the Enable Dental result.</li><li>Half of recovered chair time rebooked at $'+B.chairHour+' per hour, below the ADA-reported average.</li></ul><p>Shown as a range of plus or minus '+Math.round(B.range*100)+'%. Includes potential production, which is not profit or EBITDA. See sources and notes below.</p>';
   }
+  $('hf').addEventListener('input',function(){$('iD').value=$('hD').value;$('iN').value=$('hN').value;draw();});
   $('tf').addEventListener('input',draw);$('tf').addEventListener('change',draw);draw();
 
   /* scheduler + email field (same behaviour as the other DSO pages) */
