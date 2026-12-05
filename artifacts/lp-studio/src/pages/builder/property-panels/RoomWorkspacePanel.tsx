@@ -54,7 +54,7 @@ import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState,
 import { useRoute } from "wouter";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { RoomKitAssetChange, RoomPanelTab } from "@/components/analytics/PageRoomPanel";
-import { ArrowDown, ArrowUp, Bookmark, ChevronLeft, ChevronRight, DoorOpen, Plus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Bookmark, ChevronLeft, ChevronRight, DoorOpen, ExternalLink, Plus, X } from "lucide-react";
 
 // The team's Room panel (uploads, practices, launch kit, calendar, settings). Loaded only when opened.
 const PageRoomPanel = lazy(() => import("@/components/analytics/PageRoomPanel").then((m) => ({ default: m.PageRoomPanel })));
@@ -170,8 +170,8 @@ export function RoomWorkspacePanel({ props, onChange, brandName, part }: { props
     <Dialog open={roomTab !== null} onOpenChange={(open) => !open && setRoomTab(null)}>
       <DialogContent className="max-w-5xl" data-room-manager>
         <DialogHeader>
-          <DialogTitle>Manage hub</DialogTitle>
-          <DialogDescription>What the customer has done and sent, and who has access.</DialogDescription>
+          <DialogTitle>{props.stage === "expansion" ? "Marketing files" : "Launch kit files"}</DialogTitle>
+          <DialogDescription>Files made here are added to this page straight away.</DialogDescription>
         </DialogHeader>
         {roomTab !== null && (
           <Suspense fallback={<p className="text-sm text-muted-foreground">Loading…</p>}>
@@ -179,6 +179,7 @@ export function RoomWorkspacePanel({ props, onChange, brandName, part }: { props
               pageId={pageId}
               initialTab={roomTab}
               embedded
+              only
               onKitAssets={synced(applyKitAssets)}
               onGoals={synced((g) => {
                 // Goals were saved on the page from here: keep the builder's copy the same, or its next save would put the old ones back.
@@ -321,12 +322,12 @@ export function RoomWorkspacePanel({ props, onChange, brandName, part }: { props
     wins: "Posts, photos and comments",
     goals: `${goalItems.length} goal${goalItems.length === 1 ? "" : "s"}`,
     plan: `${groups.reduce((n, g) => n + (g.rows ?? []).length, 0)} milestones in ${groups.length} phases`,
-    practices: part ? "The list is under Practices" : "Loaded under Manage → Practices",
+    practices: part ? "The list is under Practices" : "Loaded on the hub page",
     marketing: ((n: number) => `${n} program${n === 1 ? "" : "s"}`)(mGroups.reduce((n, g) => n + (g.programs ?? []).length, 0)),
     kit: `${links.length} link${links.length === 1 ? "" : "s"} · ${assets.length} asset${assets.length === 1 ? "" : "s"}`,
     calendar: `${events.length} event${events.length === 1 ? "" : "s"}, plus synced meetings`,
     meetings: `Shown inside Calendar · ${meetingItems.length} typed in`,
-    requests: part ? "Answered under Requests and files" : "Answered under Manage → To do",
+    requests: part ? "Answered under Requests and files" : "Answered on the hub page",
     team: `${team.reduce((n, g) => n + (g.members ?? []).length, 0)} people`,
   };
   const EDITABLE = new Set<string>(["overview", "goals", "plan", "marketing", "kit", "calendar", "meetings", "team"]);
@@ -401,13 +402,19 @@ export function RoomWorkspacePanel({ props, onChange, brandName, part }: { props
           <div>
             <div className="mb-1.5 px-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Manage</div>
             <div className="divide-y rounded-lg border">
+              {/* Everything else about running the hub is on its own page, in a new tab so this page stays as it is. */}
+              <a href={`/sales/partnerships/${pageId}`} target="_blank" rel="noopener" className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-muted/50" data-room-manage="page">
+                <DoorOpen className="h-4 w-4 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium">Open the hub page</span>
+                  <span className="block truncate text-[11px] text-muted-foreground">To do, practices, calendar, access and every setting</span>
+                </span>
+                <ExternalLink className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </a>
               {(
                 [
-                  { tab: "kit", label: props.stage === "expansion" ? "Marketing" : "Launch kit", hint: "Create the one-pager, graphics and media kit; see who opened what" },
-                  { tab: "activity", label: "To do", hint: "Access requests, the marketing plan to send, customer requests" },
-                  { tab: "practices", label: "Practices", hint: "Load and update the practice list" },
-                  { tab: "calendar", label: "Calendar", hint: "Connect a calendar, review minutes drafts" },
-                  { tab: "settings", label: "Hub settings", hint: "Who has access, Slack channel, weekly digest" },
+                  // Stays here because the files it makes go straight into this page.
+                  { tab: "kit", label: props.stage === "expansion" ? "Marketing files" : "Launch kit files", hint: "Create the one-pager, graphics and media kit" },
                 ] as { tab: RoomPanelTab; label: string; hint: string }[]
               ).map((m) => (
                 <button key={m.tab} type="button" onClick={() => setRoomTab(m.tab)} className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-muted/50" data-room-manage={m.tab}>
