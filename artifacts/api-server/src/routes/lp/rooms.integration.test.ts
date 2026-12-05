@@ -165,7 +165,7 @@ beforeAll(() => {
   app.use((req: Request, _res: Response, next: NextFunction) => {
     (req as unknown as { log: unknown }).log = { error: () => {}, warn: () => {}, info: () => {} };
     const t = req.header("x-test-tenant");
-    if (t) (req as unknown as { authUser: unknown }).authUser = { userId: 1, tenantId: Number(t), ...(req.header("x-test-email") ? { email: req.header("x-test-email") } : {}), ...(req.header("x-test-name") ? { name: req.header("x-test-name") } : {}) };
+    if (t) (req as unknown as { authUser: unknown }).authUser = { userId: 1, tenantId: Number(t), isAdmin: req.header("x-test-member") !== "1", permissions: {}, ...(req.header("x-test-email") ? { email: req.header("x-test-email") } : {}), ...(req.header("x-test-name") ? { name: req.header("x-test-name") } : {}) };
     next();
   });
   app.use(roomsRouter);
@@ -1102,6 +1102,13 @@ describe.skipIf(!dbAvailable)("partner rooms", () => {
     const auto = (as = tenantId) => inject(app, { method: "GET", url: `/lp/room-autocreate`, headers: asTenant(as) });
     const sync = () => inject(app, { method: "POST", url: `/lp/room-autocreate/sync`, headers: asTenant(tenantId) });
     const head = ["Last Activity", "Account Owner", "Account Name", "", "Contract Signed Date"];
+
+    // Settings for every hub are for admins: a member without the settings permission is turned away.
+    const asMember = { ...asTenant(tenantId), "x-test-member": "1" };
+    expect((await inject(app, { method: "PUT", url: `/lp/room-autocreate`, headers: asMember, body: { enabled: true } })).status).toBe(403);
+    expect((await inject(app, { method: "POST", url: `/lp/room-autocreate/sync`, headers: asMember })).status).toBe(403);
+    expect((await inject(app, { method: "PUT", url: `/lp/room-standard-assets/practice-welcome-guide`, headers: asMember, body: { fileUrl: "/api/storage/x.pdf" } })).status).toBe(403);
+    expect((await inject(app, { method: "GET", url: `/lp/room-autocreate`, headers: asMember })).status).toBe(200);
 
     expect((await sync()).status).toBe(400); // off
     expect((await inject(app, { method: "PUT", url: `/lp/room-autocreate`, headers: asTenant(tenantId), body: { enabled: true, sheet: "not a sheet" } })).status).toBe(400);

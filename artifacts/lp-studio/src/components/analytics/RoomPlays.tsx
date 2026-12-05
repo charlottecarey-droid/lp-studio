@@ -131,6 +131,7 @@ export function RoomPlays({ pageId }: { pageId: number }) {
 export function OutreachSetting({ pageId }: { pageId: number }) {
   const base = `/api/lp/partner-rooms/${pageId}/plays`;
   const [value, setValue] = useState<boolean | null>(null);
+  const [state, setState] = useState<"" | "saving" | "saved" | "failed">("");
   useEffect(() => {
     let gone = false;
     fetch(base)
@@ -150,14 +151,18 @@ export function OutreachSetting({ pageId }: { pageId: number }) {
         onChange={async (e) => {
           const next = e.target.checked;
           setValue(next);
-          const r = await post(`${base}/settings`, "PUT", { noDirectOutreach: next });
+          setState("saving");
+          const r = await post(`${base}/settings`, "PUT", { noDirectOutreach: next }).catch(() => ({ ok: false }));
           if (!r.ok) setValue(!next);
+          setState(r.ok ? "saved" : "failed");
         }}
         data-room-no-outreach
       />
       <span>
         <span className="font-medium">This account doesn’t allow direct outreach to its practices</span>
         <span className="block text-xs text-muted-foreground">No welcome kits or mail go out from the hub, and moves that need them aren’t suggested.</span>
+        {state === "saved" && <span className="block text-xs text-muted-foreground" role="status" data-room-no-outreach-saved>Saved</span>}
+        {state === "failed" && <span className="block text-xs text-destructive" role="alert" data-room-no-outreach-failed>Could not save. It is back as it was; try again.</span>}
       </span>
     </label>
   );

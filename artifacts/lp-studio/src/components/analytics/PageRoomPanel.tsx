@@ -1300,11 +1300,6 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                   ? `${data.practices.total} in the hub · ${data.practices.byStage.live ?? 0} live · ${(data.practices.byStage.trained ?? 0) + (data.practices.byStage.live ?? 0)} trained · ${data.practices.regions.length} regions`
                   : "The customer’s locations and where each stands in the rollout. None yet: pick one way to add them."
               }
-              actions={
-                !!data.practices?.total && (
-                  <Button size="sm" variant="ghost" className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => window.confirm(`Remove all ${data.practices!.total} practices from this hub? Their stages, waves and welcome kit records go with them. If the list comes from a sheet or Salesforce it will be read in again; otherwise this can’t be undone.`) && run(send(`${base}/practices`, "DELETE"))}>Remove all practices…</Button>
-                )
-              }
             >
               {!!data.practices?.total && <RoomPractices pageId={pageId} onChanged={refresh} hubWaves={(data.stage?.waves ?? []).map((w) => ({ key: w.key, name: w.name }))} />}
             </Panel>
@@ -1429,6 +1424,13 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
               </div>
             )}
             {note && <p className="text-sm text-muted-foreground" role="status">{note}</p>}
+            {/* Kept away from the everyday buttons: it clears the whole list. */}
+            {!!data.practices?.total && (
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t pt-4" data-room-practices-clear>
+                <span className="text-sm font-medium">Remove all practices</span>
+                <Button size="sm" variant="outline" className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => window.confirm(`Remove all ${data.practices!.total} practices from this hub? Their stages, waves and welcome kit records go with them. If the list comes from a sheet or Salesforce it will be read in again; otherwise this can’t be undone.`) && run(send(`${base}/practices`, "DELETE"))}>Remove all {data.practices.total}…</Button>
+              </div>
+            )}
             </Panel>
           </section>
         )}
@@ -2051,6 +2053,8 @@ function CalendarSection({ base, calendar, events, hasDomain, refresh, onAccess 
     }
   };
   const disconnectGoogle = async () => {
+    // The connection is the rep's own, shared by every hub (and by sending from Gmail), not this hub's.
+    if (!window.confirm("Disconnect your Google account from every hub?\n\nThis is not just for this hub: every hub that reads your calendar stops, and sending from your Gmail stops too. Meetings already in the hubs stay.")) return;
     setBusy(true);
     setErr((await send("/api/lp/google/connection", "DELETE")) ?? "");
     setNote("Google disconnected. Hubs that were reading your calendar have stopped; meetings already in them stay.");
@@ -2134,7 +2138,7 @@ function CalendarSection({ base, calendar, events, hasDomain, refresh, onAccess 
             ) : (
               <Button size="sm" variant="brand" disabled={busy} onClick={connectGoogle}>Reconnect Google</Button>
             )}
-            <Button size="sm" variant="ghost" disabled={busy} onClick={disconnectGoogle}>Disconnect Google</Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={disconnectGoogle} data-room-google-disconnect>Disconnect Google from all hubs…</Button>
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-2">

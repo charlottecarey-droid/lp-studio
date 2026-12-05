@@ -1,6 +1,7 @@
 import { useLocation, Redirect } from "wouter";
 import { AppLayout } from "@/components/layout/app-layout";
 import { useAuth } from "@/context/AuthContext";
+import { resolveFeatures } from "@/lib/plan-features";
 import { GeneralContent } from "./GeneralPage";
 import { DomainContent } from "./DomainPage";
 import { SeoContent } from "./SeoPage";
@@ -73,7 +74,9 @@ export default function SettingsPage() {
   // A non-admin on the Email tab is forced onto the Preferences sub-tab.
   const effectiveEmailSub: EmailSubTab = canManage ? emailSub : "preferences";
 
-  const visibleTabs = TABS.filter((t) => canManage || !t.adminOnly);
+  // Partner Hubs are run from the Sales Console, so a plan without it has nothing to set up here.
+  const hasHubs = resolveFeatures(user).salesConsole;
+  const visibleTabs = TABS.filter((t) => (canManage || !t.adminOnly) && (t.id !== "hubs" || hasHubs));
 
   function go(path: string) {
     setLocation(path);
@@ -127,7 +130,7 @@ export default function SettingsPage() {
         {tab === "scoring" && canManage && <HeatScoringContent />}
         {tab === "templates" && canManage && <TemplateSettingsContent />}
         {tab === "integrations" && canManage && <IntegrationsSettingsContent />}
-        {tab === "hubs" && canManage && (
+        {tab === "hubs" && canManage && hasHubs && (
           <div className="space-y-8" data-testid="settings-partner-hubs">
             <p className="text-sm text-muted-foreground">
               Applies to every hub. A hub’s own settings are on its page.

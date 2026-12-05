@@ -2296,11 +2296,23 @@ router.get("/lp/room-autocreate", async (req: Request, res: Response): Promise<v
   }
 });
 
+/**
+ * Settings for every hub in the workspace (automatic hubs, what happens when one is made, the standard files) are
+ * for admins and people who manage settings, the same people the Settings screen shows them to.
+ */
+function canManageHubSettings(req: Request, res: Response): boolean {
+  const user = req.authUser as { isAdmin?: boolean; permissions?: Record<string, boolean> } | undefined;
+  if (user?.isAdmin || user?.permissions?.settings) return true;
+  res.status(403).json({ error: "Only an admin can change settings for all hubs." });
+  return false;
+}
+
 /** Turn automatic rooms on or off and say which sheet tab lists the signed accounts. */
 router.put("/lp/room-autocreate", async (req: Request, res: Response): Promise<void> => {
   try {
     const tenantId = getTenantId(req, res);
     if (tenantId == null) return;
+    if (!canManageHubSettings(req, res)) return;
     const rawSheet = typeof req.body?.sheet === "string" ? req.body.sheet.trim() : "";
     const sheetId = rawSheet ? sheetIdFrom(rawSheet) : null;
     const tab = typeof req.body?.tab === "string" ? req.body.tab.trim() : "";
@@ -2371,6 +2383,7 @@ router.post("/lp/room-autocreate/sync", async (req: Request, res: Response): Pro
   try {
     const tenantId = getTenantId(req, res);
     if (tenantId == null) return;
+    if (!canManageHubSettings(req, res)) return;
     const result = await syncRoomAutocreate(tenantId);
     res.status(result.ok ? 200 : 400).json(result.ok ? { ok: true, note: result.note, created: result.created } : { error: result.note });
   } catch (err) {
@@ -2384,6 +2397,7 @@ router.post("/lp/room-autocreate/test", async (req: Request, res: Response): Pro
   try {
     const tenantId = getTenantId(req, res);
     if (tenantId == null) return;
+    if (!canManageHubSettings(req, res)) return;
     const name = typeof req.body?.name === "string" ? req.body.name.trim().slice(0, 120) : "";
     const sfdcId = typeof req.body?.sfdcId === "string" ? req.body.sfdcId.trim() : "";
     if (sfdcId && !/^[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?$/.test(sfdcId)) {
@@ -2411,6 +2425,7 @@ router.post("/lp/room-autocreate/create", async (req: Request, res: Response): P
   try {
     const tenantId = getTenantId(req, res);
     if (tenantId == null) return;
+    if (!canManageHubSettings(req, res)) return;
     const key = typeof req.body?.key === "string" ? req.body.key : "";
     const [row] = await db.select().from(lpRoomAutocreateAccountsTable).where(and(eq(lpRoomAutocreateAccountsTable.tenantId, tenantId), eq(lpRoomAutocreateAccountsTable.accountKey, key))).limit(1);
     if (!row) {
@@ -2438,6 +2453,7 @@ router.post("/lp/room-autocreate/create-missing", async (req: Request, res: Resp
   try {
     const tenantId = getTenantId(req, res);
     if (tenantId == null) return;
+    if (!canManageHubSettings(req, res)) return;
     const result = await createMissingHubs(tenantId, { quiet: req.body?.notify !== true, limit: 4 });
     if (!result.ok) {
       res.status(400).json({ error: result.error });
@@ -2468,6 +2484,7 @@ router.put("/lp/room-standard-assets/:key", async (req: Request, res: Response):
   try {
     const tenantId = getTenantId(req, res);
     if (tenantId == null) return;
+    if (!canManageHubSettings(req, res)) return;
     const spec = ROOM_STANDARD_ASSETS.find((a) => a.key === req.params.key);
     const asset = spec ? parseRoomKitAsset({ key: spec.key, kind: "pdf", title: spec.title, fileUrl: req.body?.fileUrl }) : null;
     if (!spec || !asset) {
