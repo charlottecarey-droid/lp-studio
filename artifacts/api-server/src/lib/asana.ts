@@ -213,6 +213,8 @@ export interface CreateIntakeTaskInput {
   /** Custom field to set on the task, matched by NAME on the project (case-insensitive). */
   statusFieldName?: string;
   statusOptionName?: string;
+  /** A plain task: no custom field is set, so the marketing intake does not pick it up. */
+  noStatus?: boolean;
 }
 
 /**
@@ -235,15 +237,17 @@ export async function createIntakeTask(input: CreateIntakeTaskInput): Promise<As
 
   if (isFakeMode()) {
     const taskId = `fake-${++fakeTaskCounter}`;
-    recordedCalls.push({ kind: "create", tenantId: input.tenantId, pageId: input.pageId, taskId, payload: { ...payload, intakeStatus: optionName }, ts: Date.now() });
+    recordedCalls.push({ kind: "create", tenantId: input.tenantId, pageId: input.pageId, taskId, payload: input.noStatus ? { ...payload } : { ...payload, intakeStatus: optionName }, ts: Date.now() });
     return { ok: true, taskId };
   }
 
   const headers = { Authorization: `Bearer ${config.pat}`, "Content-Type": "application/json" };
   let warning: string | undefined;
   try {
-    const fieldsRes = await fetch(`https://app.asana.com/api/1.0/projects/${encodeURIComponent(project)}/custom_field_settings?opt_fields=custom_field.name,custom_field.enum_options.name,custom_field.enum_options.enabled`, { headers });
-    if (fieldsRes.ok) {
+    const fieldsRes = input.noStatus ? null : await fetch(`https://app.asana.com/api/1.0/projects/${encodeURIComponent(project)}/custom_field_settings?opt_fields=custom_field.name,custom_field.enum_options.name,custom_field.enum_options.enabled`, { headers });
+    if (!fieldsRes) {
+      // A plain task: nothing to look up.
+    } else if (fieldsRes.ok) {
       const json = (await fieldsRes.json()) as { data?: { custom_field?: { gid?: string; name?: string; enum_options?: { gid?: string; name?: string; enabled?: boolean }[] } }[] };
       const field = (json.data ?? []).map((d) => d.custom_field).find((f) => (f?.name ?? "").trim().toLowerCase() === fieldName);
       const option = field?.enum_options?.find((o) => (o.name ?? "").trim().toLowerCase() === optionName && o.enabled !== false);

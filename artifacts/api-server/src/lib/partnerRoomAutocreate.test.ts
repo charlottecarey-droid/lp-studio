@@ -7,7 +7,7 @@ vi.mock("./tenantHosts", () => ({ WILDCARD_BASE_HOSTS: ["app.example.com", "exam
 vi.mock("./slack-service", () => ({ slackService: { postMessage: vi.fn(async () => true) } }));
 vi.mock("./partnerRoomService", () => ({ SHEET_ID_RE: /^[A-Za-z0-9_-]{20,}$/, SHEET_TAB_RE: /^[A-Za-z0-9 _&().,'-]{1,80}$/, syncPracticesFromSheet: vi.fn(async () => ({ ok: true, note: "" })) }));
 
-import { ROOM_LOG_HEADERS, accountKey, cleanAccountName, hubBlocksFromTemplate, isSfdcFieldName, roomBlocksForAccount, roomCreatedEmail, roomLogRow, roomSlugFor, signedAccountsFromSheet } from "./partnerRoomAutocreate";
+import { ROOM_LOG_HEADERS, accountKey, cleanAccountName, hubBlocksFromTemplate, hubQaTask, isSfdcFieldName, roomBlocksForAccount, roomCreatedEmail, roomLogRow, roomSlugFor, signedAccountsFromSheet } from "./partnerRoomAutocreate";
 import { resolveRoomBlocks, roomKitInfo } from "./partnerRoom";
 import { setRoomStage } from "./partnerRoomStage";
 
@@ -176,6 +176,15 @@ describe("after a room is created", () => {
       ["0015d00003OioNlAAJ", "Samantha Mackinnon", "Southeast Dental Partners", "Tier 3", "Closed - Won", 52, 25, 1, 0, "1/13/2026", "Large Enterprise", "Tier 3", "10/26/2026"],
     ];
     expect(signedAccountsFromSheet(tab)).toEqual([{ key: "southeast-dental-partners", name: "Southeast Dental Partners", signedDate: "1/13/2026", owner: "Samantha Mackinnon", sfdcId: "0015d00003OioNlAAJ" }]);
+  });
+  it("writes the QA task for a new hub with the DSO's name and both links", () => {
+    const task = hubQaTask(account, links);
+    expect(task.name).toBe("QA marketing materials and set-up - MB2 <Dental>");
+    expect(task.notes).toContain("DSO: MB2 <Dental>");
+    expect(task.notes).toContain("Open the hub (edit): https://app.example.com/builder/42");
+    expect(task.notes).toContain("Customer link (works once published): https://partners.example.com/mb2-dental-hub");
+    expect(task.notes).toContain("Account owner: Molly Reilly");
+    expect(hubQaTask({ ...account, owner: null, signedDate: null }, links).notes).not.toContain("Account owner");
   });
   it("accepts only a Salesforce field API name", () => {
     expect(isSfdcFieldName("Digital_Sales_Room__c")).toBe(true);

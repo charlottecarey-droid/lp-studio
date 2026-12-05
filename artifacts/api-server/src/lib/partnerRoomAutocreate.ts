@@ -28,6 +28,8 @@ import { ensurePracticeSite, setRoomPracticeLink, type PracticeSite } from "./pa
 import { addTeamPeople, setTeamOwner, cleanDomain, EMPTY_SETUP_FACTS, mainEmailDomain, rankAccountContacts, roomCreatedSlackBlocks, roomSetupChecklist, type AccountContact, type RoomSetupFacts } from "./partnerRoomTeam";
 import { SHEET_ID_RE, SHEET_TAB_RE, syncPracticesFromSheet } from "./partnerRoomService";
 import { slackService } from "./slack-service";
+import { createIntakeTask } from "./asana";
+import { hubAsanaTarget } from "./partnerRoomAsana";
 import { buildPartnerWorkspaceBlocks } from "../seeds/partnerLaunchRoomTemplate";
 
 /* ── Pure helpers ────────────────────────────────────────────────────────── */
@@ -389,6 +391,23 @@ export interface RoomFollowUps {
   alerts: { sent: string[]; ownerMatched: boolean | null } | null;
   sheet: { ok: boolean; note: string } | null;
   sfdc: { ok: boolean; note: string } | null;
+  asana: { ok: boolean; note: string } | null;
+}
+
+/** The Asana task a new hub opens for the person who checks it before it goes to the customer. Pure. */
+export function hubQaTask(account: Pick<SignedAccount, "name" | "owner" | "signedDate">, links: { room: string; edit: string }): { name: string; notes: string } {
+  return {
+    name: `QA marketing materials and set-up - ${account.name}`,
+    notes: [
+      `A new Partner Hub was created for ${account.name}. It is a draft: check the marketing materials and the set-up before it is published.`,
+      "",
+      `DSO: ${account.name}`,
+      `Open the hub (edit): ${links.edit}`,
+      `Customer link (works once published): ${links.room}`,
+      ...(account.owner ? [`Account owner: ${account.owner}`] : []),
+      ...(account.signedDate ? [`Contract signed: ${account.signedDate}`] : []),
+    ].join("\n"),
+  };
 }
 
 async function appendRoomLog(tenantId: number, sheetId: string, tab: string, row: string[]): Promise<void> {
@@ -442,7 +461,7 @@ export async function roomLinks(tenantId: number, pageId: number): Promise<{ edi
 
 export async function afterRoomCreated(tenantId: number, account: SignedAccount, pageId: number, opts: { test?: boolean; facts?: RoomSetupFacts; quiet?: boolean } = {}): Promise<RoomFollowUps> {
   const [[cfg], links] = await Promise.all([db.select().from(lpRoomAutocreateTable).where(eq(lpRoomAutocreateTable.tenantId, tenantId)).limit(1), roomLinks(tenantId, pageId)]);
-  const out: RoomFollowUps = { alerts: null, sheet: null, sfdc: null };
+  const out: RoomFollowUps = { alerts: null, sheet: null, sfdc: null, asana: null };
 
   // 1. Alerts
   const extra = Array.isArray(cfg?.alertEmails) ? cfg.alertEmails : [];
@@ -493,6 +512,19 @@ export async function afterRoomCreated(tenantId: number, account: SignedAccount,
         out.sfdc = { ok: false, note: "Salesforce refused the update. Check the field's API name and that it is editable." };
         logger.warn({ err, tenantId, pageId }, "room salesforce field update failed");
       }
+    }
+  }
+
+  // 4. An Asana task for the person hub requests are assigned to: check the materials and the set-up.
+  // Only when the workspace named that person (Settings → Partner Hubs → Asana). Never on a test run.
+  const asana = await hubAsanaTarget(tenantId, null).catch(() => ({ projectGid: null, assigneeGid: null }));
+  if (asana.assigneeGid) {
+    if (opts.test) out.asana = { ok: true, note: "Skipped on a test. A real hub opens a QA task for the person hub requests are assigned to" };
+    else {
+      const task = hubQaTask(account, links);
+      const made = await createIntakeTask({ tenantId, pageId, name: task.name, notes: task.notes, projectGid: asana.projectGid, assigneeGid: asana.assigneeGid, noStatus: true });
+      out.asana = made.ok ? { ok: true, note: "Opened a QA task in Asana" } : { ok: false, note: made.warning ?? "Could not create the Asana task" };
+      if (!made.ok) logger.warn({ tenantId, pageId, warning: made.warning }, "hub QA task in Asana failed");
     }
   }
   return out;
@@ -728,7 +760,7 @@ export async function testRoomAutocreate(tenantId: number, rawName: string, sfdc
   const { pageId, facts } = room;
   const links = await roomLinks(tenantId, pageId).catch(() => ({ edit: "", room: "" }));
   await slackService.postMessage(tenantId, { text: `Test: Partner Hub created for ${name}`, blocks: roomCreatedSlackBlocks(name, links, facts, { test: true }) }).catch(() => false);
-  const followUps = await afterRoomCreated(tenantId, account, pageId, { test: true, facts }).catch((): RoomFollowUps => ({ alerts: null, sheet: null, sfdc: null }));
+  const followUps = await afterRoomCreated(tenantId, account, pageId, { test: true, facts }).catch((): RoomFollowUps => ({ alerts: null, sheet: null, sfdc: null, asana: null }));
   const [[count], [settings]] = await Promise.all([
     db.select({ n: sql<number>`COUNT(*)::int` }).from(lpRoomPracticesTable).where(eq(lpRoomPracticesTable.pageId, pageId)),
     db.select({ note: lpRoomSettingsTable.practicesSyncNote }).from(lpRoomSettingsTable).where(eq(lpRoomSettingsTable.pageId, pageId)).limit(1),

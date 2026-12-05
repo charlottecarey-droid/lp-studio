@@ -1166,7 +1166,7 @@ describe.skipIf(!dbAvailable)("partner rooms", () => {
     expect((await putCfg({ logEnabled: false })).status).toBe(200);
     connectorCalls.length = 0;
     const quiet = (await inject(app, { method: "POST", url: `/lp/room-autocreate/test`, headers: asTenant(tenantId), body: { name: "Quiet Dental" } })).json as { followUps: { alerts: unknown; sheet: unknown; sfdc: unknown } };
-    expect(quiet.followUps).toEqual({ alerts: null, sheet: null, sfdc: null });
+    expect(quiet.followUps).toEqual({ alerts: null, sheet: null, sfdc: null, asana: null });
     expect(connectorCalls.filter((c) => c.method !== "GET")).toHaveLength(0);
 
     // An account that was already on the list can be given a room on request, once.
