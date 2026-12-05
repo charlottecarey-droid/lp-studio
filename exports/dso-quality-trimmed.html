@@ -556,6 +556,7 @@ blockquote .dim{color:rgba(0,58,48,.62)}
 .rdo em{font-style:normal;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.72)}
 .stxt dl{margin-top:22px}
 .simg .grid::after{display:none}
+.simg .grid,.simg .sweep{display:none}.simg.scanfx .grid,.simg.scanfx .sweep{display:block}
 
 /* other pillars */
 .pcs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:52px}
@@ -771,7 +772,7 @@ blockquote .dim{color:rgba(0,58,48,.62)}
     function pick(n,focus){n=(n+tabs.length)%tabs.length;cur=n;tabs.forEach(function(b,k){var on=k===n;b.setAttribute('aria-selected',on?'true':'false');b.tabIndex=on?0:-1;b.classList.toggle('done',k<n);});
       im.forEach(function(x,k){x.classList.toggle('on',k===n);});ar.forEach(function(x,k){x.classList.toggle('on',k===n);});
       
-      box.classList.remove('run');void box.offsetWidth;box.classList.add('run');
+      box.classList.remove('run');box.classList.toggle('scanfx',n===0);if(n===0){void box.offsetWidth;box.classList.add('run');}
       if(focus){tabs[n].focus();}try{var r=t.querySelector('.rail');if(r.scrollWidth>r.clientWidth){r.scrollTo({left:tabs[n].offsetLeft-r.offsetLeft-22,behavior:'smooth'});}}catch(_){}}
     function stop(){if(timer){clearInterval(timer);timer=null;}t.classList.remove('auto');}
     function start(){if(timer||reduce)return;t.classList.add('auto');pick(cur);timer=setInterval(function(){pick(cur+1);},6500);}
