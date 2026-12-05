@@ -13,7 +13,7 @@ import { toast } from "@/hooks/use-toast";
 import { fmtWhen } from "@/components/analytics/RoomPerformance";
 import type { RoomPanelTab } from "@/components/analytics/PageRoomPanel";
 import { hubViewFrom, isHubView } from "@/components/analytics/room-nav";
-import { filterHubs, hubFlags, hubLandingTab, hubStageText, needsLine, sortHubRows, sortHubs, type HubRow, type HubSortKey } from "./sales-partner-hubs-shared";
+import { filterHubs, hubFlags, hubLandingTab, hubNextStep, needsLine, sortHubRows, sortHubs, type HubRow, type HubSortKey } from "./sales-partner-hubs-shared";
 import { HubStatus, hubSetupState } from "@/components/analytics/RoomSetup";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
@@ -391,10 +391,12 @@ export default function SalesPartnerHubs() {
   // A rep with no hubs of their own starts on everyone's rather than an empty table.
   const effectiveScope = scope === "mine" && !anyMine ? "all" : scope;
   const baseRows = useMemo(() => (effectiveScope === "archived" ? sortHubs(filterHubs(archivedHubs ?? [], { scope: "all", q })) : sortHubs(filterHubs(hubs, { scope: effectiveScope, q }))), [hubs, archivedHubs, effectiveScope, q]);
-  const flaggedCount = useMemo(() => baseRows.filter((h) => hubFlags(h).length > 0).length, [baseRows]);
-  const rows = useMemo(() => sortHubRows(onlyFlagged ? baseRows.filter((h) => hubFlags(h).length > 0) : baseRows, sort), [baseRows, onlyFlagged, sort]);
-  // Needs you: every hub in view with something waiting on the account team, most waiting first.
-  const inbox = useMemo(() => (effectiveScope === "archived" ? [] : filterHubs(hubs, { scope: effectiveScope, q: "" }).filter((h) => h.waitingOnUs > 0 && !h.test).sort((a, b) => b.waitingOnUs - a.waitingOnUs)), [hubs, effectiveScope]);
+  // Warnings are for the rep's own hubs only (they own it, are on its team, or have worked in it); the rest of the list stays quiet.
+  const flagged = (h: HubRow) => h.mine && hubFlags(h).length > 0;
+  const flaggedCount = useMemo(() => baseRows.filter(flagged).length, [baseRows]);
+  const rows = useMemo(() => sortHubRows(onlyFlagged ? baseRows.filter(flagged) : baseRows, sort), [baseRows, onlyFlagged, sort]);
+  // Needs you: the rep's own hubs with something waiting on the account team, most waiting first.
+  const inbox = useMemo(() => (effectiveScope === "archived" ? [] : hubs.filter((h) => h.mine && h.waitingOnUs > 0 && !h.test).sort((a, b) => b.waitingOnUs - a.waitingOnUs)), [hubs, effectiveScope]);
 
   const setArchived = async (h: HubRow, archived: boolean) => {
     if (archived && !window.confirm(`Archive the ${h.name} hub? It leaves this list, the customer’s link stops working and its weekly digest stops. Nothing is deleted, and you can bring it back from Archived.`)) return;
@@ -445,6 +447,30 @@ export default function SalesPartnerHubs() {
           </div>
         ) : (
           <>
+            {inbox.length > 0 && (
+              <section className="rounded-lg border bg-card" data-hub-inbox={inbox.length}>
+                <h2 className="flex items-center gap-2 border-b px-4 py-2.5 text-sm font-semibold">
+                  <span className="h-2 w-2 rounded-full bg-amber-500" aria-hidden />
+                  Needs you
+                  <span className="font-normal text-muted-foreground">{inbox.reduce((n, h) => n + h.waitingOnUs, 0)} across {inbox.length} {inbox.length === 1 ? "hub" : "hubs"}</span>
+                </h2>
+                <ul className="divide-y">
+                  {inbox.slice(0, 6).map((h) => (
+                    <li key={h.pageId}>
+                      <button type="button" className="group flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-sm hover:bg-muted/40" onClick={() => open(h.pageId, hubLandingTab(h))} data-hub-inbox-row={h.pageId}>
+                        <span className="min-w-0 truncate">
+                          <span className="font-medium">{h.name}</span>
+                          <span className="ml-2 text-muted-foreground">{needsLine(h.needs)}</span>
+                        </span>
+                        <span className="shrink-0 text-xs text-muted-foreground group-hover:text-foreground">Open</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {inbox.length > 6 && <p className="border-t px-4 py-2 text-xs text-muted-foreground">and {inbox.length - 6} more, marked in the list below.</p>}
+              </section>
+            )}
+
             <div className="flex flex-wrap items-center gap-3">
               <div className="inline-flex rounded-md border p-0.5 text-sm" role="tablist" aria-label="Which hubs">
                 {(["mine", "all", ...(archivedCount > 0 || scope === "archived" ? (["archived"] as const) : [])] as const).map((s) => (
@@ -467,46 +493,24 @@ export default function SalesPartnerHubs() {
                 <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search hubs" className="pl-9" aria-label="Search hubs" />
               </div>
               {(flaggedCount > 0 || onlyFlagged) && (
-                <button type="button" onClick={() => setOnlyFlagged((v) => !v)} aria-pressed={onlyFlagged} className={`rounded-full border px-3 py-1 text-sm ${onlyFlagged ? "border-amber-300 bg-amber-100 font-medium text-amber-900" : "text-muted-foreground hover:text-foreground"}`} data-hub-flagged-filter>
-                  Needs attention · {flaggedCount}
+                <button type="button" onClick={() => setOnlyFlagged((v) => !v)} aria-pressed={onlyFlagged} className={`rounded-full border px-3 py-1 text-sm ${onlyFlagged ? "border-foreground bg-foreground font-medium text-background" : "text-muted-foreground hover:text-foreground"}`} data-hub-flagged-filter>
+                  Going quiet · {flaggedCount}
                 </button>
               )}
             </div>
 
-            {inbox.length > 0 && (
-              <section className="rounded-lg border border-amber-200 bg-amber-50/60 p-4" data-hub-inbox={inbox.length}>
-                <h2 className="text-sm font-semibold">
-                  Needs you <span className="font-normal text-muted-foreground">· {inbox.reduce((n, h) => n + h.waitingOnUs, 0)} across {inbox.length} {inbox.length === 1 ? "hub" : "hubs"}</span>
-                </h2>
-                <ul className="mt-2 divide-y divide-amber-200/70">
-                  {inbox.slice(0, 8).map((h) => (
-                    <li key={h.pageId}>
-                      <button type="button" className="flex w-full items-center justify-between gap-3 py-2 text-left text-sm hover:underline" onClick={() => open(h.pageId, hubLandingTab(h))} data-hub-inbox-row={h.pageId}>
-                        <span className="min-w-0">
-                          <span className="font-medium">{h.name}</span>
-                          <span className="text-muted-foreground"> · {needsLine(h.needs)}</span>
-                        </span>
-                        <span className="shrink-0 text-xs font-medium text-amber-800">Open</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-                {inbox.length > 8 && <p className="mt-1 text-xs text-muted-foreground">and {inbox.length - 8} more hubs, marked in the list below.</p>}
-              </section>
-            )}
 
             <div className="overflow-x-auto rounded-lg border bg-card">
-              <table className="w-full min-w-[820px] text-sm" data-hub-table>
+              <table className="w-full min-w-[860px] text-sm" data-hub-table>
                 <thead>
                   <tr className="border-b text-left text-xs text-muted-foreground">
                     {(
                       [
                         ["name", "Account", "px-4"],
                         ["stage", "Stage", "px-3"],
-                        ["waitingOnCustomer", "Waiting on them", "px-3"],
-                        ["waitingOnUs", "Waiting on us", "px-3"],
-                        ["views30", "Views, 30 days", "px-3"],
-                        ["lastVisitAt", "Last visit", "px-3"],
+                        ["waitingOnUs", "Next step", "px-3"],
+                        ["waitingOnCustomer", "Customer steps open", "px-3"],
+                        ["lastVisitAt", "Customer visits", "px-3"],
                       ] as [HubSortKey, string, string][]
                     ).map(([key, label, pad]) => (
                       <th key={key} className={`${pad} py-2.5 font-normal`} aria-sort={sort?.key === key ? (sort.desc ? "descending" : "ascending") : undefined}>
@@ -520,31 +524,49 @@ export default function SalesPartnerHubs() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((h) => (
+                  {rows.map((h) => {
+                    const step = hubNextStep(h);
+                    return (
                     <tr key={h.pageId} className="cursor-pointer border-b last:border-0 hover:bg-muted/40" onClick={() => open(h.pageId, hubLandingTab(h))} data-hub-row={h.pageId}>
                       <td className="px-4 py-3">
                         {/* A real link, so a hub opens in a new tab or by keyboard like any other page. */}
                         <Link href={`/sales/partnerships/${h.pageId}${hubLandingTab(h) === "activity" ? "" : `?tab=${hubLandingTab(h)}`}`} onClick={(e) => e.stopPropagation()} className="block font-medium hover:underline" data-hub-link>{h.name}{h.test ? " (test)" : ""}</Link>
-                        <span className="block text-xs text-muted-foreground">
-                          <HubStatus live={h.status === "live"} setup={h.setup} compact />
+                        <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground" data-hub-status={h.status}>
+                          <span className={`h-1.5 w-1.5 rounded-full ${h.status === "live" ? "bg-emerald-500" : "bg-muted-foreground/40"}`} aria-hidden />
+                          {h.status === "live" ? "Live" : "Draft"}
                           {h.account?.owner ? ` · ${h.account.owner}` : ""}
                         </span>
-                        {hubFlags(h).length > 0 && <span className="mt-0.5 block text-xs font-medium text-amber-700" data-hub-flags>{hubFlags(h).join(" · ")}</span>}
                       </td>
-                      <td className="px-3 py-3 tabular-nums" data-hub-stage={h.stage ?? "rollout"}>
-                        <span className={`block ${h.stage !== "expansion" && h.day === null ? "text-muted-foreground" : ""}`}>{hubStageText(h)}</span>
-                        <span className="block text-xs text-muted-foreground">
-                          {h.stage === "expansion" ? "Expansion" : "Rollout"}
-                          {h.stagePrompt && <span className="ml-1.5 font-medium text-amber-700" data-hub-stage-prompt>· ready to move on</span>}
+                      <td className="px-3 py-3" data-hub-stage={h.stage ?? "rollout"}>
+                        <span className="block">{h.stage === "expansion" ? "Expansion" : "Rollout"}</span>
+                        <span className="block text-xs tabular-nums text-muted-foreground">
+                          {[h.stage === "expansion" ? "" : h.day === null ? "Not started" : `Day ${h.day}`, h.practices && h.practices.total > 0 ? `${h.practices.live} of ${h.practices.total} practices live` : ""].filter(Boolean).join(" · ") || "No practices loaded"}
                         </span>
                       </td>
-                      <td className="px-3 py-3 tabular-nums">{h.status !== "live" ? <span className="text-xs text-muted-foreground" title="The customer can’t open a draft, so nothing is waiting on them yet">Not shared yet</span> : h.waitingOnCustomer || <span className="text-muted-foreground">0</span>}</td>
-                      <td className="px-3 py-3 tabular-nums" title={needsLine(h.needs) || undefined}>{h.waitingOnUs ? <span className="font-medium text-amber-700">{h.waitingOnUs}</span> : <span className="text-muted-foreground">0</span>}</td>
-                      <td className="px-3 py-3 tabular-nums">
-                        {h.views30}
-                        {h.people30 > 0 && <span className="text-muted-foreground"> · {h.people30} {h.people30 === 1 ? "person" : "people"}</span>}
+                      <td className="max-w-[260px] px-3 py-3" data-hub-next={step?.tone ?? "none"}>
+                        {step ? (
+                          // Amber is kept for one thing: the rep's own hub has something waiting on them.
+                          <span className={`flex items-start gap-1.5 ${step.tone === "act" && h.mine ? "font-medium text-foreground" : h.mine ? "text-foreground" : "text-muted-foreground"}`}>
+                            {step.tone === "act" && h.mine && <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden />}
+                            <span>{step.text}</span>
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">Nothing waiting</span>
+                        )}
                       </td>
-                      <td className="px-3 py-3 text-muted-foreground">{fmtWhen(h.lastVisitAt)}</td>
+                      <td className="px-3 py-3 tabular-nums">{h.status !== "live" ? <span className="text-muted-foreground" title="The customer can’t open a draft, so nothing is waiting on them yet">Not shared yet</span> : h.waitingOnCustomer || <span className="text-muted-foreground">0</span>}</td>
+                      <td className="px-3 py-3">
+                        {h.lastVisitAt ? (
+                          <>
+                            <span className="block">{fmtWhen(h.lastVisitAt)}</span>
+                            <span className="block text-xs tabular-nums text-muted-foreground">
+                              {h.views30} {h.views30 === 1 ? "view" : "views"} in 30 days{h.people30 > 0 ? ` · ${h.people30} ${h.people30 === 1 ? "person" : "people"}` : ""}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="text-muted-foreground">{h.status === "live" ? "Not yet" : "Not shared yet"}</span>
+                        )}
+                      </td>
                       <td className="px-3 py-2">
                         <span className="flex justify-end gap-0.5">
                           <IconButton label={h.status === "live" ? "Open the hub as me" : "Publish the hub to open it"} disabled={h.status !== "live"} onClick={() => openAsMe(h.pageId)} data-hub-open={String(h.pageId)}>
@@ -573,10 +595,11 @@ export default function SalesPartnerHubs() {
                         </span>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                   {rows.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="px-4 py-10 text-center text-sm text-muted-foreground">{q ? `No hubs match "${q}".` : effectiveScope === "archived" ? "No archived hubs." : "No hubs here."}</td>
+                      <td colSpan={6} className="px-4 py-10 text-center text-sm text-muted-foreground">{q ? `No hubs match "${q}".` : effectiveScope === "archived" ? "No archived hubs." : "No hubs here."}</td>
                     </tr>
                   )}
                 </tbody>

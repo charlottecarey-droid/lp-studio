@@ -71,6 +71,22 @@ export function hubFlags(h: Pick<HubRow, "status" | "lastVisitAt" | "practices" 
   return flags;
 }
 
+/**
+ * The one thing to do next on a hub, for its row: what is waiting on the team,
+ * else the stage running out, else setup left, else a sign it is going quiet.
+ * `act` = someone on the team has to do something now; `note` = worth knowing.
+ */
+export function hubNextStep(h: Pick<HubRow, "status" | "setup" | "stagePrompt" | "waitingOnUs" | "needs" | "lastVisitAt" | "practices" | "test" | "archived">, now: Date = new Date()): { text: string; tone: "act" | "note" } | null {
+  if (h.archived) return null;
+  if (h.waitingOnUs > 0) return { text: needsLine(h.needs) || `${h.waitingOnUs} waiting on us`, tone: "act" };
+  const left = h.setup?.state === "setup" ? h.setup.left : 0;
+  if (h.status !== "live") return { text: left > 0 ? `${left} setup ${left === 1 ? "step" : "steps"} left` : "Ready to publish", tone: "note" };
+  if (h.stagePrompt) return { text: "Ready to move to expansion", tone: "note" };
+  if (left > 0) return { text: `${left} setup ${left === 1 ? "step" : "steps"} left`, tone: "note" };
+  const flags = hubFlags(h, now);
+  return flags.length ? { text: flags.join(" · "), tone: "note" } : null;
+}
+
 /** The rep's own hubs first, then whichever was touched last. Test hubs sink to the bottom. */
 export function sortHubs(hubs: HubRow[]): HubRow[] {
   const rank = (h: HubRow) => (h.test ? 2 : h.mine ? 0 : 1);

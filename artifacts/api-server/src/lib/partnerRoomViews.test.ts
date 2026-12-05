@@ -69,7 +69,10 @@ describe("hub list helpers", () => {
   it("knows a rep's own hubs", () => {
     const me = { email: "Sam@Dandy.com", name: "Sam Lee" };
     expect(hubIsMine(me, { accountOwner: "sam lee" })).toBe(true);
-    expect(hubIsMine(me, { updatedBy: "sam@dandy.com" })).toBe(true);
+    expect(hubIsMine(me, { createdBy: "sam@dandy.com" })).toBe(true);
+    expect(hubIsMine(me, { workedIn: true })).toBe(true);
+    // Saving the page (a bulk edit, say) does not make a hub yours.
+    expect(hubIsMine(me, { updatedBy: "sam@dandy.com" } as never)).toBe(false);
     expect(hubIsMine(me, { teamEmails: ["x@dandy.com", "SAM@dandy.com"] })).toBe(true);
     expect(hubIsMine(me, { accountOwner: "Jo Park", createdBy: "automatic rooms", teamEmails: [] })).toBe(false);
     expect(hubIsMine({}, { accountOwner: "" })).toBe(false);

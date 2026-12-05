@@ -181,14 +181,17 @@ const norm = (s: string | null | undefined) => (s ?? "").trim().toLowerCase();
 
 /**
  * Is this hub the signed-in rep's? Yes when they own the account, made the
- * hub, or are listed with their address on the hub's team.
+ * hub, are listed with their address on the hub's team, or have worked in it
+ * (something in its team activity is theirs). Having saved the page is not
+ * enough: one bulk edit would make every hub "theirs".
  */
-export function hubIsMine(user: { email?: string | null; name?: string | null }, hub: { accountOwner?: string | null; createdBy?: string | null; updatedBy?: string | null; teamEmails?: string[] }): boolean {
+export function hubIsMine(user: { email?: string | null; name?: string | null }, hub: { accountOwner?: string | null; createdBy?: string | null; teamEmails?: string[]; workedIn?: boolean }): boolean {
   const email = norm(user.email);
   const name = norm(user.name);
   if (name && norm(hub.accountOwner) === name) return true;
+  if (hub.workedIn && (email || name)) return true;
   if (!email) return false;
-  if (norm(hub.createdBy) === email || norm(hub.updatedBy) === email) return true;
+  if (norm(hub.createdBy) === email) return true;
   return (hub.teamEmails ?? []).some((e) => norm(e) === email);
 }
 

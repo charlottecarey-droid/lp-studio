@@ -7,7 +7,7 @@
  */
 import { Router, type Request, type Response } from "express";
 import { tenantPagesWhere } from "../../lib/pagePrivacy";
-import { db, lpPagesTable, lpPageVisitsTable, lpRoomAutocreateAccountsTable, lpRoomChoicesTable, lpRoomEventsTable, lpRoomMembersTable, lpRoomRequestsTable, lpRoomSettingsTable, lpRoomTaskStateTable, lpRoomViewsTable, salesAccountsTable } from "@workspace/db";
+import { db, lpPagesTable, lpPageVisitsTable, lpRoomAutocreateAccountsTable, lpRoomChoicesTable, lpRoomEventsTable, lpRoomMembersTable, lpRoomRequestsTable, lpRoomActivityTable, lpRoomSettingsTable, lpRoomTaskStateTable, lpRoomViewsTable, salesAccountsTable } from "@workspace/db";
 import { and, desc, eq, gte, ilike, inArray, or, sql } from "drizzle-orm";
 import { getTenantId } from "../../middleware/requireAuth";
 import { extractRoomChoices, extractRoomTasks, pageIsRoom, resolveRoomBlocks, roomPartnerName, roomWorkspaceProps } from "../../lib/partnerRoom";
@@ -100,6 +100,9 @@ router.get("/lp/partner-rooms", async (req: Request, res: Response): Promise<voi
       db.select({ pageId: lpPageVisitsTable.pageId, at: sql<string | null>`max(${lpPageVisitsTable.createdAt})` }).from(lpPageVisitsTable).where(inArray(lpPageVisitsTable.pageId, ids)).groupBy(lpPageVisitsTable.pageId),
       db.select({ pageId: lpRoomViewsTable.pageId, n: sql<number>`count(distinct ${lpRoomViewsTable.viewerEmail})::int`, at: sql<string | null>`max(${lpRoomViewsTable.createdAt})` }).from(lpRoomViewsTable).where(and(inArray(lpRoomViewsTable.pageId, ids), gte(lpRoomViewsTable.createdAt, since))).groupBy(lpRoomViewsTable.pageId),
     ]);
+    // Hubs this person has worked in: something in the hub's team activity is theirs.
+    const me = [req.authUser?.name, req.authUser?.email].map((v) => (v ?? "").trim().toLowerCase()).filter(Boolean);
+    const workedIn = new Set(me.length ? (await db.selectDistinct({ pageId: lpRoomActivityTable.pageId }).from(lpRoomActivityTable).where(and(inArray(lpRoomActivityTable.pageId, ids), inArray(sql`lower(${lpRoomActivityTable.actor})`, me)))).map((r) => r.pageId) : []);
     // Owners as Salesforce has them (the signed-accounts sheet); LP Studio's Accounts can lag.
     const sheetOwners = await sheetOwnersByPage(tenantId);
     // A hub with no kickoff date counts its rollout from the contract, so one signed long ago still asks to move on.
@@ -144,7 +147,7 @@ router.get("/lp/partner-rooms", async (req: Request, res: Response): Promise<voi
           views30: visits.find((v) => v.pageId === p.id)?.views ?? 0,
           people30: people.find((v) => v.pageId === p.id)?.n ?? 0,
           lastVisitAt: [lastPage, lastRoom].filter((v): v is string => !!v).sort().pop() ?? null,
-          mine: hubIsMine({ email: req.authUser?.email, name: req.authUser?.name }, { accountOwner: owner, createdBy: p.createdBy, updatedBy: p.updatedBy, teamEmails: teamPeopleFromBlocks(blocks).map((t) => t.email) }),
+          mine: hubIsMine({ email: req.authUser?.email, name: req.authUser?.name }, { accountOwner: owner, createdBy: p.createdBy, teamEmails: teamPeopleFromBlocks(blocks).map((t) => t.email), workedIn: workedIn.has(p.id) }),
           test: /\(test\)\s*$/.test(p.title),
           updatedAt: p.updatedAt.toISOString(),
         };

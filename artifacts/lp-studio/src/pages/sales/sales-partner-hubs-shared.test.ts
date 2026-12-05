@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterHubs, hubFlags, hubLandingTab, needsLine, sortHubRows, sortHubs, type HubRow } from "./sales-partner-hubs-shared";
+import { hubNextStep, filterHubs, hubFlags, hubLandingTab, needsLine, sortHubRows, sortHubs, type HubRow } from "./sales-partner-hubs-shared";
 
 const hub = (o: Partial<HubRow>): HubRow => ({ pageId: 1, title: "A Partner Hub", name: "A", slug: "a-hub", status: "draft", url: "", account: null, day: null, waitingOnCustomer: 0, waitingOnUs: 0, views30: 0, people30: 0, lastVisitAt: null, mine: false, test: false, updatedAt: "2026-11-01T00:00:00.000Z", ...o });
 
@@ -58,5 +58,25 @@ describe("sorting the hubs list", () => {
   });
   it("does not count what is waiting on a customer who cannot open the hub yet", () => {
     expect(sortHubRows(rows, { key: "waitingOnCustomer", desc: true }).at(-1)?.name).toBe("Cedar");
+  });
+});
+
+describe("hubNextStep", () => {
+  const base = { status: "live" as const, setup: { state: "shared" as const, left: 0, total: 8 }, stagePrompt: false, waitingOnUs: 0, needs: { access: 0, marketing: 0, requests: 0, minutes: 0 }, lastVisitAt: new Date().toISOString(), practices: { total: 10, live: 2 }, test: false, archived: false };
+
+  it("puts what is waiting on the team first", () => {
+    expect(hubNextStep({ ...base, waitingOnUs: 4, needs: { access: 0, marketing: 4, requests: 0, minutes: 0 }, stagePrompt: true })).toEqual({ text: "4 programs to send to marketing", tone: "act" });
+  });
+
+  it("then the stage, setup, and signs it is going quiet", () => {
+    expect(hubNextStep({ ...base, stagePrompt: true, setup: { state: "setup", left: 3, total: 8 } })?.text).toBe("Ready to move to expansion");
+    expect(hubNextStep({ ...base, setup: { state: "setup", left: 1, total: 8 } })).toEqual({ text: "1 setup step left", tone: "note" });
+    expect(hubNextStep({ ...base, lastVisitAt: null, practices: null })?.text).toBe("Never visited · No practices loaded");
+    expect(hubNextStep({ ...base, status: "draft", setup: { state: "ready", left: 0, total: 8 } })?.text).toBe("Ready to publish");
+  });
+
+  it("says nothing when the hub is fine", () => {
+    expect(hubNextStep(base)).toBeNull();
+    expect(hubNextStep({ ...base, archived: true, waitingOnUs: 2 })).toBeNull();
   });
 });
