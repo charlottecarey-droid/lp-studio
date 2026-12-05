@@ -225,38 +225,65 @@ footer a:hover{color:#fff}
 .hub-alert span{display:block;margin-top:3px;font-size:13px;color:var(--mute)}
 .hub-leg{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:10px;font-size:13px;color:var(--mute)}
 .hub-leg i{display:inline-block;width:10px;height:10px;margin-right:7px;border-radius:3px;vertical-align:-1px}
-.hub-cap{margin-top:16px;text-align:center;font-size:13px;color:var(--mute)}
-/* gap */
-.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:52px}
-.tcard{padding:34px;border-radius:var(--r);background:var(--paper)}
-.tcard.on{background:var(--cool);box-shadow:inset 0 0 0 1px rgba(0,58,48,.18)}
-.tcard h4{font-size:24px}
-.tcard ul{margin-top:16px}
-.tcard li{position:relative;padding:12px 0 12px 32px;border-top:1px solid var(--line);font-size:15.5px}
-.xl li{color:var(--mute)}
-.tcard li::before{content:"";position:absolute;left:0;top:13px;width:20px;height:20px;background:center/20px no-repeat}
-.xl li::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M6 6l8 8M14 6l-8 8' fill='none' stroke='%230A1F1A' stroke-opacity='.4' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E")}
-.ckl li::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4.5 10.5l3.5 3.5 7.5-8' fill='none' stroke='%23003A30' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+.hub-cap{margin-top:16px;padding-bottom:72px;text-align:center;font-size:13px;color:var(--mute)}
+/* gap: many sources into one view */
+.conv{display:grid;grid-template-columns:260px minmax(120px,1fr) minmax(0,460px);align-items:stretch;margin-top:56px}
+.src{display:grid;grid-template-rows:repeat(6,60px)}
+.src li{align-self:center;height:44px;padding:0 16px;border-radius:10px;background:var(--paper);font-size:14.5px;line-height:44px;color:var(--mute);white-space:nowrap}
+.cv{width:100%;height:360px}
+.one{position:relative;align-self:center;padding:30px 30px 22px;border-radius:var(--r);background:var(--cool);box-shadow:inset 0 0 0 1px rgba(0,58,48,.18)}
+.one>i{position:absolute;left:-7px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 5px rgba(0,58,48,.14)}
+.one h4{font-size:24px}
+.ckl{margin-top:14px}
+.ckl li{position:relative;padding:12px 0 12px 32px;border-top:1px solid var(--line);font-size:15.5px}
+.ckl li::before{content:"";position:absolute;left:0;top:13px;width:20px;height:20px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4.5 10.5l3.5 3.5 7.5-8' fill='none' stroke='%23003A30' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/20px no-repeat}
 .fineL{margin-top:22px;max-width:60em;font-size:13.5px;color:var(--mute)}
-/* questions */
-.q4{display:grid;grid-template-columns:1fr 1fr;gap:0 56px;margin-top:52px}
-.q4>div{display:grid;grid-template-columns:52px 1fr;padding:28px 0;border-top:1px solid rgba(0,58,48,.25)}
-.q4 b{font-family:var(--display);font-weight:400;font-size:20px;color:rgba(0,58,48,.45)}
-.q4 h4{font-size:23px}
-.q4 p{grid-column:2;margin-top:8px;color:var(--mute);max-width:30em}
-/* action */
-.w4{display:grid;grid-template-columns:repeat(4,1fr);gap:32px;margin-top:56px;counter-reset:s}
-.w4>div{padding-top:20px;border-top:1px solid rgba(255,255,255,.3);counter-increment:s}
-.w4 h4{font-size:22px}
-.w4 h4::before{content:"0" counter(s);display:block;margin-bottom:10px;font-size:14px;color:var(--lime)}
-.w4 p{margin-top:8px;font-size:15.5px;color:rgba(255,255,255,.8)}
-.w4 small{display:block;margin-top:14px;font-size:12.5px;color:rgba(255,255,255,.55)}
-/* story */
-.story{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:72px;align-items:end}
-blockquote{margin:0;font-family:var(--display);font-size:clamp(30px,3.5vw,50px);line-height:1.1;letter-spacing:-.015em;text-wrap:balance}
-cite{display:block;margin-top:22px;font-style:normal;font-size:15px;color:var(--mute)}
-.story p{color:var(--mute);margin-bottom:14px}
-.tlink{display:inline-flex;gap:8px;margin-top:8px;font-size:15px;font-weight:600;color:var(--green)}
+/* questions: bento */
+.bento{display:grid;grid-template-columns:repeat(12,1fr);gap:12px;margin-top:52px}
+.bt{padding:28px;border-radius:var(--r);background:#fff}
+.w7{grid-column:span 7}.w5{grid-column:span 5}
+.bt h4{margin-top:24px;font-size:23px}
+.bt p{margin-top:8px;color:var(--mute);max-width:32em}
+.viz{height:150px;display:flex;flex-direction:column;justify-content:center;gap:7px;font-size:13px;color:var(--mute)}
+.heat{display:grid;grid-template-columns:76px repeat(8,1fr);gap:5px;align-items:center}
+.heat i{height:17px;border-radius:4px;background:var(--green)}
+.hb{display:grid;grid-template-columns:104px 1fr 44px;gap:12px;align-items:center}
+.hb i{height:14px;border-radius:4px;background:var(--green)}
+.hb b{font-weight:500;color:var(--ink);text-align:right}
+.fl{display:grid;grid-template-columns:76px 1fr;gap:12px;align-items:center}
+.fl span+span{display:flex;gap:5px}
+.fl i{width:13px;height:13px;border-radius:50%;background:#5fb39a}
+.fl.hot i{background:#D98A1F}
+.fl.hot span:first-child{color:var(--ink);font-weight:500}
+/* zoom path */
+.zoom{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:56px}
+.zc{position:relative;padding:18px 18px 20px;border-radius:12px;background:var(--deep);min-height:230px;display:flex;flex-direction:column}
+.zc:not(:last-child)::after{content:"";position:absolute;right:-9px;top:50%;width:8px;height:8px;margin-top:-4px;border-top:1.5px solid var(--lime);border-right:1.5px solid var(--lime);transform:rotate(45deg);z-index:1}
+.zc small{display:flex;justify-content:space-between;font-size:11.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.55)}
+.zc .zv{flex:1;display:flex;align-items:center;justify-content:center;padding:16px 0}
+.zc b{font-family:var(--display);font-weight:400;font-size:19px}
+.zd{display:grid;gap:4px;width:100%}
+.zd i{aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.2)}
+.zd i.h{background:#5fb39a}.zd i.x{background:var(--lime)}
+.zb{display:grid;gap:8px;width:100%}
+.zb i{height:9px;border-radius:5px;background:rgba(255,255,255,.22)}
+.zb i.x{background:var(--lime)}
+.zk{width:100%;font-size:13px}
+.zk div{display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid rgba(255,255,255,.14);color:rgba(255,255,255,.6)}
+.zk div:first-child{border-top:0}
+.zk span+span{color:#fff}
+.zcap{margin-top:16px;font-size:13px;color:rgba(255,255,255,.55)}
+/* story: centred quote */
+.qc{text-align:center}
+.qc blockquote{max-width:20em;margin:0 auto}
+blockquote{margin:0;font-family:var(--display);font-size:clamp(32px,4vw,58px);line-height:1.08;letter-spacing:-.015em;text-wrap:balance}
+cite{display:block;margin-top:24px;font-style:normal;font-size:15px;color:var(--mute)}
+.qs{display:grid;grid-template-columns:repeat(4,1fr);margin:64px 0 36px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.qs>div{padding:30px 16px;border-left:1px solid var(--line)}
+.qs>div:first-child{border-left:0}
+.qs b{display:block;font-family:var(--display);font-weight:400;font-size:clamp(36px,3.6vw,52px);line-height:1;color:var(--green)}
+.qs span{display:block;margin-top:10px;font-size:14.5px;color:var(--mute)}
+.tlink{display:inline-flex;gap:8px;font-size:15px;font-weight:600;color:var(--green)}
 .tlink i{font-style:normal}
 .tlink:hover{text-decoration:underline}
 #faq.paper details .a{color:var(--mute)}
@@ -265,18 +292,29 @@ cite{display:block;margin-top:22px;font-style:normal;font-size:15px;color:var(--
   .hub-nav span,.hub-nav em{display:none}
   .hub-tabs>span{display:none}
   .hub-alert{position:static;width:auto;margin-top:12px}
-  .two,.q4,.story{grid-template-columns:1fr}
-  .story{gap:36px}
-  .w4{grid-template-columns:1fr 1fr}
+  .conv{grid-template-columns:1fr;gap:0}
+  .src{grid-template-columns:1fr 1fr;grid-template-rows:none;gap:8px}
+  .src li{white-space:normal;height:auto;line-height:1.3;padding:11px 14px}
+  .cv{display:none}
+  .one{margin-top:36px}
+  .one>i{left:50%;top:-7px;margin:0 0 0 -7px}
+  .w7,.w5{grid-column:span 12}
+  .zoom{grid-template-columns:1fr 1fr}
+  .zc{min-height:190px}
+  .zc:not(:last-child)::after{display:none}
+  .zc:last-child{grid-column:span 2}
+  .qs{grid-template-columns:1fr 1fr}
+  .qs>div:nth-child(3){border-left:0}
+  .qs>div:nth-child(n+3){border-top:1px solid var(--line)}
 }
 @media (max-width:640px){
   .hub-body{padding:18px 16px}
   .hub-top strong{font-size:24px}
   .hub-f>span{display:none}
   .hub-tabs button{padding:0 10px;font-size:13.5px}
-  .tcard{padding:24px 20px}
-  .q4>div{grid-template-columns:40px 1fr;padding:22px 0}
-  .w4{grid-template-columns:1fr;gap:24px}
+  .bt{padding:22px 20px}
+  .one{padding:24px 20px 16px}
+  .hub-cap{padding-bottom:48px}
 }
 </style></head><body>
 <section class="hero lt">
@@ -314,12 +352,6 @@ cite{display:block;margin-top:22px;font-style:normal;font-size:15px;color:var(--
       </div>
     </div>
     <p class="hub-cap">Illustrative view of Dandy Hub and Insights. Figures are examples, not customer data.<sup>2</sup></p>
-    <div class="hst">
-      <div><b>400+</b><span>practices in the organization</span><small>Dental Care Alliance</small></div>
-      <div><b>403</b><span>lab suppliers before Dandy</span><small>Dental Care Alliance</small></div>
-      <div><b>147</b><span>offices ordering after six months</span><small>Dental Care Alliance</small></div>
-      <div><b>13x</b><span>growth in order volume in six months</span><small>Dental Care Alliance<sup>1</sup></small></div>
-    </div>
   </div>
 </section>
 
@@ -327,13 +359,12 @@ cite{display:block;margin-top:22px;font-style:normal;font-size:15px;color:var(--
   <div class="wrap">
     <h2 class="hl rv">You can't manage 100 practices <span class="dim">the way you managed 10.</span></h2>
     <p class="lead rv">At ten practices, you hear about a problem in the hallway. At a hundred, it reaches you as one line in a quarterly report, if it reaches you at all.</p>
-    <div class="two rv">
-      <div class="tcard">
-        <h4>Every lab reports its own way</h4>
-        <ul class="xl"><li>A different report format from every lab</li><li>Numbers gathered by hand, after the fact</li><li>No shared definition of a remake</li></ul>
-      </div>
-      <div class="tcard on">
-        <h4>One partner, measured one way</h4>
+    <div class="conv rv">
+      <ul class="src"><li>Lab A: PDF report</li><li>Lab B: portal export</li><li>Lab C: emailed invoices</li><li>Regional spreadsheet</li><li>Calls to each office</li><li>Paper statements</li></ul>
+      <svg class="cv" viewBox="0 0 300 360" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#003A30" stroke-opacity=".28" stroke-width="1.5"><path d="M0 30C170 30 130 180 300 180"/><path d="M0 90C170 90 130 180 300 180"/><path d="M0 150C170 150 130 180 300 180"/><path d="M0 210C170 210 130 180 300 180"/><path d="M0 270C170 270 130 180 300 180"/><path d="M0 330C170 330 130 180 300 180"/></g></svg>
+      <div class="one">
+        <i></i>
+        <h4>One view of your Dandy lab activity</h4>
         <ul class="ckl"><li>Orders, spend and remakes by location, doctor and product</li><li>Invoices and payments across practices in one place</li><li>The same numbers on both sides of every conversation</li></ul>
       </div>
     </div>
@@ -344,40 +375,37 @@ cite{display:block;margin-top:22px;font-style:normal;font-size:15px;color:var(--
 <section class="sec cool" id="questions">
   <div class="wrap">
     <h2 class="hl rv">What would you want to know <span class="dim">about your organization today?</span></h2>
-    <div class="q4 rv">
-      <div><b>01</b><h4>Where is adoption gaining momentum?</h4><p>See which practices and providers are embracing digital workflows. Momentum shows up in order activity first.</p></div>
-      <div><b>02</b><h4>What's driving our remakes?</h4><p>Look across providers, locations and product types. A rate tells you where to look. The reasons tell you what to ask.</p></div>
-      <div><b>03</b><h4>Where are we spending our lab dollars?</h4><p>Follow Dandy lab spend across participating practices by month, location and product line.</p></div>
-      <div><b>04</b><h4>Which doctors could use more support?</h4><p>One provider with more flagged scans than their peers is a reason for a conversation, not a conclusion.</p></div>
+    <div class="bento rv">
+      <div class="bt w7"><div class="viz" id="vz1"></div><h4>Where is adoption gaining momentum?</h4><p>See which practices and providers are embracing digital workflows. Momentum shows up in order activity first.</p></div>
+      <div class="bt w5"><div class="viz" id="vz2"></div><h4>What's driving our remakes?</h4><p>A rate tells you where to look. The reasons tell you what to ask.</p></div>
+      <div class="bt w5"><div class="viz" id="vz3"></div><h4>Where are we spending our lab dollars?</h4><p>Follow Dandy lab spend by month, location and product line.</p></div>
+      <div class="bt w7"><div class="viz" id="vz4"></div><h4>Which doctors could use more support?</h4><p>One provider with more flagged scans than their peers is a reason for a conversation, not a conclusion.</p></div>
     </div>
+    <p class="fineL rv">Charts are illustrative.</p>
   </div>
 </section>
 
 <section class="sec dk" id="action">
   <div class="wrap">
-    <h2 class="hl rv">Knowing there's a problem is only the beginning.</h2>
-    <p class="lead rv">A report can tell you performance has changed. A lab partner helps you understand why, and what to do about it.</p>
-    <div class="w4 rv">
-      <div><h4>Identify</h4><p>Notice an unusual trend in remake rates or scan quality.</p><small>Dandy Insights</small></div>
-      <div><h4>Understand</h4><p>Review provider, product and case detail to find the likely cause.</p><small>Your leaders and Dandy's team</small></div>
-      <div><h4>Act</h4><p>Bring training and workflow support to the right doctor.</p><small>Dandy clinical and enterprise teams</small></div>
-      <div><h4>Measure</h4><p>See whether it worked, and apply what you learn elsewhere.</p><small>Dandy Insights</small></div>
-    </div>
+    <h2 class="hl rv">Go from the big picture to the smallest detail.</h2>
+    <p class="lead rv">A report can tell you performance has changed. Dandy's clinical and enterprise teams help you understand why, and what to do about it.</p>
+    <div class="zoom rv" id="zoom" role="img" aria-label="Illustration: the path from the whole organization to a region, a practice, a provider and a single case."></div>
+    <p class="zcap rv">Illustrative. The path from the whole organization to a single case.</p>
   </div>
 </section>
 
 <section class="sec" id="proof">
-  <div class="wrap story">
-    <div class="rv">
-      <span class="eyebrow">Customer story &middot; Dental Care Alliance</span>
-      <blockquote>&ldquo;It&rsquo;s not just like, here&rsquo;s the data. It&rsquo;s like, what can we do with it?&rdquo;</blockquote>
-      <cite>Clayton Russell, VP of Strategic Operations, Dental Care Alliance</cite>
+  <div class="wrap qc rv">
+    <span class="eyebrow">Customer story &middot; Dental Care Alliance</span>
+    <blockquote>&ldquo;It&rsquo;s not just like, here&rsquo;s the data. It&rsquo;s like, what can we do with it?&rdquo;</blockquote>
+    <cite>Clayton Russell, VP of Strategic Operations, Dental Care Alliance</cite>
+    <div class="qs">
+      <div><b>400+</b><span>practices in the organization</span></div>
+      <div><b>403</b><span>lab suppliers before Dandy</span></div>
+      <div><b>147</b><span>offices ordering after six months</span></div>
+      <div><b>13x</b><span>growth in order volume in six months<sup>1</sup></span></div>
     </div>
-    <div class="rv">
-      <p>Dental Care Alliance operates more than 400 practices. Its outside lab work was spread across 403 suppliers, with no practical way to compare one office with another.</p>
-      <p>With Dandy Hub, its teams see remake rates by office, by provider and by reason. Procurement tracks commitments, finance reviews spend, and clinical leaders use the variation to guide coaching.<sup>1</sup></p>
-      <a class="tlink" href="https://www.meetdandy.com/customer-stories/dca-hub-and-insights/" target="_blank" rel="noopener">Read the Dental Care Alliance story <i>&rarr;</i></a>
-    </div>
+    <a class="tlink" href="https://www.meetdandy.com/customer-stories/dca-hub-and-insights/" target="_blank" rel="noopener">Read the Dental Care Alliance story <i>&rarr;</i></a>
   </div>
 </section>
 
@@ -450,6 +478,20 @@ cite{display:block;margin-top:22px;font-style:normal;font-size:15px;color:var(--
     [].forEach.call(d.querySelectorAll('.hub-tabs button'),function(x){x.setAttribute('aria-selected',x===b?'true':'false');});draw();});});
   $('hLoc').addEventListener('change',function(){loc=this.value;draw();});
   draw();
+
+  /* small illustrative charts for the four questions */
+  (function(){var o='';for(var r=0;r<5;r++){o+='<div class="heat"><span>Practice '+(r+1)+'</span>';for(var c=0;c<8;c++){var v=Math.max(.08,Math.min(1,(c-r*1.25+1.5)/6));o+='<i style="opacity:'+v.toFixed(2)+'"></i>';}o+='</div>';}$('vz1').innerHTML=o;
+    $('vz2').innerHTML=[['Preparation',44],['Scan quality',31],['Other reasons',25]].map(function(x){return '<div class="hb"><span>'+x[0]+'</span><span><i style="display:block;width:'+x[1]*2+'%"></i></span><b>'+x[1]+'%</b></div>';}).join('');
+    $('vz3').innerHTML=[['Practice 1',22],['Practice 2',15],['Practice 3',10]].map(function(x){return '<div class="hb"><span>'+x[0]+'</span><span><i style="display:block;width:'+x[1]*4+'%;background:#5fb39a"></i></span><b>$'+x[1]+'k</b></div>';}).join('');
+    $('vz4').innerHTML=[9,4,3,2,1].map(function(n,i){var s='';for(var k=0;k<n;k++)s+='<i></i>';return '<div class="fl'+(i===0?' hot':'')+'"><span>Provider '+(i+1)+'</span><span>'+s+'</span></div>';}).join('');})();
+  /* zoom path: organization to case */
+  (function(){function dots(n,cols,hl,x){var s='<div class="zd" style="grid-template-columns:repeat('+cols+',1fr)">';for(var i=0;i<n;i++)s+='<i class="'+(i===x?'x':hl(i)?'h':'')+'"></i>';return s+'</div>';}
+    var L=[['Organization','01',dots(100,10,function(i){return i%10>6&&i>=60;},-1),'100 practices'],
+      ['Region','02',dots(30,6,function(){return true;},15),'30 practices'],
+      ['Practice','03','<div class="zb"><i style="width:70%"></i><i style="width:55%"></i><i class="x" style="width:96%"></i><i style="width:62%"></i><i style="width:48%"></i></div>','5 providers'],
+      ['Provider','04','<svg viewBox="0 0 160 70" width="100%"><polyline points="0,56 26,54 52,50 78,46 104,30 130,18 160,10" fill="none" stroke="#C7E738" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><line x1="0" x2="160" y1="40" y2="40" stroke="rgba(255,255,255,.3)" stroke-dasharray="4 4"/></svg>','One trend'],
+      ['Case','05','<div class="zk"><div><span>Product</span><span>Crown</span></div><div><span>Outcome</span><span>Remake</span></div><div><span>Reason</span><span>Recorded</span></div></div>','One case']];
+    $('zoom').innerHTML=L.map(function(x){return '<div class="zc"><small><span>'+x[0]+'</span><span>'+x[1]+'</span></small><div class="zv">'+x[2]+'</div><b>'+x[3]+'</b></div>';}).join('');})();
 
   /* scheduler + email field (same behaviour as the other DSO pages) */
   var embedded=window.parent&&window.parent!==window;
