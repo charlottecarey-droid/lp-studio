@@ -2686,12 +2686,13 @@ export function AutomaticRoomsSection() {
     queryFn: async () => {
       const r = await fetch("/api/lp/room-autocreate");
       if (!r.ok) throw new Error("autocreate");
-      return (await r.json()) as { enabled: boolean; sheetId: string | null; sheetTab: string | null; practicesTab: string | null; alertOwner?: boolean; alertEmails?: string[]; logEnabled?: boolean; logSheetId?: string | null; logTab?: string | null; kitSheetId?: string | null; kitTab?: string | null; asanaProjectGid?: string | null; asanaAssigneeGid?: string | null; hubTemplate?: { id: number; label: string } | null; sfdcField?: string | null; syncedAt: string | null; note: string | null; shareWith?: string | null; accounts: { key: string; name: string; signedDate: string | null; owner: string | null; sfdcId?: string | null; pageId: number | null }[] };
+      return (await r.json()) as { enabled: boolean; sheetId: string | null; sheetTab: string | null; practicesTab: string | null; ownersTab?: string | null; alertOwner?: boolean; alertEmails?: string[]; logEnabled?: boolean; logSheetId?: string | null; logTab?: string | null; kitSheetId?: string | null; kitTab?: string | null; asanaProjectGid?: string | null; asanaAssigneeGid?: string | null; hubTemplate?: { id: number; label: string } | null; sfdcField?: string | null; syncedAt: string | null; note: string | null; shareWith?: string | null; accounts: { key: string; name: string; signedDate: string | null; owner: string | null; sfdcId?: string | null; pageId: number | null }[] };
     },
   });
   const [sheet, setSheet] = useState("");
   const [tab, setTab] = useState("");
   const [practicesTab, setPracticesTab] = useState("");
+  const [ownersTab, setOwnersTab] = useState("");
   const [alertOwner, setAlertOwner] = useState(false);
   const [alertEmails, setAlertEmails] = useState("");
   const [logEnabled, setLogEnabled] = useState(true);
@@ -2711,6 +2712,7 @@ export function AutomaticRoomsSection() {
     setSheet(data.sheetId ? `https://docs.google.com/spreadsheets/d/${data.sheetId}` : "");
     setTab(data.sheetTab ?? "");
     setPracticesTab(data.practicesTab ?? "");
+    setOwnersTab(data.ownersTab ?? "");
     setAlertOwner(!!data.alertOwner);
     setAlertEmails((data.alertEmails ?? []).join(", "));
     setLogEnabled(data.logEnabled !== false);
@@ -2726,7 +2728,7 @@ export function AutomaticRoomsSection() {
   const save = async (enabled: boolean) => {
     setBusy(true);
     setNote("");
-    let e = await send("/api/lp/room-autocreate", "PUT", { enabled, sheet: sheet.trim(), tab: tab.trim(), practicesTab: practicesTab.trim(), alertOwner, alertEmails: alertEmails.split(/[\s,;]+/).map((e) => e.trim()).filter(Boolean), logEnabled, logSheet: logSheet.trim(), logTab: logTab.trim(), kitSheet: kitSheet.trim(), kitTab: kitTab.trim(), asanaProjectGid: asanaProject.trim(), asanaAssigneeGid: asanaAssignee.trim(), sfdcField: sfdcField.trim() });
+    let e = await send("/api/lp/room-autocreate", "PUT", { enabled, sheet: sheet.trim(), tab: tab.trim(), practicesTab: practicesTab.trim(), ownersTab: ownersTab.trim(), alertOwner, alertEmails: alertEmails.split(/[\s,;]+/).map((e) => e.trim()).filter(Boolean), logEnabled, logSheet: logSheet.trim(), logTab: logTab.trim(), kitSheet: kitSheet.trim(), kitTab: kitTab.trim(), asanaProjectGid: asanaProject.trim(), asanaAssigneeGid: asanaAssignee.trim(), sfdcField: sfdcField.trim() });
     if (!e && enabled) {
       const r = await fetch("/api/lp/room-autocreate/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
       const j = (await r.json().catch(() => ({}))) as { note?: string; error?: string };
@@ -2870,8 +2872,9 @@ export function AutomaticRoomsSection() {
           <>No Google service account is set up for this workspace yet. Add one under Settings → Integrations → Google Sheets, then share the workbook with its address.</>
         )}
       </p>
-      <div className="grid gap-2 sm:grid-cols-[1fr_220px]">
+      <div className="grid gap-2 sm:grid-cols-2">
         <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Practices tab</span><Input value={practicesTab} onChange={(e) => setPracticesTab(e.target.value)} aria-label="Practices tab name" /></label>
+        <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Account owners tab</span><Input value={ownersTab} onChange={(e) => setOwnersTab(e.target.value)} aria-label="Account owners tab name" data-room-owners-tab /></label>
       </div>
       {/* Closed by default: the sheet link above is the one thing most people set. */}
       <details className="rounded-md border p-3" data-room-followups>

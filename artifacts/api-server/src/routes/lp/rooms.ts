@@ -2273,6 +2273,7 @@ router.get("/lp/room-autocreate", async (req: Request, res: Response): Promise<v
       sheetId: cfg?.sheetId ?? null,
       sheetTab: cfg?.sheetTab ?? null,
       practicesTab: cfg?.practicesTab ?? null,
+      ownersTab: cfg?.ownersTab ?? null,
       alertOwner: !!cfg?.alertOwner,
       alertEmails: Array.isArray(cfg?.alertEmails) ? cfg.alertEmails : [],
       logEnabled: cfg ? cfg.logEnabled : true,
@@ -2322,7 +2323,8 @@ router.put("/lp/room-autocreate", async (req: Request, res: Response): Promise<v
       return;
     }
     const practicesTab = typeof req.body?.practicesTab === "string" ? req.body.practicesTab.trim() : "";
-    if ((tab && !SHEET_TAB_RE.test(tab)) || (practicesTab && !SHEET_TAB_RE.test(practicesTab))) {
+    const ownersTab = typeof req.body?.ownersTab === "string" ? req.body.ownersTab.trim() : "";
+    if ((tab && !SHEET_TAB_RE.test(tab)) || (practicesTab && !SHEET_TAB_RE.test(practicesTab)) || (ownersTab && !SHEET_TAB_RE.test(ownersTab))) {
       res.status(400).json({ error: "That tab name has characters a sheet tab can't be read by." });
       return;
     }
@@ -2370,7 +2372,7 @@ router.put("/lp/room-autocreate", async (req: Request, res: Response): Promise<v
       return;
     }
     const enabled = req.body?.enabled === true && !!sheetId;
-    const values = { enabled, sheetId, sheetTab: tab || null, practicesTab: practicesTab || null, alertOwner: req.body?.alertOwner === true, alertEmails, logEnabled: req.body?.logEnabled !== false, logSheetId, logTab: logTab || null, kitSheetId, kitTab: kitTab || null, asanaProjectGid: hubAsanaProject || null, asanaAssigneeGid: hubAsanaAssignee || null, sfdcField: sfdcField || null, updatedBy: req.authUser?.email ?? null, updatedAt: new Date() };
+    const values = { enabled, sheetId, sheetTab: tab || null, practicesTab: practicesTab || null, ownersTab: ownersTab || null, alertOwner: req.body?.alertOwner === true, alertEmails, logEnabled: req.body?.logEnabled !== false, logSheetId, logTab: logTab || null, kitSheetId, kitTab: kitTab || null, asanaProjectGid: hubAsanaProject || null, asanaAssigneeGid: hubAsanaAssignee || null, sfdcField: sfdcField || null, updatedBy: req.authUser?.email ?? null, updatedAt: new Date() };
     await db.insert(lpRoomAutocreateTable).values({ tenantId, ...values }).onConflictDoUpdate({ target: lpRoomAutocreateTable.tenantId, set: values });
     res.json({ ok: true, enabled });
   } catch (err) {

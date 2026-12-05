@@ -205,3 +205,35 @@ describe("a hub past its rollout saved as a template", () => {
     expect(JSON.stringify(fresh[0].props.planGroups)).not.toContain("retired");
   });
 });
+
+describe("account owners from the owners tab", () => {
+  const sheet = [
+    ["Account ID", "Account Name", "Account Owner", "ABM Org Stage", "18 digit ID"],
+    ["0015d00003ktffL", "Signature Dental Partners", "Taigh Panzer", "Closed - Won", ""],
+    ["0015d000041Hy49AAC", "Straine Dental Management", " Ilan Shaltuper ", "Closed - Won", ""],
+    ["not-an-id", "Junk", "Someone", "", ""],
+    ["0015d000041HyFT", "No owner", "", "", ""],
+  ];
+
+  it("reads owners by the first 15 characters of the Salesforce id", async () => {
+    const { ownersFromSheet } = await import("./partnerRoomAutocreate");
+    const owners = ownersFromSheet(sheet)!;
+    expect([...owners]).toEqual([["0015d00003ktffL", "Taigh Panzer"], ["0015d000041Hy49", "Ilan Shaltuper"]]);
+    expect(ownersFromSheet([["Account Name", "Account Owner"], ["A", "B"]])).toBeNull();
+    expect(ownersFromSheet(null)).toBeNull();
+  });
+
+  it("changes only accounts the tab lists with a different owner", async () => {
+    const { ownersFromSheet, ownerChanges } = await import("./partnerRoomAutocreate");
+    const changes = ownerChanges(
+      [
+        { id: 1, salesforceId: "0015d00003ktffLAAQ", owner: "Ilan Shaltuper" },
+        { id: 2, salesforceId: "0015d000041Hy49", owner: "Ilan Shaltuper" },
+        { id: 3, salesforceId: "001Po00000NotOnTab", owner: "Kept Owner" },
+        { id: 4, salesforceId: null, owner: "Kept Owner" },
+      ],
+      ownersFromSheet(sheet)!,
+    );
+    expect(changes).toEqual([{ id: 1, owner: "Taigh Panzer" }]);
+  });
+});

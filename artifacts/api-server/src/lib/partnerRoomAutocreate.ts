@@ -71,6 +71,66 @@ export function signedAccountsFromSheet(values: unknown): SignedAccount[] | null
   return out;
 }
 
+const OWNER_HEADERS = ["account owner", "owner", "account owner name", "owner name", "account owner: full name"];
+
+/**
+ * Sheet values (first row = column names) → who owns each account, by the first
+ * 15 characters of its Salesforce id. Needs an id column and an owner column;
+ * null when either is missing.
+ */
+export function ownersFromSheet(values: unknown): Map<string, string> | null {
+  if (!Array.isArray(values) || !Array.isArray(values[0])) return null;
+  const head = (values[0] as unknown[]).map((h) => String(h ?? "").trim().toLowerCase());
+  const idAt = head.findIndex((h) => ID_HEADERS.includes(h));
+  const ownerAt = head.findIndex((h) => OWNER_HEADERS.includes(h));
+  if (idAt < 0 || ownerAt < 0) return null;
+  const out = new Map<string, string>();
+  for (const row of values.slice(1, 20001)) {
+    if (!Array.isArray(row)) continue;
+    const id = typeof row[idAt] === "string" ? row[idAt].trim() : "";
+    const owner = typeof row[ownerAt] === "string" ? row[ownerAt].trim().slice(0, 120) : "";
+    if (!owner || !/^[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?$/.test(id)) continue;
+    if (!out.has(id.slice(0, 15))) out.set(id.slice(0, 15), owner);
+  }
+  return out;
+}
+
+/** The accounts whose owner differs from the sheet's, with the owner to set. Accounts the sheet doesn't list are left alone. Pure. */
+export function ownerChanges(accounts: { id: number; salesforceId: string | null; owner: string | null }[], owners: Map<string, string>): { id: number; owner: string }[] {
+  const out: { id: number; owner: string }[] = [];
+  for (const a of accounts) {
+    const owner = a.salesforceId && a.salesforceId.length >= 15 ? owners.get(a.salesforceId.slice(0, 15)) : undefined;
+    if (owner && owner !== (a.owner ?? "").trim()) out.push({ id: a.id, owner });
+  }
+  return out;
+}
+
+/**
+ * Accounts' owners follow the workspace's owners tab (Salesforce's target-account
+ * list), matched by Salesforce account id. A tab that can't be read, or has no
+ * rows, changes nothing. Returns a few words for the sync note.
+ */
+export async function syncAccountOwners(tenantId: number, cfg: { sheetId: string | null; ownersTab: string | null }): Promise<string> {
+  const tab = cfg.ownersTab && SHEET_TAB_RE.test(cfg.ownersTab) ? cfg.ownersTab : "";
+  if (!tab || !cfg.sheetId) return "";
+  const range = encodeURIComponent(`'${tab.replace(/'/g, "''")}'!A1:AZ20001`);
+  const resp = await roomSheetsRequest(tenantId, `/v4/spreadsheets/${cfg.sheetId}/values/${range}`);
+  if (!resp.ok) {
+    logger.warn({ tenantId, status: resp.status, tab }, "account owners tab read failed");
+    return ` · the owners tab “${tab}” couldn't be read`;
+  }
+  const owners = ownersFromSheet(((await resp.json()) as { values?: unknown }).values);
+  if (!owners) return ` · the owners tab “${tab}” needs an “Account ID” and an “Account Owner” column in its first row`;
+  if (owners.size === 0) return "";
+  const accounts = await db.select({ id: salesAccountsTable.id, salesforceId: salesAccountsTable.salesforceId, owner: salesAccountsTable.owner }).from(salesAccountsTable).where(and(eq(salesAccountsTable.tenantId, tenantId), isNotNull(salesAccountsTable.salesforceId)));
+  const changes = ownerChanges(accounts, owners);
+  for (const c of changes) {
+    await db.update(salesAccountsTable).set({ owner: c.owner, updatedAt: new Date() }).where(and(eq(salesAccountsTable.id, c.id), eq(salesAccountsTable.tenantId, tenantId)));
+  }
+  if (changes.length) logger.info({ tenantId, changed: changes.length }, "account owners updated from the owners tab");
+  return changes.length ? ` · ${changes.length} account owner${changes.length === 1 ? "" : "s"} updated from “${tab}”` : "";
+}
+
 export const roomSlugFor = (name: string) => `${accountKey(name).slice(0, 60).replace(/-+$/, "") || "partner"}-hub`;
 
 /* ── Creating a room ─────────────────────────────────────────────────────── */
@@ -562,6 +622,8 @@ export async function syncRoomAutocreate(tenantId: number): Promise<{ ok: boolea
       if (row.pageId && row.pageId > 0) await linkRoomPractices(tenantId, row.pageId, a.sfdcId, cfg.sheetId, cfg.practicesTab).catch(() => false);
     }
     const fresh = accounts.filter((a) => !knownKeys.has(a.key));
+    // Accounts' owners follow the workbook's target-accounts tab, when one is named.
+    const ownersNote = await syncAccountOwners(tenantId, cfg).catch((err) => (logger.warn({ err, tenantId }, "syncing account owners from the owners tab failed"), ""));
     // Owners (and signed dates) follow the sheet, and so do the hubs' Team modules.
     const ownersMoved = await refreshSheetOwners(tenantId, accounts).catch((err) => (logger.warn({ err, tenantId }, "refreshing account owners from the sheet failed"), 0));
 
@@ -570,7 +632,7 @@ export async function syncRoomAutocreate(tenantId: number): Promise<{ ok: boolea
       for (const a of accounts) {
         await db.insert(lpRoomAutocreateAccountsTable).values({ tenantId, accountKey: a.key, accountName: a.name, signedDate: a.signedDate, owner: a.owner, sfdcAccountId: a.sfdcId }).onConflictDoNothing();
       }
-      return finish(true, `${accounts.length} accounts already on the list were recorded. A room will be created for each account added from now on.`);
+      return finish(true, `${accounts.length} accounts already on the list were recorded. A room will be created for each account added from now on.${ownersNote}`);
     }
 
     const created: { name: string; pageId: number }[] = [];
@@ -586,7 +648,7 @@ export async function syncRoomAutocreate(tenantId: number): Promise<{ ok: boolea
       await slackService.postMessage(tenantId, { text: `Partner Hub created: ${a.name}`, blocks: roomCreatedSlackBlocks(a.name, links, room.facts) }).catch(() => false);
     }
     const waiting = fresh.length - created.length;
-    return finish(true, `${accounts.length} accounts on the list${ownersMoved ? ` · ${ownersMoved} hub owner${ownersMoved === 1 ? "" : "s"} updated` : ""}${created.length ? ` · created ${created.length} room${created.length === 1 ? "" : "s"}: ${created.map((c) => c.name).join(", ")}` : " · nothing new"}${waiting > 0 ? ` · ${waiting} more will be created on the next reads` : ""}.`, created);
+    return finish(true, `${accounts.length} accounts on the list${ownersMoved ? ` · ${ownersMoved} hub owner${ownersMoved === 1 ? "" : "s"} updated` : ""}${created.length ? ` · created ${created.length} room${created.length === 1 ? "" : "s"}: ${created.map((c) => c.name).join(", ")}` : " · nothing new"}${waiting > 0 ? ` · ${waiting} more will be created on the next reads` : ""}.${ownersNote}`, created);
   } catch (err) {
     logger.error({ err, tenantId }, "room autocreate sync failed");
     return finish(false, "Couldn't reach Google Sheets.");
