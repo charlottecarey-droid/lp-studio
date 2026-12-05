@@ -660,6 +660,13 @@ blockquote .dim{color:rgba(0,58,48,.62)}
 .sp-m>div:nth-child(n){border-top:1px solid var(--bd)}
 .sp-m>div:nth-child(2n+1){border-left:1px solid var(--bd)}
 @media(max-width:860px){.sp-m>div:nth-child(2n){border-left:0}.sp-m>div:nth-child(2n+1){border-left:1px solid var(--bd)}}
+/* SLA stages: plain words with slashes */
+.stg{gap:4px 0;align-items:center}
+.stg span,.stg span.done,.stg span.on{padding:0;border:0;border-radius:0;background:none;font-size:14px;font-weight:500;color:rgba(10,31,26,.38);transition:color .35s ease}
+.stg span.done{color:var(--em)}
+.stg span.on{color:var(--green);font-weight:600}
+.stg span:not(:last-child):after{content:"/";margin:0 10px;font-weight:400;color:rgba(10,31,26,.22)}
+@media(max-width:640px){.stg{flex-wrap:nowrap;white-space:nowrap}.stg span,.stg span.done,.stg span.on{font-size:12.5px}.stg span:not(:last-child):after{margin:0 6px}}
 
 /* other pillars */
 .pcs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:52px}
