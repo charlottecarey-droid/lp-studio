@@ -674,6 +674,14 @@ blockquote .dim{color:rgba(0,58,48,.62)}
   .zrail button[aria-selected=true]:after{transform:scaleX(1)}
 }
 @media(min-width:861px){.zrail button{transition:color .25s,margin .35s ease}.zrail button[aria-selected=true]{margin-bottom:10px}}
+/* customer story: light treatment with a lime highlighter instead of a green panel */
+.sp-q{background:var(--paper);color:var(--ink)}
+.sp-q .eyebrow{color:rgba(0,58,48,.6)}
+.sp-q blockquote{color:var(--ink)}
+.sp-q blockquote .dim{color:var(--ink);background:linear-gradient(transparent 58%,var(--lime) 58%,var(--lime) 94%,transparent 94%);-webkit-box-decoration-break:clone;box-decoration-break:clone;padding:0 .08em}
+.sp-q cite{color:var(--mute)}
+.sp-q .tlink{color:var(--green)}
+.sp-m{background:#fff}
 
 /* other pillars */
 .pcs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:52px}
