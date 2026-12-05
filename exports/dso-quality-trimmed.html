@@ -550,6 +550,12 @@ blockquote .dim{color:rgba(0,58,48,.62)}
 @media (max-width:640px){.hud.tr{display:none}.hud.rd b{font-size:32px}}
 @media (prefers-reduced-motion:reduce){.simg.run .sweep,.hud.tr::before,.trail.auto .rail button[aria-selected=true]::after{animation:none}}
 
+/* readout sits beside the image, never on it */
+.rdo{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-top:24px}
+.rdo b{font-family:var(--display);font-weight:400;font-size:clamp(34px,3.4vw,48px);line-height:1;letter-spacing:-.02em;color:var(--lime)}
+.rdo em{font-style:normal;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.72)}
+.stxt dl{margin-top:22px}
+
 /* other pillars */
 .pcs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:52px}
 .pc{display:flex;flex-direction:column;padding:16px 16px 26px;border-radius:var(--r);background:var(--paper);transition:background .25s ease}
@@ -626,15 +632,14 @@ blockquote .dim{color:rgba(0,58,48,.62)}
           <img src="https://images.prismic.io/dandy/pFGIMr8YrGFEFcGx_Standalone-Hero_Anterior.jpg?auto=format,compress&amp;w=1400" alt="A finished zirconia crown with Polychromatic Shade" loading="lazy">
           <img src="https://images.prismic.io/dandy/fa6QvT8fSLfWuguk_Dandy-Dental-Lab-140-1.jpg?auto=format,compress&amp;w=1400" alt="A crown held in an inspection fixture" loading="lazy">
           <span class="grid" aria-hidden="true"></span><span class="sweep" aria-hidden="true"></span>
-          <span class="hud rd"><b id="hudM">3 checks</b><em id="hudL">run while the patient is in the chair</em></span>
-        </div>
+                  </div>
         <div class="stxt">
-          <article class="on" data-m="3 checks" data-l="run while the patient is in the chair"><small>At the chair</small><h3>Find issues while the patient is still there.</h3><p>AI Scan Review checks a crown preparation and flags undercuts, margin obstructions and clearance issues before the patient leaves.</p><dl><div><dt>AI</dt><dd>Highlights the area of concern.</dd></div><div><dt>People</dt><dd>The doctor decides whether to re-scan.</dd></div></dl></article>
-          <article data-m="60 sec" data-l="to reach a lab technician"><small>At the chair</small><h3>A lab technician in the operatory, within a minute.</h3><p>A doctor can reach a Dandy technician by chat, text or video in about 60 seconds and have the scan reviewed.</p><dl><div><dt>People</dt><dd>Technicians and former clinicians averaging 20+ years.</dd></div><div><dt>Result</dt><dd>Fixed in the appointment, not at a second visit.</dd></div></dl></article>
-          <article data-m="3D" data-l="preview before anything is made"><small>Dandy lab</small><h3>Designed to each doctor&rsquo;s preferences.</h3><p>Dandy&rsquo;s AI design engine proposes anatomy matched to the patient. Each doctor&rsquo;s preferences are saved and carry from case to case.</p><dl><div><dt>AI</dt><dd>Proposes the restoration&rsquo;s form.</dd></div><div><dt>People</dt><dd>Designers work to the prescription.</dd></div></dl></article>
-          <article data-m="5-axis" data-l="mills, calibrated weekly"><small>Utah lab</small><h3>Milled to within tens of microns.</h3><p>Five-axis mills in a climate-controlled room cut zirconia to the design.</p><dl><div><dt>Automated</dt><dd>Milling and material handling.</dd></div><div><dt>People</dt><dd>Technicians calibrate the mills weekly.</dd></div></dl></article>
-          <article data-m="Patented" data-l="robotic stain and glaze"><small>Utah lab</small><h3>Color applied by a robot, the same way each time.</h3><p>Polychromatic Shade&trade; is Dandy&rsquo;s patented robotic stain and glaze process for zirconia crowns.</p><dl><div><dt>Automated</dt><dd>Robotic color application.</dd></div><div><dt>Result</dt><dd>Consistent shade from crown to crown.</dd></div></dl></article>
-          <article data-m="100 &micro;m" data-l="off the scan and it is remade"><small>Utah lab</small><h3>Checked against the original scan.</h3><p>Computer vision images each crown from every angle. A crown that is 100 microns or more off is remade before it ships.<sup>2</sup></p><dl><div><dt>AI</dt><dd>3D imaging against the design.</dd></div><div><dt>People</dt><dd>Technicians inspect the finished crown.</dd></div></dl></article>
+          <article class="on"><small>At the chair</small><h3>Find issues while the patient is still there.</h3><p>AI Scan Review checks a crown preparation and flags undercuts, margin obstructions and clearance issues before the patient leaves.</p><div class="rdo"><b>3 checks</b><em>run while the patient is in the chair</em></div><dl><div><dt>AI</dt><dd>Highlights the area of concern.</dd></div><div><dt>People</dt><dd>The doctor decides whether to re-scan.</dd></div></dl></article>
+          <article><small>At the chair</small><h3>A lab technician in the operatory, within a minute.</h3><p>A doctor can reach a Dandy technician by chat, text or video in about 60 seconds and have the scan reviewed.</p><div class="rdo"><b>60 sec</b><em>to reach a lab technician</em></div><dl><div><dt>People</dt><dd>Technicians and former clinicians averaging 20+ years.</dd></div><div><dt>Result</dt><dd>Fixed in the appointment, not at a second visit.</dd></div></dl></article>
+          <article><small>Dandy lab</small><h3>Designed to each doctor&rsquo;s preferences.</h3><p>Dandy&rsquo;s AI design engine proposes anatomy matched to the patient. Each doctor&rsquo;s preferences are saved and carry from case to case.</p><div class="rdo"><b>3D</b><em>preview before anything is made</em></div><dl><div><dt>AI</dt><dd>Proposes the restoration&rsquo;s form.</dd></div><div><dt>People</dt><dd>Designers work to the prescription.</dd></div></dl></article>
+          <article><small>Utah lab</small><h3>Milled to within tens of microns.</h3><p>Five-axis mills in a climate-controlled room cut zirconia to the design.</p><div class="rdo"><b>5-axis</b><em>mills, calibrated weekly</em></div><dl><div><dt>Automated</dt><dd>Milling and material handling.</dd></div><div><dt>People</dt><dd>Technicians calibrate the mills weekly.</dd></div></dl></article>
+          <article><small>Utah lab</small><h3>Color applied by a robot, the same way each time.</h3><p>Polychromatic Shade&trade; is Dandy&rsquo;s patented robotic stain and glaze process for zirconia crowns.</p><div class="rdo"><b>Patented</b><em>robotic stain and glaze</em></div><dl><div><dt>Automated</dt><dd>Robotic color application.</dd></div><div><dt>Result</dt><dd>Consistent shade from crown to crown.</dd></div></dl></article>
+          <article><small>Utah lab</small><h3>Checked against the original scan.</h3><p>Computer vision images each crown from every angle. A crown that is 100 microns or more off is remade before it ships.<sup>2</sup></p><div class="rdo"><b>100 &micro;m</b><em>off the scan and it is remade</em></div><dl><div><dt>AI</dt><dd>3D imaging against the design.</dd></div><div><dt>People</dt><dd>Technicians inspect the finished crown.</dd></div></dl></article>
         </div>
       </div>
     </div>
@@ -764,7 +769,7 @@ blockquote .dim{color:rgba(0,58,48,.62)}
     var tabs=[].slice.call(t.querySelectorAll('.rail button')),box=t.querySelector('.simg'),im=[].slice.call(box.querySelectorAll('img')),ar=[].slice.call(t.querySelectorAll('.stxt article')),cur=0,timer=null,inView=false;
     function pick(n,focus){n=(n+tabs.length)%tabs.length;cur=n;tabs.forEach(function(b,k){var on=k===n;b.setAttribute('aria-selected',on?'true':'false');b.tabIndex=on?0:-1;b.classList.toggle('done',k<n);});
       im.forEach(function(x,k){x.classList.toggle('on',k===n);});ar.forEach(function(x,k){x.classList.toggle('on',k===n);});
-      $('hudM').innerHTML=ar[n].getAttribute('data-m');$('hudL').textContent=ar[n].getAttribute('data-l');
+      
       box.classList.remove('run');void box.offsetWidth;box.classList.add('run');
       if(focus){tabs[n].focus();}try{var r=t.querySelector('.rail');if(r.scrollWidth>r.clientWidth){r.scrollTo({left:tabs[n].offsetLeft-r.offsetLeft-22,behavior:'smooth'});}}catch(_){}}
     function stop(){if(timer){clearInterval(timer);timer=null;}t.classList.remove('auto');}
