@@ -803,6 +803,8 @@ blockquote .dim{color:rgba(0,58,48,.62)}
 .r-cta>div{max-width:100%;min-width:0}
 @media(max-width:860px){.r-cta>div{width:100%}.ecta.lt{width:100%}.ecta.lt .btn{padding:0 14px;font-size:14px}.ecta.lt input{font-size:14.5px;padding:0 8px 0 14px}}
 
+.r-hero .hub{max-width:none}
+
 /* other pillars */
 .pcs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:52px}
 .pc{display:flex;flex-direction:column;padding:16px 16px 26px;border-radius:var(--r);background:var(--paper);transition:background .25s ease}
@@ -845,31 +847,22 @@ blockquote .dim{color:rgba(0,58,48,.62)}
       </div>
     </div>
 
-    <div class="lg an" id="ledger">
-      <div class="lg-top">
-        <div class="pills" role="tablist" aria-label="Filter locations">
-          <button role="tab" aria-selected="true" data-f="all">All 142 Locations</button>
-          <button role="tab" aria-selected="false" data-f="flag">Flagged Outliers (3)</button>
-          <button role="tab" aria-selected="false" data-f="top">Top Quartile</button>
+    <div class="hub" id="hub">
+      <div class="hub-bar"><i></i><i></i><i></i><span>Dandy Hub</span></div>
+      <div class="hub-nav"><b>Insights</b><span>Locations</span><span>Invoices</span><span>Staff &amp; Accounts</span><em>Example DSO</em></div>
+      <div class="hub-body">
+        <div class="hub-top">
+          <div><small id="hK1">&nbsp;</small><strong id="hK2">&nbsp;</strong></div>
+          <div class="hub-f"><label class="sel"><select id="hLoc" aria-label="Location"><option value="all">All locations</option><option value="0">Lakeview Dental</option><option value="1">Riverside Dental</option><option value="2">Oak Park Dental</option></select></label><span id="hDate">Jan 1 to Dec 5, 2026</span></div>
         </div>
-        <div class="lg-r">
-          <label class="sel"><select id="lgReg" aria-label="Region"><option value="all">All Regions</option><option value="se">Southeast</option><option value="ce">Central</option><option value="we">West</option></select></label>
-          <span class="sync"><i></i>Last synced: 2 mins ago</span>
+        <div class="hub-tabs" role="tablist" aria-label="Insights report"><button role="tab" aria-selected="true" data-t="orders">Orders</button><button role="tab" aria-selected="false" data-t="spend">Spend</button><button role="tab" aria-selected="false" data-t="remakes">Remake rates</button><span>AI Scan Review <em>Beta</em></span></div>
+        <div class="hub-chart"><div id="hChart"></div>
+          <div class="hub-alert" id="hAlert" hidden><small>Alert &middot; Remakes</small><b>Implant remakes rose in August</b><span>One provider drove most of it.</span></div>
         </div>
+        <div class="hub-leg" id="hLeg"></div>
       </div>
-      <div class="kpis">
-        <div><small>Active Locations</small><b><span data-n="142">142</span></b></div>
-        <div><small>Network Remake Rate</small><b><span data-n="1.9" data-d="1">1.9</span>% <em class="up">-0.6%</em></b></div>
-        <div><small>Avg Lab Turnaround</small><b><span data-n="2.8" data-d="1">2.8</span> Days</b></div>
-        <div><small>Digital Scan Adoption</small><b><span data-n="96.4" data-d="1">96.4</span>%</b></div>
-      </div>
-      <div class="lg-h"><span>Location</span><span>Lead doctor</span><span>Cases / mo</span><span>Remakes</span><span>Turnaround</span><span>Status</span></div>
-      <div class="lg-rows" id="lgRows"></div>
-      <div class="lg-f"><span id="lgCount"></span><span>Click a row for detail</span></div>
-      <div class="dr-scrim" id="drScrim"></div>
-      <aside class="dr" id="drawer" aria-hidden="true"></aside>
     </div>
-    <p class="r-cap">Illustrative view of Dandy Hub. Locations, names and figures are examples, not customer data.<sup>2</sup></p>
+    <p class="r-cap"><b>Try the tabs.</b> An illustrative view of Dandy Hub. Figures are examples, not customer data.<sup>2</sup></p>
   </div>
 </section>
 
@@ -1009,34 +1002,44 @@ blockquote .dim{color:rgba(0,58,48,.62)}
   var d=document,$=function(id){return d.getElementById(id);};
   function each(q,f){[].forEach.call(d.querySelectorAll(q),f);}
 
-  /* ---- hero ledger ---- */
-  var ROWS=[
-    {n:'Austin — South Congress',dr:'Dr. M. Alvarez',c:118,r:1.2,t:2.5,s:'Top Performer',k:'ok',reg:'ce',top:1,tr:[1.6,1.5,1.4,1.3,1.3,1.2],note:'Consistently below the network remake rate. A good candidate to share what is working with nearby practices.'},
-    {n:'Tampa — Westshore',dr:'Dr. R. Chen',c:94,r:4.8,t:3.9,s:'Margin Prep Alert',k:'warn',reg:'se',flag:1,tr:[2.1,2.3,2.9,3.6,4.2,4.8],note:'Remakes on posterior zirconia have risen for four months. Suggested next step: a clinical prep review with a Dandy expert.'},
-    {n:'Chicago — Lincoln Park',dr:'Dr. S. Patel',c:142,r:1.6,t:2.7,s:'On Track',k:'ok',reg:'ce',top:1,tr:[1.9,1.8,1.7,1.7,1.6,1.6],note:'Highest case volume in the region with a steady remake rate. No action needed.'},
-    {n:'Dallas — Uptown',dr:'Dr. K. Brooks',c:61,r:3.4,t:4.2,s:'Scanner Idle 6d',k:'warn',reg:'ce',flag:1,tr:[2.2,2.4,2.6,2.9,3.1,3.4],note:'The scanner in chair 3 has not been used for six days. Suggested next step: a check-in with the office manager.'},
-    {n:'Denver — Cherry Creek',dr:'Dr. L. Nguyen',c:87,r:3.9,t:3.1,s:'Remake Trend',k:'warn',reg:'we',flag:1,tr:[2.0,2.2,2.8,3.1,3.6,3.9],note:'Remake rate is trending up on dentures. Suggested next step: review recent cases with the practice.'},
-    {n:'Atlanta — Buckhead',dr:'Dr. J. Okafor',c:126,r:1.1,t:2.4,s:'Top Performer',k:'ok',reg:'se',top:1,tr:[1.5,1.4,1.3,1.2,1.2,1.1],note:'Lowest remake rate and fastest turnaround in the Southeast.'}
-  ];
-  var flt='all',reg='all';
-  function spark(a,warn){var mx=5.5,w=280,h=70,p=a.map(function(v,i){return (i*w/(a.length-1)).toFixed(1)+','+(h-4-(h-10)*v/mx).toFixed(1);}).join(' ');
-    return '<svg viewBox="0 0 '+w+' '+h+'" width="100%" role="img" aria-label="Remake rate over six months"><line x1="0" x2="'+w+'" y1="'+(h-4-(h-10)*3.5/mx)+'" y2="'+(h-4-(h-10)*3.5/mx)+'" stroke="rgba(10,31,26,.25)" stroke-dasharray="4 4"/><polyline pathLength="1" class="spk" points="'+p+'" fill="none" stroke="'+(warn?'#D98A1F':'#003A30')+'" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';}
-  function rows(){var o='',n=0;ROWS.forEach(function(x,i){if((flt==='flag'&&!x.flag)||(flt==='top'&&!x.top)||(reg!=='all'&&x.reg!==reg))return;
-      o+='<button class="lr" data-i="'+i+'" style="--i:'+n+'"><span class="ln1">'+x.n+'</span><span class="ldr">'+x.dr+'</span><span class="lc">'+x.c+' cases/mo</span><span class="'+(x.k==='warn'?'bad':'')+'">'+x.r.toFixed(1)+'% remakes</span><span class="lt2">'+x.t.toFixed(1)+'d turnaround</span><span><em class="st '+x.k+'">'+(x.k==='warn'?'&#9650; ':'&#9679; ')+x.s+'</em></span></button>';n++;});
-    $('lgRows').innerHTML=o||'<p class="lg-0">No example locations match this filter.</p>';
-    $('lgCount').textContent='Showing '+n+' of 142 locations';
-    each('#lgRows .lr',function(b){b.addEventListener('click',function(){openD(+b.getAttribute('data-i'));});});}
-  function openD(i){var x=ROWS[i],w=x.k==='warn';
-    $('drawer').innerHTML='<button class="dx" aria-label="Close detail">&times;</button><em class="st '+x.k+'">'+(w?'&#9650; ':'&#9679; ')+x.s+'</em><h4>'+x.n+'</h4><p class="dd">'+x.dr+' &middot; lead doctor</p>'+
-      '<div class="dk3"><div><small>Cases / mo</small><b>'+x.c+'</b></div><div><small>Remakes</small><b>'+x.r.toFixed(1)+'%</b></div><div><small>Turnaround</small><b>'+x.t.toFixed(1)+'d</b></div></div>'+
-      '<small class="dl">Remake rate, last six months</small>'+spark(x.tr,w)+'<small class="dl2">Dashed line: 3.5% alert threshold</small><p class="dn">'+x.note+'</p>';
-    $('ledger').classList.add('open');$('drawer').setAttribute('aria-hidden','false');
-    $('drawer').querySelector('.dx').addEventListener('click',closeD);$('drawer').querySelector('.dx').focus();}
-  function closeD(){$('ledger').classList.remove('open');$('drawer').setAttribute('aria-hidden','true');}
-  $('drScrim').addEventListener('click',closeD);d.addEventListener('keydown',function(e){if(e.key==='Escape')closeD();});
-  each('.pills button',function(b){b.addEventListener('click',function(){flt=b.getAttribute('data-f');each('.pills button',function(x){x.setAttribute('aria-selected',x===b?'true':'false');});closeD();rows();});});
-  $('lgReg').addEventListener('change',function(){reg=this.value;closeD();rows();});
-  rows();
+  /* ---- hero: Dandy Hub Insights window ---- */
+  var M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var ORD={s:[['Crown & bridge','#003A30',[40,46,54,61,71,82,99,130,178,200,199,228]],['Dentures','#5fb39a',[10,13,16,21,23,26,29,52,76,76,76,85]],['Other','#C9DDD5',[11,11,14,15,19,24,26,35,38,52,56,43]]]};
+  var PRICE=[95,160,70],SHARE=[.42,.33,.25];
+  var RM={m:M.slice(5),s:[['Crown & bridge','#003A30',[2.6,2.4,2.5,2.2,2.4,2.3,2.33]],['Dentures','#5fb39a',[1.9,1.7,1.8,1.5,1.6,1.4,1.56]],['Implants','#D98A1F',[2.1,2.6,6.4,3.4,2.2,1.9,1.79]]]};
+  var tab='orders',loc='all';
+  function f(i){return loc==='all'?1:SHARE[+loc]*(1+((i*7+(+loc)*3)%5-2)*.04);}
+  function nice(n){var p=Math.pow(10,Math.floor(Math.log10(n))),k=n/p;return (k<=1?1:k<=2?2:k<=2.5?2.5:k<=5?5:10)*p;}
+  function fmt(n,money){return money?(n>=1000?'$'+Math.round(n/1000)+'K':'$'+Math.round(n)):Math.round(n).toLocaleString('en-US');}
+  var W=1000,H=340,L=46,R=10,T=14,B=30;
+  function axes(max,money,pct){var o='';for(var i=0;i<=4;i++){var v=max*i/4,y=H-B-(H-B-T)*i/4;o+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'" stroke="rgba(10,31,26,.08)"/><text x="'+(L-8)+'" y="'+(y+4)+'" text-anchor="end">'+(pct?v+'%':fmt(v,money))+'</text>';}return o;}
+  function bars(money){var tot=M.map(function(_,i){return ORD.s.reduce(function(a,s,k){return a+s[2][i]*f(i)*(money?PRICE[k]:1);},0);});
+    var max=nice(Math.max.apply(null,tot)*1.05),o=axes(max,money),bw=(W-L-R)/12;
+    M.forEach(function(m,i){var y=H-B;ORD.s.forEach(function(s,k){var v=s[2][i]*f(i)*(money?PRICE[k]:1),h=(H-B-T)*v/max;y-=h;
+        o+='<rect class="bar" style="--i:'+i+'" x="'+(L+i*bw+bw*.2)+'" y="'+y.toFixed(1)+'" width="'+(bw*.6).toFixed(1)+'" height="'+Math.max(0,h-1.5).toFixed(1)+'" rx="2.5" fill="'+s[1]+'"/>';});
+      o+='<text x="'+(L+i*bw+bw/2)+'" y="'+(H-9)+'" text-anchor="middle">'+m+'</text>';});
+    var sum=tot.reduce(function(a,b){return a+b;},0);
+    $('hK1').textContent=money?'Dandy lab spend, Jan 1 to Dec 5':'Placed orders, Jan 1 to Dec 5';
+    $('hK2').textContent=money?'$'+Math.round(sum).toLocaleString('en-US'):Math.round(sum).toLocaleString('en-US');
+    return {svg:o,leg:ORD.s};}
+  function lines(){var max=8,o=axes(max,false,true),n=RM.m.length,x=function(i){return L+20+(W-L-R-40)*i/(n-1);},y=function(v){return H-B-(H-B-T)*v/max;};
+    o+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(5)+'" y2="'+y(5)+'" stroke="#003A30" stroke-opacity=".45" stroke-dasharray="5 5"/><text x="'+(L+6)+'" y="'+(y(5)-7)+'">Benchmark 5%</text>';
+    var k=loc==='all'?1:[.9,1.25,.8][+loc];
+    RM.s.forEach(function(s){var pts=s[2].map(function(v,i){return x(i)+','+y(Math.min(7.6,v*k)).toFixed(1);});
+      o+='<polyline class="ln" pathLength="1" points="'+pts.join(' ')+'" fill="none" stroke="'+s[1]+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+      s[2].forEach(function(v,i){o+='<circle cx="'+x(i)+'" cy="'+y(Math.min(7.6,v*k)).toFixed(1)+'" r="3.5" fill="#fff" stroke="'+s[1]+'" stroke-width="2"/>';});});
+    RM.m.forEach(function(m,i){o+='<text x="'+x(i)+'" y="'+(H-9)+'" text-anchor="middle">'+m+'</text>';});
+    $('hK1').textContent='Remake rate, Jun 5 to Dec 5';
+    $('hK2').innerHTML=(2.1*k).toFixed(1)+'%<em>Benchmark under 5%</em>';
+    return {svg:o,leg:RM.s};}
+  function draw(){var r=tab==='remakes'?lines():bars(tab==='spend');
+    $('hChart').innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Illustrative '+tab+' chart">'+r.svg+'</svg>';
+    $('hLeg').innerHTML=r.leg.map(function(s){return '<span><i style="background:'+s[1]+'"></i>'+s[0].replace('&','&amp;')+'</span>';}).join('');
+    $('hAlert').hidden=tab!=='remakes';$('hDate').textContent=(tab==='remakes'?'Jun 5':'Jan 1')+' to Dec 5, 2026';}
+  [].forEach.call(d.querySelectorAll('.hub-tabs button'),function(b){b.addEventListener('click',function(){tab=b.getAttribute('data-t');
+    [].forEach.call(d.querySelectorAll('.hub-tabs button'),function(x){x.setAttribute('aria-selected',x===b?'true':'false');});draw();});});
+  $('hLoc').addEventListener('change',function(){loc=this.value;draw();});
+  draw();
 
   /* ---- bento: SLA stages + benchmark toggle ---- */
   (function(){var s=$('stg').children,k=0;s[0].className='on';setInterval(function(){k=(k+1)%s.length;for(var i=0;i<s.length;i++)s[i].className=i<k?'done':i===k?'on':'';},1600);})();
@@ -1082,10 +1085,10 @@ blockquote .dim{color:rgba(0,58,48,.62)}
   function fire(e){if(e.classList.contains('go'))return;e.classList.add('go');[].forEach.call(e.querySelectorAll('[data-n]'),count);
     if(e.id==='zoom'){var zc=e.querySelectorAll('.zc'),k=0;setTimeout(function(){zc[0].classList.add('on');setInterval(function(){zc[k].classList.remove('on');k=(k+1)%zc.length;zc[k].classList.add('on');},1700);},1200);}}
   if(!('IntersectionObserver' in window)){an.forEach(fire);}else{var io2=new IntersectionObserver(function(en){seen=true;en.forEach(function(x){if(x.isIntersecting){fire(x.target);io2.unobserve(x.target);}});},{threshold:.3});an.forEach(function(e){io2.observe(e);});setTimeout(function(){if(!seen)an.forEach(fire);},2500);}
-  var an=[].slice.call(d.querySelectorAll('.an')),seen=false,RM=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
-  function count(el){if(RM)return;var n=parseFloat(el.getAttribute('data-n')),dp=+(el.getAttribute('data-d')||0),t0=null;
+  var an=[].slice.call(d.querySelectorAll('.an')),seen=false,RMO=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
+  function count(el){if(RMO)return;var n=parseFloat(el.getAttribute('data-n')),dp=+(el.getAttribute('data-d')||0),t0=null;
     function st(t){if(!t0)t0=t;var p=Math.min(1,(t-t0)/1100),e=1-Math.pow(1-p,3);el.textContent=(n*e).toFixed(dp);if(p<1)requestAnimationFrame(st);else el.textContent=n.toFixed(dp);}requestAnimationFrame(st);}
-  function fire(e){if(e.classList.contains('go'))return;e.classList.add('go');[].forEach.call(e.querySelectorAll('[data-n]'),count);if(e.id==='zt'&&!RM)window.__zstart();}
+  function fire(e){if(e.classList.contains('go'))return;e.classList.add('go');[].forEach.call(e.querySelectorAll('[data-n]'),count);if(e.id==='zt'&&!RMO)window.__zstart();}
   if(!('IntersectionObserver' in window)){an.forEach(fire);}else{var io2=new IntersectionObserver(function(en){seen=true;en.forEach(function(x){if(x.isIntersecting){fire(x.target);io2.unobserve(x.target);}});},{threshold:.2});an.forEach(function(e){io2.observe(e);});setTimeout(function(){if(!seen)an.forEach(fire);},2500);}
   function post(){try{parent.postMessage({__lpCustomHtmlHeight:Math.max(d.body.scrollHeight,d.documentElement.scrollHeight)},'*');}catch(_){}}
   try{new ResizeObserver(post).observe(d.body);}catch(_){}window.addEventListener('load',post);setTimeout(post,500);
