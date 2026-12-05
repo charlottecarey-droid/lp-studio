@@ -499,8 +499,6 @@ html:not(.js) .gr-split .bar .a{width:27.2%}html:not(.js) .gr-split .bar .b{widt
 <script>document.documentElement.classList.add("js");</script>
 
 <style id="trim">
-.gr-ops-out{margin-top:20px;padding:6px 38px 30px;border-radius:var(--radius);background:var(--card);border:1px solid var(--lineD)}
-@media(max-width:980px){.gr-ops-out{padding:6px 20px 24px}}
 .gr-hero-photo{position:relative;isolation:isolate}
 .gr-photo{position:absolute;inset:0 0 0 auto;width:70%;z-index:-1}
 .gr-photo img{width:100%;height:100%;object-fit:cover;object-position:72% 30%;display:block}
@@ -761,6 +759,11 @@ html:not(.js) .gr-split .bar .a{width:27.2%}html:not(.js) .gr-split .bar .b{widt
           </div>
         </div>
         <div style="margin-top:30px"><span class="pp-eyebrow">Incremental opportunity by product line</span><div class="gr-prodrows" id="oProds"></div></div>
+        <div class="gr-ops">
+          <div><b id="oAppt">0</b><span>clinical appointments reclaimed a year</span><small>Operational. Not a dollar figure.</small></div>
+          <div><b id="oProd">$0</b><span>potential additional production</span><small>If freed chair time is refilled. Not profit, and not included in the total above.</small></div>
+          <div><b id="oCap">$0</b><span>scanner capital expenditure avoided</span><small id="oCapN">One time. Kept separate from annual value.</small></div>
+        </div>
         <details class="gr-meth">
           <summary>How this is calculated</summary>
           <ol>
@@ -774,12 +777,7 @@ html:not(.js) .gr-split .bar .a{width:27.2%}html:not(.js) .gr-split .bar .b{widt
       </div>
     </div>
 
-    <div class="gr-ops gr-ops-out">
-          <div><b id="oAppt">0</b><span>clinical appointments reclaimed a year</span><small>Operational. Not a dollar figure.</small></div>
-          <div><b id="oProd">$0</b><span>potential additional production</span><small>If freed chair time is refilled. Not profit, and not included in the total above.</small></div>
-          <div><b id="oCap">$0</b><span>scanner capital expenditure avoided</span><small id="oCapN">One time. Kept separate from annual value.</small></div>
-        </div>
-        <div class="gr-conv rv">
+    <div class="gr-conv rv">
       <div>
         <h3>Turn this scenario into a plan.</h3>
         <p>We'll rebuild it with your own case volumes and lab spend.</p>
