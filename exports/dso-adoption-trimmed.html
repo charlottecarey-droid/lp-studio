@@ -193,10 +193,6 @@ footer a:hover{color:#fff}
 .fr img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;filter:saturate(.75) brightness(.8);transition:filter .8s ease}
 .fr.on img{filter:none}
 .fr:nth-child(1) img{object-position:56% 50%}.fr:nth-child(2) img{object-position:72% 50%}.fr:nth-child(3) img{object-position:60% 50%}.fr:nth-child(4) img{object-position:36% 50%}.fr:nth-child(5) img{object-position:70% 50%}
-.fr::after{content:"";position:absolute;inset:60% 0 0 0;background:linear-gradient(rgba(0,17,19,0),rgba(0,17,19,.78));opacity:0;transition:opacity .6s ease}
-.fr.on::after{opacity:1}
-.fr .t{position:absolute;left:22px;right:22px;bottom:20px;z-index:1;font-family:var(--display);font-size:clamp(18px,1.7vw,24px);line-height:1.2;color:#fff;opacity:0;transform:translateY(8px);transition:opacity .5s ease .15s,transform .5s ease .15s}
-.fr.on .t{opacity:1;transform:none}
 .fr:focus-visible{outline:2px solid var(--green);outline-offset:3px}
 /* challenge */
 .both{display:grid;grid-template-columns:1fr 220px 1fr;gap:0;margin-top:56px;align-items:stretch}
@@ -269,7 +265,6 @@ cite{display:block;margin-top:22px;font-style:normal;font-size:15px;color:rgba(2
   .hsplit{grid-template-columns:1fr;gap:24px;padding:44px 0 36px}
   .film{gap:5px;height:340px}
   .fr.on{flex-grow:7}
-  .fr .t{left:14px;right:14px;bottom:14px;font-size:17px}
   .both{grid-template-columns:1fr}
   .mid{padding:8px 0}.mid::before{display:none}.mid p{max-width:none;background:none}
   .team,.people,.st2{grid-template-columns:1fr;gap:32px}
@@ -292,7 +287,7 @@ cite{display:block;margin-top:22px;font-style:normal;font-size:15px;color:rgba(2
   .pst>div{padding:16px 0;border-left:0;border-top:1px solid rgba(255,255,255,.2)}
   .pst>div:first-child{border-top:0}
 }
-@media (prefers-reduced-motion:reduce){.fr,.fr img,.fr .t,.ph img,.tl span{transition:none}}
+@media (prefers-reduced-motion:reduce){.fr,.fr img,.ph img,.tl span{transition:none}}
 
 /* other pillars */
 .pcs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:52px}
@@ -331,11 +326,11 @@ cite{display:block;margin-top:22px;font-style:normal;font-size:15px;color:rgba(2
       <div><p class="sub">Give every doctor the technology, training and clinical support to make the change their own.</p><a class="btn btn-ink" href="#support">See how we support them</a></div>
     </div>
     <div class="film" id="film" role="group" aria-label="Moments from practices working with Dandy">
-      <button type="button" class="fr" aria-pressed="false"><img src="https://images.prismic.io/dandy/b_vAoYC_HuPKg1PY_099A1477-1.jpg?auto=format,compress&amp;w=1400" alt="A first scan, with the patient in the chair"><span class="t">A first scan, with the patient in the chair.</span></button>
-      <button type="button" class="fr on" aria-pressed="true"><img src="https://images.prismic.io/dandy/WAnqK5ijP6_mzpl0_Dr.JaskarenRandhawa-9683-1.jpeg?auto=format,compress&amp;w=1400" alt="Dr. Jaskaren Randhawa reviews a scan on screen"><span class="t">Dr. Jaskaren Randhawa reviews a scan on screen.</span></button>
-      <button type="button" class="fr" aria-pressed="false"><img src="https://images.prismic.io/dandy/nLCe1b1pEbOd4VeT_Kristi.00_00_34_14.Still001-2.webp?auto=format,compress&amp;w=1400" alt="Clinicians at a Dental Care Alliance practice"><span class="t">Clinicians at a Dental Care Alliance practice.</span></button>
-      <button type="button" class="fr" aria-pressed="false"><img src="https://images.prismic.io/dandy/0VRMb-0-KpZsMkPC_Webster_Action_05470-2.webp?auto=format,compress&amp;w=1400" alt="A Dental Care Alliance doctor with a patient"><span class="t">A Dental Care Alliance doctor with a patient.</span></button>
-      <button type="button" class="fr" aria-pressed="false"><img src="https://images.prismic.io/dandy/XcfViQRPBnD9woSw_Tioga_Celebration_Action-DSC01993_LE_upscale_gentle.webp?auto=format,compress&amp;w=1400" alt="Chairside at a Dental Care Alliance practice"><span class="t">Chairside at a Dental Care Alliance practice.</span></button>
+      <button type="button" class="fr" aria-pressed="false"><img src="https://images.prismic.io/dandy/b_vAoYC_HuPKg1PY_099A1477-1.jpg?auto=format,compress&amp;w=1400" alt="A first scan, with the patient in the chair"></button>
+      <button type="button" class="fr on" aria-pressed="true"><img src="https://images.prismic.io/dandy/WAnqK5ijP6_mzpl0_Dr.JaskarenRandhawa-9683-1.jpeg?auto=format,compress&amp;w=1400" alt="Dr. Jaskaren Randhawa reviews a scan on screen"></button>
+      <button type="button" class="fr" aria-pressed="false"><img src="https://images.prismic.io/dandy/nLCe1b1pEbOd4VeT_Kristi.00_00_34_14.Still001-2.webp?auto=format,compress&amp;w=1400" alt="Clinicians at a Dental Care Alliance practice"></button>
+      <button type="button" class="fr" aria-pressed="false"><img src="https://images.prismic.io/dandy/0VRMb-0-KpZsMkPC_Webster_Action_05470-2.webp?auto=format,compress&amp;w=1400" alt="A Dental Care Alliance doctor with a patient"></button>
+      <button type="button" class="fr" aria-pressed="false"><img src="https://images.prismic.io/dandy/XcfViQRPBnD9woSw_Tioga_Celebration_Action-DSC01993_LE_upscale_gentle.webp?auto=format,compress&amp;w=1400" alt="Chairside at a Dental Care Alliance practice"></button>
     </div>
   </div>
 </section>
