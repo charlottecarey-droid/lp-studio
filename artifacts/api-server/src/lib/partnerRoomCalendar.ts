@@ -249,10 +249,10 @@ export async function syncRoomCalendar(pageId: number, opts: { now?: Date; custo
     return { ok, note, drafted };
   };
   const allowedDomains = Array.isArray(settings.allowedDomains) ? settings.allowedDomains : [];
-  if (allowedDomains.length === 0) return finish(false, "Add the customer's email domain under Settings first. The room shows meetings that have a guest at that domain.");
+  if (allowedDomains.length === 0) return finish(false, "Add the customer's email domain under Access first. The room shows meetings that have a guest at that domain.");
   // Our own domain may be on the list (to let teammates in), but it never decides which meetings show.
   const domains = customerDomains(allowedDomains, await ownDomains(settings.tenantId, settings.calendarConnectionId ?? null).catch(() => new Set<string>()));
-  if (domains.length === 0) return finish(false, `Only your own team's domain (${allowedDomains.join(", ")}) is saved for this room. Add the customer's email domain under Settings: the room shows meetings that have a guest at the customer's domain.`);
+  if (domains.length === 0) return finish(false, `Only your own team's domain (${allowedDomains.join(", ")}) is saved for this room. Add the customer's email domain under Access: the room shows meetings that have a guest at the customer's domain.`);
   try {
     const connectionId = settings.calendarConnectionId ?? null;
     const from = new Date(now.getTime() - WINDOW_BACK_MS);

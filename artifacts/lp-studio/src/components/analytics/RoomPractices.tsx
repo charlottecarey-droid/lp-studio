@@ -217,7 +217,7 @@ export function RoomPractices({ pageId, onChanged, hubWaves = [] }: { pageId: nu
           </Button>
         </span>
       </div>
-      {data.noDirectOutreach && <p className="text-xs text-muted-foreground">This account doesn’t allow direct outreach to its practices, so welcome kits can’t be sent. Change that under Settings.</p>}
+      {data.noDirectOutreach && <p className="text-xs text-muted-foreground">This account doesn’t allow direct outreach to its practices, so welcome kits can’t be sent. Change that under Connections.</p>}
       {note && <p role="status" className={`text-sm ${note.ok ? "text-emerald-700" : "text-destructive"}`}>{note.text}</p>}
 
       <div className="overflow-x-auto rounded-md border">

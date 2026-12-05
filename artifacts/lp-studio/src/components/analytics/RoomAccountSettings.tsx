@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useBrandConfig } from "@/components/BrandSwatches";
 import { roomHeadlineDefault, type RoomTeamGroup } from "@/blocks/BlockRoomWorkspace";
-import { RoomAccountFields, RoomTeamFields, type RoomAccountProps, type RoomTeamProps } from "./RoomAccountEditor";
+import { RoomAccountFields, RoomTeamFields, type RoomAccountGroup, type RoomAccountProps, type RoomTeamProps } from "./RoomAccountEditor";
 
 type Saved = { patch?: Record<string, unknown>; error?: string };
 
@@ -63,14 +63,14 @@ function useDraft<T extends object>(name: string, pageId: number, stored: T, bod
 }
 
 /** Who the hub is for, how it opens, the logos, the "Schedule" button, the kickoff date and the cover. */
-export function RoomAccountSettings({ pageId, account, team, onSaved }: { pageId: number; account: Partial<RoomAccountProps>; team: RoomTeamGroup[]; onSaved: (patch: Record<string, unknown>) => void | Promise<void> }) {
+export function RoomAccountSettings({ pageId, account, team, onSaved, groups, name = "account" }: { /** Only these parts of the form (the hub page shows each under its own section). */ groups?: RoomAccountGroup[]; /** The section this copy reports unsaved changes under. */ name?: string; pageId: number; account: Partial<RoomAccountProps>; team: RoomTeamGroup[]; onSaved: (patch: Record<string, unknown>) => void | Promise<void> }) {
   const brand = useBrandConfig();
   const fallback = roomHeadlineDefault(brand?.brandName);
   // A headline left as the default is stored blank, so it keeps following the brand name.
-  const { draft, setDraft, bar } = useDraft("account", pageId, account, (d) => ({ account: { ...d, headline: (d.headline ?? "").trim() === fallback ? "" : (d.headline ?? "") } }), onSaved);
+  const { draft, setDraft, bar } = useDraft(name, pageId, account, (d) => ({ account: { ...d, headline: (d.headline ?? "").trim() === fallback ? "" : (d.headline ?? "") } }), onSaved);
   return (
     <section className="max-w-2xl space-y-3" data-room-account-settings>
-      <RoomAccountFields props={draft} update={(patch) => setDraft((d) => ({ ...d, ...patch }))} team={team} brandName={brand?.brandName} note="The social graphics, one-pager and media kit follow these logo sizes. After you save, they are remade when the marketing tab is next opened." />
+      <RoomAccountFields groups={groups} props={draft} update={(patch) => setDraft((d) => ({ ...d, ...patch }))} team={team} brandName={brand?.brandName} note="The social graphics, one-pager and media kit follow these logo sizes. After you save, they are remade the next time the launch files are opened." />
       {bar}
     </section>
   );

@@ -336,7 +336,7 @@ export function RoomPlanSection({
               </div>
               {isOpen && (
                 <div className="space-y-2 border-t p-2">
-                  <Input value={g.checkpoint ?? ""} onChange={(e) => setGroup(gi, { checkpoint: e.target.value })} className="h-8 text-xs" placeholder="Checkpoint: what done looks like for this phase (optional)" aria-label="Checkpoint" />
+                  <label className="block min-w-0 space-y-1 text-[11px] font-medium text-muted-foreground"><span>Checkpoint (optional)</span><Input value={g.checkpoint ?? ""} onChange={(e) => setGroup(gi, { checkpoint: e.target.value })} className="h-8 text-xs text-foreground" /></label>
                   {g.rows.map((r, ri) => (
                     <div key={ri} className={`space-y-1.5 rounded-md border p-2 ${r.hidden ? "bg-muted/40" : ""}`} data-room-plan-step={r.task}>
                       <div className="flex items-center gap-1.5">
@@ -348,20 +348,20 @@ export function RoomPlanSection({
                         <Button type="button" variant="ghost" size="sm" className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive" aria-label={`Remove the step ${r.task}`} onClick={() => { setPicked(new Set()); setGroup(gi, { rows: g.rows.filter((_, j) => j !== ri) }); }}><Trash2 className="h-3.5 w-3.5" /></Button>
                       </div>
                       <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
-                        <Input value={r.target ?? ""} onChange={(e) => setRow(gi, ri, { target: e.target.value })} className="h-8 text-xs" placeholder="Target (2026-12-15 or Week 2)" aria-label="Target date" />
-                        <Input value={r.ourOwner ?? ""} onChange={(e) => setRow(gi, ri, { ourOwner: e.target.value })} className="h-8 text-xs" placeholder="Our owner" aria-label="Our owner" list="room-plan-ours" />
-                        <Input value={r.partnerOwner ?? ""} onChange={(e) => setRow(gi, ri, { partnerOwner: e.target.value })} className="h-8 text-xs" placeholder="Customer owner" aria-label="Customer owner" list="room-plan-theirs" />
+                        <label className="block min-w-0 space-y-1 text-[11px] font-medium text-muted-foreground"><span>Target (a date, or “Week 2”)</span><Input value={r.target ?? ""} onChange={(e) => setRow(gi, ri, { target: e.target.value })} className="h-8 text-xs text-foreground" /></label>
+                        <label className="block min-w-0 space-y-1 text-[11px] font-medium text-muted-foreground"><span>Our owner</span><Input value={r.ourOwner ?? ""} onChange={(e) => setRow(gi, ri, { ourOwner: e.target.value })} className="h-8 text-xs text-foreground" list="room-plan-ours" /></label>
+                        <label className="block min-w-0 space-y-1 text-[11px] font-medium text-muted-foreground"><span>Customer owner</span><Input value={r.partnerOwner ?? ""} onChange={(e) => setRow(gi, ri, { partnerOwner: e.target.value })} className="h-8 text-xs text-foreground" list="room-plan-theirs" /></label>
                       </div>
                       <div className={`grid grid-cols-1 gap-1.5 ${r.customerAction === "upload" ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
-                        <select className={selectCls} value={r.status ?? "not-started"} onChange={(e) => setRow(gi, ri, { status: e.target.value as PlanStatus })} aria-label="Status">
-                          {STATUS.map((s) => <option key={s.value} value={s.value}>Status: {s.label}</option>)}
-                        </select>
-                        <select className={selectCls} value={r.customerAction ?? ""} onChange={(e) => setRow(gi, ri, { customerAction: (e.target.value || undefined) as PlanRow["customerAction"] })} aria-label="What the customer can do">
-                          {ACTION.map((a) => <option key={a.value} value={a.value}>Customer: {a.label.toLowerCase()}</option>)}
-                        </select>
-                        {r.customerAction === "upload" && <Input value={r.uploadLabel ?? ""} onChange={(e) => setRow(gi, ri, { uploadLabel: e.target.value })} className="h-8 text-xs" placeholder="Button label (Upload roster)" aria-label="Upload button label" />}
+                        <label className="block min-w-0 space-y-1 text-[11px] font-medium text-muted-foreground"><span>Status</span><select className={`${selectCls} w-full text-foreground`} value={r.status ?? "not-started"} onChange={(e) => setRow(gi, ri, { status: e.target.value as PlanStatus })}>
+                          {STATUS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+                        </select></label>
+                        <label className="block min-w-0 space-y-1 text-[11px] font-medium text-muted-foreground"><span>What the customer can do</span><select className={`${selectCls} w-full text-foreground`} value={r.customerAction ?? ""} onChange={(e) => setRow(gi, ri, { customerAction: (e.target.value || undefined) as PlanRow["customerAction"] })}>
+                          {ACTION.map((a) => <option key={a.value} value={a.value}>{a.label}</option>)}
+                        </select></label>
+                        {r.customerAction === "upload" && <label className="block min-w-0 space-y-1 text-[11px] font-medium text-muted-foreground"><span>Upload button label</span><Input value={r.uploadLabel ?? ""} onChange={(e) => setRow(gi, ri, { uploadLabel: e.target.value })} className="h-8 text-xs text-foreground" /></label>}
                       </div>
-                      <Input value={r.note ?? ""} onChange={(e) => setRow(gi, ri, { note: e.target.value })} className="h-8 text-xs" placeholder="Note for the customer (optional)" aria-label="Note" />
+                      <label className="block min-w-0 space-y-1 text-[11px] font-medium text-muted-foreground"><span>Note for the customer (optional)</span><Input value={r.note ?? ""} onChange={(e) => setRow(gi, ri, { note: e.target.value })} className="h-8 text-xs text-foreground" /></label>
                     </div>
                   ))}
                   <Button type="button" variant="outline" size="sm" className="h-7 gap-1 text-xs" onClick={() => setGroup(gi, { rows: [...g.rows, { task: "", status: "not-started" }] })} data-room-plan-add-step>

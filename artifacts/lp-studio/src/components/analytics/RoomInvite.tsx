@@ -127,7 +127,7 @@ export function RoomInviteSection({ pageId, onInvited, hideIntro = false, gifts,
       {contacts === null ? (
         <p className="text-sm text-muted-foreground">Loading the account's contacts…</p>
       ) : contacts.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{found ? "This account has no contacts with a work email yet." : "No matching account found, so there are no contacts to pick from. Add addresses below, or set the Salesforce account ID under Slack and connections."}</p>
+        <p className="text-sm text-muted-foreground">{found ? "This account has no contacts with a work email yet." : "No matching account found, so there are no contacts to pick from. Add addresses below, or set the Salesforce account ID under Connections."}</p>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">

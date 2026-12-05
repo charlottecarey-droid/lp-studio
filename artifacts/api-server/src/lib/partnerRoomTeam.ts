@@ -177,8 +177,8 @@ export function roomSetupChecklist(f: RoomSetupFacts): SetupItem[] {
     f.teamFilled
       ? { done: true, text: `Customer team filled in from the account (${n(f.teamFilled, "person", "people")}). Check it is the right group` }
       : { done: false, text: "Add the customer's team (Team module: add people, paste a list, or pull from the account)" },
-    f.domain ? { done: true, text: `Customer email domain set to ${f.domain}` } : { done: false, text: "Add the customer's email domain (Manage → Settings)" },
-    f.practicesLinked ? { done: true, text: "Practice list linked to the locations sheet" } : { done: false, text: "Connect the practice list (Manage → Practices & files)" },
+    f.domain ? { done: true, text: `Customer email domain set to ${f.domain}` } : { done: false, text: "Add the customer's email domain (Access)" },
+    f.practicesLinked ? { done: true, text: "Practice list linked to the locations sheet" } : { done: false, text: "Connect the practice list (Practices)" },
     f.practiceSite === "found"
       ? { done: true, text: "Practice microsite found and linked in the launch kit" }
       : f.practiceSite === "drafted"
@@ -186,11 +186,11 @@ export function roomSetupChecklist(f: RoomSetupFacts): SetupItem[] {
         : { done: false, text: "Create the practice microsite (no practice-microsite template was found to make one from)" },
     { done: false, text: "Add the customer's logo and the kickoff date" },
     { done: false, text: f.ownerNamed ? "Fill in the rest of your team (the account owner is already on it)" : "Fill in your team, with emails so people can be tagged" },
-    { done: false, text: "Connect your calendar (Manage → Calendar & minutes) so meetings and minutes appear" },
-    { done: false, text: "Connect the account's Slack channel (Manage → Settings)" },
+    { done: false, text: "Connect your calendar (Calendar and minutes) so meetings and minutes appear" },
+    { done: false, text: "Connect the account's Slack channel (Notifications)" },
     { done: false, text: "Open the Launch kit tab once to create the one-pager, graphics and media kit" },
     { done: true, text: "Asks for a work email before showing anything (invited people go straight in)" },
-    { done: false, text: `Publish, then invite the customer's team (Manage → Settings → Invite)${f.contacts ? `: ${n(f.contacts, "contact", "contacts")} on the account` : ""}` },
+    { done: false, text: `Publish, then invite the customer's team (Invites)${f.contacts ? `: ${n(f.contacts, "contact", "contacts")} on the account` : ""}` },
   ];
 }
 

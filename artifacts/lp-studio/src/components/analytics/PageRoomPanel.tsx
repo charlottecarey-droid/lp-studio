@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { CheckSwitch } from "./CheckSwitch";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronDown, Download, DoorOpen, RotateCcw, Trash2, Upload, UserCheck, UserX, X } from "lucide-react";
+import { Check, ChevronDown, Download, DoorOpen, RotateCcw, Search, Trash2, Upload, UserCheck, UserX, X } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import { rolloutPace } from "@/lib/room-pace";
 import { RoomPractices } from "./RoomPractices";
 import { RoomSetupChecklist, type HubSetupItem } from "./RoomSetup";
 import { RoomAccountSettings, RoomTeamSettings, UnsavedSettings, accountHint, teamHint } from "./RoomAccountSettings";
-import type { RoomAccountProps, RoomTeamProps } from "./RoomAccountEditor";
+import type { RoomAccountGroup, RoomAccountProps, RoomTeamProps } from "./RoomAccountEditor";
 import type { RoomTeamGroup } from "@/blocks/BlockRoomWorkspace";
 import { RoomStagePrompt, RoomStageSection, STAGE_LABEL, type HubStage } from "./RoomStage";
 import { OutreachSetting, RoomPlays } from "./RoomPlays";
@@ -25,6 +25,7 @@ import { RoomLinksSection, type HubLink } from "./RoomLinks";
 import { RoomPlanQueueSection, planQueueHint, type PlanQueueItem } from "./RoomPlanQueue";
 import { RoomReminderSection } from "./RoomReminder";
 import { RoomSlackPreview } from "./RoomSlackPreview";
+import { ROLLOUT_VIEWS, WIDE_VIEWS, hubNav, hubViewForSetup, hubViewFrom, isHubView, searchHub, type HubNavGroup, type HubView } from "./room-nav";
 import { ROOM_OVERVIEW_SECTIONS, roomMarketingNames, type RoomOverviewSection } from "@/blocks/BlockRoomWorkspace";
 
 /**
@@ -197,8 +198,10 @@ function PageCardHead({ title, about, hint, actions }: { title: React.ReactNode;
  * has a `title` (otherwise the section's own heading leads). In the pop-up: the
  * section as it always was, a heading over its content.
  */
-function Panel({ title, about, hint, actions, children, ...rest }: { title?: React.ReactNode; about?: React.ReactNode; hint?: string; actions?: React.ReactNode; children: React.ReactNode } & Record<`data-${string}`, string | boolean | undefined>) {
+function Panel({ title, about, hint, actions, nav, children, ...rest }: { title?: React.ReactNode; about?: React.ReactNode; hint?: string; actions?: React.ReactNode; /** The section of the hub's page this belongs to: drawn only while that section is open. */ nav?: string; children: React.ReactNode } & Record<`data-${string}`, string | boolean | undefined>) {
   const page = useContext(PageCards);
+  const at = useContext(SettingsNav);
+  if (at && nav && at.active !== nav) return null;
   if (page) {
     return (
       <section className={PAGE_CARD} {...rest}>
@@ -238,7 +241,7 @@ function Fold({ title, hint, about, defaultOpen = false, nav, children, ...rest 
     return (
       <section hidden={page.active !== nav} className={PAGE_CARD} data-room-settings-card {...rest}>
         {/* The pop-up's one-line summary becomes a status chip only when it is short; a sentence there just restates the card. */}
-        <PageCardHead title={title} about={about || hint} hint={about && hint && hint.length < 32 ? hint : undefined} />
+        <PageCardHead title={title} about={hint && hint.length >= 32 ? hint : undefined} hint={hint && hint.length < 32 ? hint : undefined} />
         <PageCards.Provider value={false}>
           <div className={PAGE_CARD_BODY}>{children}</div>
         </PageCards.Provider>
@@ -284,47 +287,136 @@ function Fold({ title, hint, about, defaultOpen = false, nav, children, ...rest 
  * section on the right at full width. A dot marks a section with a setup step
  * still to do.
  */
-function SettingsShell({ page, active, onPick, sections, todo, unsaved, footer, children }: { page: boolean; active: string; onPick: (key: string) => void; sections: string[]; todo: Set<string>; /** Sections with edits not saved yet. */ unsaved: Set<string>; /** Under the list: what is done to the hub as a whole (archive). */ footer?: React.ReactNode; children: React.ReactNode }) {
-  if (!page) return <div className="space-y-2" data-room-settings>{children}</div>;
-  const shown = SETTINGS_SECTIONS.filter((x) => sections.includes(x.key));
+function SettingsShell({ page, children }: { page: boolean; children: React.ReactNode }) {
+  // On the hub's page each section shows by itself (picked from the page's one list), so this is only spacing.
+  return <div className={page ? "space-y-6" : "space-y-2"} data-room-settings={page ? "page" : ""}>{children}</div>;
+}
+
+/** The page's frame around everything, or nothing at all in the pop-up. */
+function HubFrame({ shell, children }: { shell: Omit<Parameters<typeof HubShell>[0], "children"> | null; children: React.ReactNode }) {
+  return shell ? <HubShell {...shell}>{children}</HubShell> : <>{children}</>;
+}
+
+/** What the hub's page lets a rep do to the hub as a whole. */
+export interface HubActions {
+  live: boolean;
+  url?: string | null;
+  busy: boolean;
+  onPublish: (publish: boolean) => void;
+  onCopy?: () => void;
+  onArchive?: () => void;
+}
+
+const foldText = (v: string) => v.toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+
+/**
+ * The hub's page: one list of every section down the left, with a search over
+ * every setting above it, and the chosen section on the right. Picking a search
+ * result opens its section and brings the setting itself into view.
+ */
+function HubShell({ view, onPick, groups, available, counts, todo, unsaved, savedAt, children }: { view: HubView; onPick: (v: HubView) => void; groups: HubNavGroup[]; available: (v: HubView) => boolean; /** A number beside a section (things waiting there). */ counts: Partial<Record<HubView, number>>; /** Sections with a setup step still to do. */ todo: Set<string>; /** Sections with edits not saved yet. */ unsaved: Set<string>; savedAt: number; children: React.ReactNode }) {
+  const [q, setQ] = useState("");
+  const content = useRef<HTMLDivElement>(null);
+  const shown = groups.map((g) => ({ ...g, items: g.items.filter((i) => available(i.key)) })).filter((g) => g.items.length > 0);
+  const labelOf = (v: HubView) => groups.flatMap((g) => g.items).find((i) => i.key === v)?.label ?? v;
+  const results = searchHub(q, available, labelOf);
+  const go = (v: HubView, find?: string) => {
+    onPick(v);
+    setQ("");
+    if (!find || find === labelOf(v)) return void window.scrollTo({ top: 0 });
+    // The section is drawn on the next paint (some load first): look for the setting by its label, a few times.
+    const want = foldText(find);
+    const look = (tries: number) => {
+      let best: HTMLElement | null = null;
+      for (const el of content.current?.querySelectorAll<HTMLElement>("h3,h4,label,summary,button,span,div,p") ?? []) {
+        const text = el.textContent ?? "";
+        if (text.length > 160 || !foldText(text).startsWith(want) || el.closest("[hidden]")) continue;
+        if (!best || text.length < (best.textContent ?? "").length) best = el;
+      }
+      if (!best) return void (tries > 0 && setTimeout(() => look(tries - 1), 150));
+      const found = best;
+      found.scrollIntoView({ block: "center", behavior: "smooth" });
+      found.setAttribute("data-hub-found", "");
+      setTimeout(() => found.removeAttribute("data-hub-found"), 2600);
+    };
+    setTimeout(() => look(6), 60);
+  };
   return (
-    <div className="grid gap-6 md:grid-cols-[200px_minmax(0,1fr)]" data-room-settings="page">
-      <nav aria-label="Settings sections" className="md:sticky md:top-[120px] md:self-start">
-        <select className="h-9 w-full rounded-md border bg-background px-2 text-sm md:hidden" value={active} onChange={(e) => onPick(e.target.value)} aria-label="Settings section">
-          {shown.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
-        </select>
-        <div className="hidden space-y-4 md:block">
-          {/* A plain list: eight sections do not need headings over them. */}
-          <div className="space-y-0.5">
-            {shown.map((x) => (
-              <button
-                key={x.key}
-                type="button"
-                onClick={() => onPick(x.key)}
-                aria-current={active === x.key ? "page" : undefined}
-                className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${active === x.key ? "bg-card font-medium text-foreground shadow-[0_1px_3px_rgba(16,24,40,0.08)] ring-1 ring-border/70" : "text-muted-foreground hover:bg-card/60 hover:text-foreground"}`}
-                data-room-settings-nav={x.key}
-              >
-                <span className="min-w-0 truncate">{x.label}</span>
-                {unsaved.has(x.key) ? (
-                  <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800" data-room-settings-unsaved={x.key}>Unsaved</span>
-                ) : (
-                  todo.has(x.key) && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" title="A setup step is still to do here" aria-label="Setup step to do" />
-                )}
+    <div className="grid gap-x-8 gap-y-5 md:grid-cols-[224px_minmax(0,1fr)]" data-hub-shell>
+      <style>{`[data-hub-found]{outline:2px solid hsl(var(--ring));outline-offset:4px;border-radius:6px;transition:outline-color .2s}`}</style>
+      <nav aria-label="Hub sections" className="space-y-4 md:sticky md:top-[73px] md:max-h-[calc(100vh-89px)] md:self-start md:overflow-y-auto md:pb-4 md:pr-1 [scrollbar-width:thin]" data-hub-nav>
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden />
+          <Input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && results[0]) go(results[0].view, results[0].label);
+              if (e.key === "Escape") setQ("");
+            }}
+            className="h-9 bg-card pl-8"
+            aria-label="Search every setting in this hub"
+            data-hub-search
+          />
+        </div>
+        {q.trim() ? (
+          <div className="space-y-0.5" role="listbox" aria-label="Search results" data-hub-results>
+            {results.length === 0 && <p className="px-3 py-2 text-sm text-muted-foreground">Nothing matches.</p>}
+            {results.map((r) => (
+              <button key={`${r.view}:${r.label}`} type="button" role="option" aria-selected={false} onClick={() => go(r.view, r.label)} className="block w-full rounded-lg px-3 py-2 text-left outline-none transition-colors hover:bg-card focus-visible:ring-2 focus-visible:ring-ring" data-hub-result={r.view}>
+                <span className="block truncate text-sm font-medium">{r.label}</span>
+                {r.section !== r.label && <span className="block truncate text-xs text-muted-foreground">{r.section}</span>}
               </button>
             ))}
           </div>
-          {todo.size > 0 && (
-            <p className="flex items-center gap-1.5 px-2.5 text-[11px] text-muted-foreground" data-room-settings-legend>
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden /> A setup step is still to do
-            </p>
-          )}
-          <p className="px-2.5 text-[11px] leading-snug text-muted-foreground" data-room-settings-how>Switches save as you flip them. Anything you type has a Save changes button.</p>
-          {footer && <div className="border-t pt-3">{footer}</div>}
-        </div>
-        {footer && <div className="mt-2 md:hidden">{footer}</div>}
+        ) : (
+          <>
+            <select className="h-9 w-full rounded-md border bg-background px-2 text-sm md:hidden" value={view} onChange={(e) => go(e.target.value as HubView)} aria-label="Hub section">
+              {shown.map((g) => (
+                <optgroup key={g.title} label={g.title}>
+                  {g.items.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
+                </optgroup>
+              ))}
+            </select>
+            <div className="hidden space-y-4 md:block">
+              {shown.map((g) => (
+                <div key={g.title} className="space-y-0.5">
+                  <p className="px-3 pb-1 text-xs font-semibold text-muted-foreground">{g.title}</p>
+                  {g.items.map((x) => (
+                    <button
+                      key={x.key}
+                      type="button"
+                      onClick={() => go(x.key)}
+                      aria-current={view === x.key ? "page" : undefined}
+                      className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${view === x.key ? "bg-card font-medium text-foreground shadow-[0_1px_3px_rgba(16,24,40,0.08)] ring-1 ring-border/70" : "text-muted-foreground hover:bg-card/60 hover:text-foreground"}`}
+                      data-hub-nav-item={x.key}
+                    >
+                      <span className="min-w-0 truncate">{x.label}</span>
+                      {unsaved.has(x.key) ? (
+                        <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800" data-hub-unsaved={x.key}>Unsaved</span>
+                      ) : (counts[x.key] ?? 0) > 0 ? (
+                        <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-amber-800" data-hub-count={x.key}>{counts[x.key]}</span>
+                      ) : (
+                        todo.has(x.key) && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" title="A setup step is still to do here" aria-label="Setup step to do" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              ))}
+              <a href="/settings/partnerships" className="block border-t px-3 pt-3 text-sm text-muted-foreground hover:text-foreground" data-hub-all-settings>Settings for all hubs</a>
+            </div>
+          </>
+        )}
+        {savedAt > 0 && (
+          <p className="flex items-center gap-1 px-3 text-xs font-medium text-emerald-700" role="status" data-room-saved>
+            <Check className="h-3.5 w-3.5" /> Saved
+          </p>
+        )}
       </nav>
-      <div className="min-w-0 max-w-3xl space-y-6">{children}</div>
+      <div ref={content} className={`min-w-0 space-y-6 ${WIDE_VIEWS.has(view) ? "" : "max-w-3xl"}`} data-hub-content={view}>
+        {children}
+      </div>
     </div>
   );
 }
@@ -341,7 +433,7 @@ export interface RoomKitLinkChange {
 
 export interface RoomKitAssetChange { key: string; kind: "pdf" | "image"; title: string; description?: string; fileUrl: string; /** What a generated file was made from; absent for an upload. */ madeFrom?: string; /** The team's own file, which nothing generated replaces. */ own?: boolean; /** The team's own file was taken out again. */ removed?: boolean }
 
-export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan, onProps, onOverview, onLinks, onStage, initialTab = "activity", embedded = false, layout, initialSection, onNavigate, onArchive }: { /** "page": the hub's own full page (header buttons live in the page, Settings gets a left-hand list). */ layout?: "page"; /** Retire the hub (page layout): shown at the foot of the Settings list. */ onArchive?: () => void; /** The Settings section to open on (page layout). */ initialSection?: string; /** The tab (and Settings section) in view changed: lets the page keep its address in step. */ onNavigate?: (tab: RoomPanelTab, section: string) => void; pageId: number; onKitAssets?: (assets: RoomKitAssetChange[]) => void; /** Goals were saved on the page: lets an open builder update its own copy. */ onGoals?: (goals: HubGoals) => void; /** The action plan was saved on the page: lets an open builder update its own copy. */ onPlan?: (groups: PlanGroup[]) => void; /** The cover was saved on the page: the builder keeps its copy the same. */ onProps?: (patch: Record<string, unknown>) => void; /** Overview sections were shown or hidden on the page: the builder keeps its copy the same. */ onOverview?: (hidden: RoomOverviewSection[]) => void; /** Important links were changed on the page: the builder keeps its copy the same. */ onLinks?: (links: HubLink[]) => void; /** The stage, waves or timeline were saved on the page: lets an open builder update its own copy. */ onStage?: (stage: HubStage) => void; /** The practice microsite was linked in the launch kit: lets an open builder add it to its own copy. */ onKitLink?: (link: RoomKitLinkChange) => void; initialTab?: RoomPanelTab; /** Inside a pop-up that already names the hub: no card frame, title or intro. */ embedded?: boolean }) {
+export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan, onProps, onOverview, onLinks, onStage, initialTab = "activity", embedded = false, layout, initialSection, initialView, onView, hub, onNavigate, onArchive }: { /** The section to open on (page layout); otherwise worked out from the old tab and section. */ initialView?: HubView; /** The section in view changed (page layout): lets the page keep its address in step. */ onView?: (view: HubView) => void; /** Publishing, sharing and archiving, done by the page that holds this (page layout). */ hub?: HubActions; /** "page": the hub's own full page (header buttons live in the page, Settings gets a left-hand list). */ layout?: "page"; /** Retire the hub (page layout): shown at the foot of the Settings list. */ onArchive?: () => void; /** The Settings section to open on (page layout). */ initialSection?: string; /** The tab (and Settings section) in view changed: lets the page keep its address in step. */ onNavigate?: (tab: RoomPanelTab, section: string) => void; pageId: number; onKitAssets?: (assets: RoomKitAssetChange[]) => void; /** Goals were saved on the page: lets an open builder update its own copy. */ onGoals?: (goals: HubGoals) => void; /** The action plan was saved on the page: lets an open builder update its own copy. */ onPlan?: (groups: PlanGroup[]) => void; /** The cover was saved on the page: the builder keeps its copy the same. */ onProps?: (patch: Record<string, unknown>) => void; /** Overview sections were shown or hidden on the page: the builder keeps its copy the same. */ onOverview?: (hidden: RoomOverviewSection[]) => void; /** Important links were changed on the page: the builder keeps its copy the same. */ onLinks?: (links: HubLink[]) => void; /** The stage, waves or timeline were saved on the page: lets an open builder update its own copy. */ onStage?: (stage: HubStage) => void; /** The practice microsite was linked in the launch kit: lets an open builder add it to its own copy. */ onKitLink?: (link: RoomKitLinkChange) => void; initialTab?: RoomPanelTab; /** Inside a pop-up that already names the hub: no card frame, title or intro. */ embedded?: boolean }) {
   // Plays used to be a tab of their own; they are part of To do now, so an old link to them lands there.
   // Goals are set once and rarely touched: they live in Settings now, so an old link to them lands there with Goals open.
   const [tab, setTab] = useState<RoomPanelTab>(initialTab === "plays" ? "activity" : initialTab === "goals" ? "settings" : initialTab);
@@ -359,8 +451,15 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
   // The hub's page: Settings shows one section at a time, picked from a list.
   const isPage = layout === "page";
   const [section, setSection] = useState(initialSection && SETTINGS_SECTIONS.some((x) => x.key === initialSection) ? initialSection : initialTab === "goals" ? "goals" : "account");
-  const [sections, setSections] = useState<string[]>([]);
-  const sawSection = useRef((key: string) => setSections((prev) => (prev.includes(key) ? prev : [...prev, key]))).current;
+  const sawSection = useRef((_key: string) => {}).current;
+  // The hub's page: one list of sections, one in view at a time.
+  const [viewState, setViewState] = useState<HubView>(initialView && isHubView(initialView) ? initialView : hubViewFrom(initialTab, initialSection));
+  const setView = (v: HubView) => {
+    setViewState(v);
+    if (isPage) window.scrollTo({ top: 0 });
+  };
+  /** A change that failed, said beside the form it came from. */
+  const [errAt, setErrAt] = useState<Record<string, string>>({});
   const [unsaved, setUnsaved] = useState<string[]>([]);
   const reportUnsaved = useRef((key: string, on: boolean) => setUnsaved((prev) => (on ? (prev.includes(key) ? prev : [...prev, key]) : prev.includes(key) ? prev.filter((k) => k !== key) : prev))).current;
   // The tabs stay in view while a long tab scrolls; picking another starts it from its top.
@@ -373,6 +472,10 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
     onNavigate?.(tab, section);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, section]);
+  useEffect(() => {
+    if (isPage) onView?.(viewState);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewState]);
   const { data, isLoading } = useQuery({
     queryKey: ["page-room", pageId],
     queryFn: async () => {
@@ -415,7 +518,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
   const [revops, setRevops] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState<"" | "access" | "connections">("");
+  const [saved, setSaved] = useState<"" | "access" | "notify" | "connections">("");
   const [openNote, setOpenNote] = useState("");
 
   useEffect(() => {
@@ -450,11 +553,22 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
     return !err;
   };
 
-  const saveSettings = async (from: "access" | "connections") => {
-    const list = domains.split(/[\s,]+/).map((d) => d.trim()).filter(Boolean);
-    if (await run(send(`${base}/settings`, "PATCH", { allowedDomains: list, slackChannelId: channel.trim(), sfdcAccountId: sfdcId.trim(), asanaProjectGid: asanaProject.trim(), revopsSlackMention: revopsMention.trim(), notifyVia }))) setSaved(from);
+  // Each form saves only its own fields, and says so (or says what went wrong) beside its own button.
+  const SETTINGS_BODY = {
+    access: () => ({ allowedDomains: domains.split(/[\s,]+/).map((d) => d.trim()).filter(Boolean) }),
+    notify: () => ({ slackChannelId: channel.trim(), notifyVia }),
+    connections: () => ({ sfdcAccountId: sfdcId.trim(), asanaProjectGid: asanaProject.trim(), revopsSlackMention: revopsMention.trim() }),
   };
-  const baseSettings = () => ({ allowedDomains: domains.split(/[\s,]+/).map((d) => d.trim()).filter(Boolean), slackChannelId: channel.trim(), sfdcAccountId: sfdcId.trim(), asanaProjectGid: asanaProject.trim() });
+  const saveSettings = async (...from: ("access" | "notify" | "connections")[]) => {
+    setSaved("");
+    const err = await send(`${base}/settings`, "PATCH", Object.assign({}, ...from.map((k) => SETTINGS_BODY[k]())));
+    setErrAt((cur) => ({ ...cur, ...Object.fromEntries(from.map((k) => [k, err ?? ""])) }));
+    if (err) return;
+    await refresh();
+    flashSaved();
+    setSaved(from[from.length - 1]);
+  };
+  const failed = (key: string) => errAt[key] && <span className="text-sm text-destructive" role="alert" data-room-error={key}>{errAt[key]}</span>;
   const post = async (url: string, body?: unknown): Promise<{ ok: boolean; json: Record<string, unknown> }> => {
     const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
     const json = (await r.json().catch(() => ({}))) as Record<string, unknown>;
@@ -464,7 +578,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
   /** Save which sheet the practice list comes from ("" disconnects it), then read it. */
   const saveSheet = async (url: string) => {
     setNote("");
-    const err = await send(`${base}/settings`, "PATCH", { ...baseSettings(), practicesSheet: url, practicesSheetTab: sheetTab.trim(), practicesSheetFilterColumn: filterCol.trim(), practicesSheetFilterValue: filterVal.trim() });
+    const err = await send(`${base}/settings`, "PATCH", { practicesSheet: url, practicesSheetTab: sheetTab.trim(), practicesSheetFilterColumn: filterCol.trim(), practicesSheetFilterValue: filterVal.trim() });
     setError(err ?? "");
     if (err) return;
     if (url) {
@@ -496,12 +610,52 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
   const setupLeft = (data.setup ?? []).filter((i) => !i.done).length;
   // Everything open on To do, so the number on the tab matches what the tab shows: setup steps, people asking to get in,
   // programs to send to marketing, and requests nobody has picked up.
-  const needsYou = setupLeft + requests.length + planToSend + openRequests.filter((q) => q.status === "new").length;
+  const newRequests = openRequests.filter((q) => q.status === "new").length;
+  const needsYou = setupLeft + requests.length + planToSend + newRequests;
   // "Launch kit" during the rollout, "Marketing" once the hub is past it.
   const kitNames = roomMarketingNames(data.stage?.stage);
   const goalAgreed = !!data.tasks.find((x) => x.key === "goals-agreed")?.done;
   const allowedPeople = others.filter((m) => m.status === "allowed").length;
   const noAccessYet = data.settings.allowedDomains.length === 0 && !data.members.some((m) => m.status === "allowed");
+
+  // The hub's page: which sections this hub has, and the one in view.
+  const ws = !!data.isWorkspace;
+  const available = (v: HubView): boolean =>
+    ({
+      todo: true,
+      requests: true,
+      engagement: ws,
+      cover: ws && !!data.account,
+      overview: ws && !!data.overviewHidden,
+      goals: ws && !!data.goals,
+      plan: ws && !!data.plan,
+      marketing: ws && (data.planQueue ?? []).length > 0,
+      kit: ws && !!(data.kit || data.links),
+      practices: ws,
+      calendar: ws,
+      feed: ws,
+      team: (ws && !!data.team) || (data.contacts ?? []).length > 0,
+      access: true,
+      invites: ws,
+      gifts: ws && !!data.gifts?.hasStep,
+      stage: ws && !!data.stage,
+      digest: ws,
+      notify: true,
+      connections: ws,
+      hub: !!hub,
+    })[v];
+  const view: HubView = available(viewState) ? viewState : "todo";
+  // The blocks below were tabs once; on the page a section draws the ones it needs. Settings stay mounted so a
+  // half-typed form survives a look at another section.
+  const VIEW_TABS: Partial<Record<HubView, RoomPanelTab[]>> = { todo: ["activity"], marketing: ["activity"], engagement: ["performance"], kit: ["kit"], feed: ["kit"], practices: ["practices"], calendar: ["calendar"] };
+  const on = (t: RoomPanelTab) => (isPage ? t === "settings" || (VIEW_TABS[view] ?? []).includes(t) : tab === t);
+  // Forms typed into but not saved, so the list can say so beside their section.
+  const dirty = [
+    domains !== data.settings.allowedDomains.join(", ") && "access",
+    (channel !== (data.settings.slackChannelId ?? "") || notifyVia !== (data.notify?.via ?? "slack")) && "notify",
+    (sfdcId !== (data.settings.sfdcAccountId ?? "") || asanaProject !== (data.settings.asanaProjectGid ?? "") || revopsMention !== (data.revopsSlackMention ?? "")) && "connections",
+    (digestOn !== !!data.digest?.enabled || digestTo !== (data.digest?.recipients ?? []).join(", ")) && "digest",
+  ].filter(Boolean) as string[];
 
   // A setup step's button goes to where it is done: a tab, with the right Settings section opened and in view.
   const goSetup = async (item: HubSetupItem) => {
@@ -516,9 +670,9 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
     }
     // The sign-up page is its own page: open its editor, where it is published.
     if (item.href) return void window.open(item.href, "_blank", "noopener");
+    if (isPage) return setView(hubViewForSetup(item.where));
     if (item.where === "kit" || item.where === "signup") return setTab("kit");
     setTab("settings");
-    if (isPage) return setSection(item.where === "invite" ? "access" : item.where);
     const fold = { account: "account", team: "team", notify: "notify", invite: "invite" }[item.where];
     // The section is drawn on the next paint; open it and bring it into view.
     setTimeout(() => {
@@ -618,7 +772,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                 disabled={!(compare.practices?.missingFromRoom.length || compare.doctors?.count)}
                 onClick={async () => {
                   const r = await post(`${base}/revops-task`, { missing: compare.practices?.missingFromRoom ?? [], doctors: compare.practices ? 0 : compare.doctors?.count ?? 0, fileName: compare.fileName });
-                  if (r.ok) setRevops(r.json.mentioned ? "Posted to the hub’s Slack channel, with RevOps mentioned. It also rides in the weekly Slack digest until the gap closes." : "Posted to the hub’s Slack channel. Nobody was mentioned: add a RevOps Slack mention under Settings.");
+                  if (r.ok) setRevops(r.json.mentioned ? "Posted to the hub’s Slack channel, with RevOps mentioned. It also rides in the weekly Slack digest until the gap closes." : "Posted to the hub’s Slack channel. Nobody was mentioned: add who to mention for RevOps under Connections.");
                 }}
               >
                 Post to Slack for RevOps
@@ -685,7 +839,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
     </Button>
   );
   // On the hub's page the rollout numbers sit where they inform (what to do, how it is going, the practices), not above Settings.
-  const showRollout = !isPage || tab === "activity" || tab === "practices";
+  const showRollout = !isPage || ROLLOUT_VIEWS.has(view);
   // Whether the rollout is where it should be today (during the rollout only).
   const pace =
     data.isWorkspace && data.stage?.stage === "rollout" && data.practices?.total
@@ -728,10 +882,25 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
               .map(([st, list]) => (st === "pending" ? `${list.length === 1 ? "needs attention" : `${list.length} need attention`}: ${list.map((g) => g.title).join(", ")}` : `${list.length} ${st === "on-track" ? "on track" : "achieved"}`))
               .join(" · ")}
             {" · "}
-            <button type="button" className="underline" onClick={() => { setTab("settings"); setSection("goals"); }}>Edit in Settings</button>
+            <button type="button" className="underline" onClick={() => { if (isPage) return setView("goals"); setTab("settings"); setSection("goals"); }}>Edit goals</button>
           </p>
         )}
     </>
+  );
+  // The account form. The pop-up shows it whole; the page shows each part under the section it belongs to.
+  const accountPart = (groups: RoomAccountGroup[] | undefined, name: string) => (
+    <RoomAccountSettings
+      pageId={pageId}
+      account={data.account!}
+      team={(data.team?.team ?? []) as RoomTeamGroup[]}
+      groups={groups}
+      name={name}
+      onSaved={async (patch) => {
+        onProps?.(patch);
+        await refresh();
+        flashSaved();
+      }}
+    />
   );
   return (
     <Card data-testid="page-room-panel" className={embedded || isPage ? "border-0 bg-transparent shadow-none" : undefined}>
@@ -786,7 +955,24 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
       </CardHeader>
       <CardContent className={embedded || isPage ? "space-y-6 p-0" : "space-y-6"}>
         <PageCards.Provider value={isPage}>
-        {data.isWorkspace && data.stage && (
+        <SettingsNav.Provider value={isPage ? { active: view, seen: sawSection } : null}>
+        <HubFrame
+          shell={
+            isPage
+              ? {
+                  view,
+                  onPick: setView,
+                  groups: hubNav(kitNames.kit === "Marketing" ? "Marketing files" : "Launch kit"),
+                  available,
+                  counts: { todo: needsYou, calendar: (data.events ?? []).filter((e) => e.minutesStatus === "draft").length },
+                  todo: new Set((data.setup ?? []).filter((i) => !i.done).map((i) => hubViewForSetup(i.where))),
+                  unsaved: new Set([...unsaved.map((k) => ({ "access-rules": "access", "stage-dates": "stage" })[k] ?? k), ...dirty]),
+                  savedAt,
+                }
+              : null
+          }
+        >
+        {data.isWorkspace && data.stage && (!isPage || ROLLOUT_VIEWS.has(view)) && (
           <RoomStagePrompt
             pageId={pageId}
             stage={data.stage}
@@ -798,6 +984,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
         )}
         {!isPage && rollout}
         <div ref={tabsTop} aria-hidden />
+        {!isPage && (
         <div
           className={`flex gap-1 border-b ${isPage ? "sticky top-[57px] z-20 -mx-1 flex-nowrap overflow-x-auto bg-background px-1 pt-2 [scrollbar-width:none]" : "flex-wrap"}`}
           role="tablist"
@@ -844,38 +1031,45 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
             </span>
           )}
         </div>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        )}
+        {error && (
+          <p role="alert" className={`text-sm text-destructive ${isPage ? "sticky top-[65px] z-20 flex items-start justify-between gap-3 rounded-lg border border-destructive/30 bg-background px-3 py-2 shadow-sm" : ""}`} data-room-error>
+            <span>{error}</span>
+            {isPage && <button type="button" className="shrink-0 text-muted-foreground hover:text-foreground" aria-label="Dismiss" onClick={() => setError("")}><X className="h-4 w-4" /></button>}
+          </p>
+        )}
         {/* On the hub's page the numbers sit under the tabs, so the tabs never move as you switch. */}
         {isPage && rollout}
-        {tab === "performance" && data.isWorkspace && !isPage && (
+        {on("performance") && data.isWorkspace && !isPage && (
           <div className="flex flex-wrap items-center justify-between gap-2" data-room-summary>
             <p className="text-sm text-muted-foreground">How the customer is using the hub, and what both sides have done.</p>
             {summaryButton}
           </div>
         )}
-        {tab === "performance" && data.isWorkspace && (
+        {on("performance") && data.isWorkspace && (
           <Panel title={isPage ? "How they’re using the hub" : undefined} about="Visits, people and the sections they open." actions={isPage ? summaryButton : undefined} data-room-summary={isPage || undefined}>
           <RoomPerformance
             pageId={pageId}
             stage={data.stage?.stage}
             invited={data.members.filter((m) => m.status === "allowed").map((m) => m.email)}
             onRemind={() => {
-              pickTab("activity");
+              if (isPage) setView("todo");
+              else pickTab("activity");
               setTimeout(() => document.querySelector("[data-room-reminder]")?.scrollIntoView({ block: "center", behavior: "smooth" }), 80);
             }}
           />
           </Panel>
         )}
         {/* Everything the customer has done, in one place: what they opened, ticked off, sent and asked for. */}
-        {tab === "performance" && (
+        {on("performance") && (
           <div className={isPage ? "space-y-3" : "space-y-2"} data-room-engagement-history>
             {data.isWorkspace && (
-              <Fold title="Files and links they opened" hint={(data.engagement?.assets ?? []).length ? `${(data.engagement?.assets ?? []).length} opened in the last 90 days` : "Nothing opened yet"}>
+              <Fold nav="engagement" title="Files and links they opened" hint={(data.engagement?.assets ?? []).length ? `${(data.engagement?.assets ?? []).length} opened in the last 90 days` : "Nothing opened yet"}>
                 <EngagementSection engagement={data.engagement} kitName={kitNames.kit === "Marketing" ? "Marketing" : "the launch kit"} />
               </Fold>
             )}
               {data.tasks.length > 0 && (
-                <Fold title="Steps they have completed" hint={`${data.tasks.filter((t) => t.done).length} of ${data.tasks.length} steps`}>
+                <Fold nav="engagement" title="Steps they have completed" hint={`${data.tasks.filter((t) => t.done).length} of ${data.tasks.length} steps`}>
                   <div className="divide-y rounded-md border">
                     {data.tasks.map((t) => (
                       <div key={t.key} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
@@ -896,13 +1090,13 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                   </div>
                 </Fold>
               )}
-            {data.uploads.length > 0 && (
+            {data.uploads.length > 0 && !isPage && (
               <Fold title="Files they sent" hint={`${data.uploads.length}${recentUploads.length ? ` · ${recentUploads.length} new this week` : ""}`} data-room-files-fold>
                 {filesSection(data.uploads, "")}
                 {comparePanel}
               </Fold>
             )}
-              {doneRequests.length > 0 && (
+              {doneRequests.length > 0 && !isPage && (
                 <Fold title="Finished requests" hint={String(doneRequests.length)}>
                   <div className="divide-y rounded-md border">
                     {doneRequests.map((q) => (
@@ -912,7 +1106,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                 </Fold>
               )}
             {data.isWorkspace && (
-              <Fold title="What your team has done" hint={(data.activity ?? []).length ? `${data.activity![0].actor}: ${data.activity![0].action.toLowerCase()} · ${fmtWhen(data.activity![0].at).toLowerCase()}` : "Nothing recorded yet"} data-room-activity-fold>
+              <Fold nav="engagement" title="What your team has done" hint={(data.activity ?? []).length ? `${data.activity![0].actor}: ${data.activity![0].action.toLowerCase()} · ${fmtWhen(data.activity![0].at).toLowerCase()}` : "Nothing recorded yet"} data-room-activity-fold>
                 {(data.activity ?? []).length === 0 ? (
                   <p className="text-sm text-muted-foreground">Publishing, reminders, replies and settings changes are listed here from now on, with who did them.</p>
                 ) : (
@@ -929,15 +1123,37 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
             )}
           </div>
         )}
-        {tab === "activity" && (
+        {on("activity") && (
           <div className="space-y-6" data-room-todo>
-            {data.isWorkspace && <RoomSetupChecklist items={data.setup ?? []} marketingName={kitNames.module} onGo={goSetup} busy={setupBusy} />}
-            {needsYou === 0 && <p className="rounded-md border bg-muted/30 px-3 py-2.5 text-sm text-muted-foreground">Nothing needs you right now.</p>}
+            {data.isWorkspace && (!isPage || view === "todo") && <RoomSetupChecklist items={data.setup ?? []} marketingName={isPage ? (kitNames.kit === "Marketing" ? "Marketing files" : "Launch kit") : kitNames.module} onGo={goSetup} busy={setupBusy} />}
+            {needsYou === 0 && (!isPage || view === "todo") && <p className="rounded-md border bg-muted/30 px-3 py-2.5 text-sm text-muted-foreground">Nothing needs you right now.</p>}
+            {/* On the page, requests, files and the marketing plan each have a section of their own: To do says how many wait there. */}
+            {isPage && view === "todo" && (() => {
+              const rows = (
+                [
+                  [newRequests, `${newRequests} new ${newRequests === 1 ? "request" : "requests"} from the customer`, "requests", "Open requests"],
+                  [recentUploads.length, `${recentUploads.length} new ${recentUploads.length === 1 ? "file" : "files"} from the customer`, "requests", "Open files"],
+                  [planToSend, `${planToSend} ${planToSend === 1 ? "program" : "programs"} to send to marketing`, "marketing", "Open the plan"],
+                ] as [number, string, HubView, string][]
+              ).filter(([n]) => n > 0);
+              return rows.length === 0 ? null : (
+                <Panel title="Waiting on you" data-room-waiting>
+                  <div className="divide-y rounded-md border">
+                    {rows.map(([, text, to, label]) => (
+                      <div key={text} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                        <span className="text-sm">{text}</span>
+                        <Button size="sm" variant="outline" className="h-8" onClick={() => setView(to)} data-room-waiting-go={to}>{label}</Button>
+                      </div>
+                    ))}
+                  </div>
+                </Panel>
+              );
+            })()}
 
             {/* Most pressing first: someone locked out, then what the customer asked us for, then what we owe marketing,
                 then what they sent, then what we are waiting on them for. Reference and ideas come last. */}
             {requests.length > 0 && (
-              <Panel title="Asking for access" hint={String(requests.length)}>
+              <Panel nav="todo" title="Asking for access" hint={String(requests.length)}>
                 <div className="space-y-2">
             {requests.map((m) => (
               <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-2">
@@ -952,7 +1168,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
               </Panel>
             )}
 
-            {openRequests.length > 0 && (
+            {openRequests.length > 0 && !isPage && (
               <Panel title="Requests from the customer" about="They see the status, owner and due date you set." hint={String(openRequests.length)}>
                 <div className="divide-y rounded-md border">
                   {openRequests.map((q) => (
@@ -962,11 +1178,11 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
               </Panel>
             )}
 
-            {recentUploads.length > 0 && (isPage ? <Panel title="New files from the customer" about="Sent in the last week." hint={String(recentUploads.length)}>{filesSection(recentUploads, "")}</Panel> : filesSection(recentUploads, "New files from the customer"))}
-            {comparePanel && <Panel>{comparePanel}</Panel>}
+            {recentUploads.length > 0 && !isPage && filesSection(recentUploads, "New files from the customer")}
+            {comparePanel && !isPage && <Panel>{comparePanel}</Panel>}
 
             {data.isWorkspace && (
-              <Panel>
+              <Panel nav="todo">
               <RoomReminderSection
                 pageId={pageId}
                 waiting={[...data.tasks.filter((t) => !t.done).map((t) => t.title), ...(data.planQueue ?? []).filter((i) => i.state === "undecided").map((i) => `Decide: ${i.title}`)]}
@@ -982,12 +1198,12 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
             <div className={isPage ? "space-y-3" : "space-y-2"}>
               {/* First of the closed rows: what to do next, then the marketing plan. */}
               {data.isWorkspace && (
-                <Fold title="Suggested next moves" hint="Ideas worked out from this hub’s practices and what has already been sent" data-room-plays-fold>
+                <Fold nav="todo" title="Suggested next moves" hint="Ideas worked out from this hub’s practices and what has already been sent" data-room-plays-fold>
                   <RoomPlays pageId={pageId} />
                 </Fold>
               )}
               {data.isWorkspace && (data.planQueue ?? []).length > 0 && (
-                <Fold title="Marketing plan" hint={planQueueHint(data.planQueue!)} defaultOpen={planToSend > 0} data-room-plan-fold>
+                <Fold nav="marketing" title="Marketing plan" about="The programs the customer chose, to send to marketing." hint={planQueueHint(data.planQueue!)} defaultOpen={planToSend > 0} data-room-plan-fold>
                   <RoomPlanQueueSection pageId={pageId} queue={data.planQueue!} onSent={refresh} bare />
                 </Fold>
               )}
@@ -995,7 +1211,36 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
           </div>
         )}
 
-        {tab === "practices" && data.isWorkspace && (
+        {isPage && view === "requests" && (
+          <div className="space-y-6" data-room-requests>
+            <Panel title="Requests from the customer" about="They see the status, owner and due date you set." hint={openRequests.length ? String(openRequests.length) : undefined}>
+              {openRequests.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No open requests.</p>
+              ) : (
+                <div className="divide-y rounded-md border">
+                  {openRequests.map((q) => (
+                    <RequestRow key={q.id} q={q} onSave={(patch) => run(send(`${base}/requests/${q.id}`, "PATCH", patch))} />
+                  ))}
+                </div>
+              )}
+            </Panel>
+            <Panel title="Files from the customer" hint={data.uploads.length ? `${data.uploads.length}${recentUploads.length ? ` · ${recentUploads.length} new this week` : ""}` : undefined} data-room-files-fold>
+              {data.uploads.length === 0 ? <p className="text-sm text-muted-foreground">Nothing sent yet.</p> : filesSection(data.uploads, "")}
+              {comparePanel}
+            </Panel>
+            {doneRequests.length > 0 && (
+              <Panel title="Finished requests" hint={String(doneRequests.length)}>
+                <div className="divide-y rounded-md border">
+                  {doneRequests.map((q) => (
+                    <RequestRow key={q.id} q={q} onSave={(patch) => run(send(`${base}/requests/${q.id}`, "PATCH", patch))} />
+                  ))}
+                </div>
+              </Panel>
+            )}
+          </div>
+        )}
+
+        {on("practices") && data.isWorkspace && (
           <section className="space-y-3 data-[page=true]:space-y-6" data-page={isPage}>
             {/* The practices themselves: find one, move it along, send welcome kits to a wave. */}
             <Panel
@@ -1138,8 +1383,8 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
           </section>
         )}
 
-        {tab === "kit" && data.isWorkspace && data.links && (
-          <Panel>
+        {on("kit") && data.isWorkspace && data.links && (
+          <Panel nav="kit">
           <RoomLinksSection
             pageId={pageId}
             links={data.links}
@@ -1153,49 +1398,31 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
           </Panel>
         )}
 
-        {tab === "kit" && data.isWorkspace && data.kit && <Panel><LaunchAssetsSection expansion={data.stage?.stage === "expansion"} pageId={pageId} kit={data.kit} refresh={refresh} onKitAssets={onKitAssets} onKitLink={onKitLink} /></Panel>}
+        {on("kit") && data.isWorkspace && data.kit && <Panel nav="kit"><LaunchAssetsSection expansion={data.stage?.stage === "expansion"} pageId={pageId} kit={data.kit} refresh={refresh} onKitAssets={onKitAssets} onKitLink={onKitLink} /></Panel>}
 
-        {tab === "kit" && data.isWorkspace && (
+        {on("kit") && data.isWorkspace && (
           <>
-                <Fold title="News Feed posts" hint={(data.wins ?? []).length ? `${(data.wins ?? []).length} posted` : "Post a win or an update to the hub’s News Feed"} data-room-wins-fold>
+                <Fold nav="feed" title="News Feed posts" hint={(data.wins ?? []).length ? `${(data.wins ?? []).length} posted` : "Post a win or an update to the hub’s News Feed"} data-room-wins-fold>
                   <WinsSection base={base} wins={data.wins ?? []} run={run} />
                 </Fold>
           </>
         )}
 
 
-        {tab === "calendar" && data.isWorkspace && <Panel><CalendarSection base={base} calendar={data.calendar} events={data.events ?? []} hasDomain={data.settings.allowedDomains.length > 0} refresh={refresh} /></Panel>}
+        {on("calendar") && data.isWorkspace && <Panel><CalendarSection onAccess={isPage ? () => setView("access") : undefined} base={base} calendar={data.calendar} events={data.events ?? []} hasDomain={data.settings.allowedDomains.length > 0} refresh={refresh} /></Panel>}
 
-        {tab === "settings" && (
-          <SettingsNav.Provider value={isPage ? { active: sections.includes(section) || sections.length === 0 ? section : sections[0], seen: sawSection } : null}>
-          <SettingsShell
-            page={isPage}
-            active={sections.includes(section) || sections.length === 0 ? section : sections[0]}
-            onPick={setSection}
-            sections={sections}
-            todo={new Set((data.setup ?? []).filter((i) => !i.done && i.where !== "kit" && i.where !== "publish" && i.where !== "signup").map((i) => (i.where === "invite" ? "access" : i.where)))}
-            unsaved={new Set(unsaved)}
-            footer={
-              onArchive && (
-                <button type="button" className="w-full rounded-md px-2.5 py-1.5 text-left text-sm text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={onArchive} data-room-archive>
-                  Archive this hub…
-                </button>
-              )
-            }
-          >
+        {on("settings") && (
+          <>
+          <SettingsShell page={isPage}>
           <UnsavedSettings.Provider value={reportUnsaved}>
-            {data.isWorkspace && data.account && (
+            {data.isWorkspace && data.account && !isPage && (
               <Fold nav="account" title="Account" about="Who the hub is for, who can open it, and how its cover looks." hint={accountHint(data.account)} data-room-account-fold>
-                <RoomAccountSettings
-                  pageId={pageId}
-                  account={data.account}
-                  team={(data.team?.team ?? []) as RoomTeamGroup[]}
-                  onSaved={async (patch) => {
-                    onProps?.(patch);
-                    await refresh();
-                    flashSaved();
-                  }}
-                />
+                {accountPart(undefined, "account")}
+              </Fold>
+            )}
+            {data.isWorkspace && data.account && isPage && (
+              <Fold nav="cover" title="Cover and branding" hint={accountHint(data.account)} data-room-account-fold>
+                {accountPart(["customer", "cover", "button"], "cover")}
               </Fold>
             )}
             {data.isWorkspace && data.team && (
@@ -1239,7 +1466,8 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                   <Input value={domains} onChange={(e) => setDomains(e.target.value)} placeholder="customer.com, customergroup.com" />
                 </label>
                 <Button size="sm" variant="brand" onClick={() => saveSettings("access")}>Save changes</Button>
-                {saved === "access" && <span className="pb-2 text-sm text-muted-foreground">Saved</span>}
+                {saved === "access" && !errAt.access && <span className="pb-2 text-sm text-muted-foreground">Saved</span>}
+                <span className="pb-2">{failed("access")}</span>
               </div>
             <form
               className="flex items-end gap-2"
@@ -1267,16 +1495,21 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
               </div>
             )}
             </Fold>
+            {data.isWorkspace && data.account && isPage && (
+              <Fold nav="access" title="Before they get in" data-room-open-rules>
+                {accountPart(["open"], "access-rules")}
+              </Fold>
+            )}
 
             {data.isWorkspace && (
-              <Fold nav="access" title="Invite the customer’s team" about="Each person gets an email with their own link. The hub must be published first." hint="Email each person their own link" data-room-invite-fold>
+              <Fold nav={isPage ? "invites" : "access"} title="Invite the customer’s team" about="Each person gets an email with their own link. The hub must be published first." hint="Email each person their own link" data-room-invite-fold>
                 <RoomInviteSection pageId={pageId} onInvited={refresh} hideIntro={isPage} gifts={data.gifts} onGift={onGift} onViewAs={(e) => void viewAs(e)} />
               </Fold>
             )}
 
             {data.isWorkspace && data.gifts?.hasStep && (
               <Fold
-                nav="access"
+                nav={isPage ? "gifts" : "access"}
                 title="Welcome gifts"
                 about="Everyone on the customer’s side gets “Accept your welcome gift” when they sign in, and accepts it by telling us where to ship it."
                 hint={data.gifts.enabled ? `On · ${data.gifts.accepted.length} accepted` : "Off"}
@@ -1286,7 +1519,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                   <CheckSwitch checked={data.gifts.enabled} onChange={(e) => void setGifts({ enabled: e.target.checked })} aria-label="Offer welcome gifts on this hub" data-room-gifts-enabled />
                   <span>
                     <span className="font-medium">Offer welcome gifts on this hub</span>
-                    <span className="block text-xs text-muted-foreground">Turn off for a customer that doesn’t accept gifts. To skip one person, untick Gift on their row under Who has access or Invite the customer’s team.</span>
+                    <span className="block text-xs text-muted-foreground">Turn off for a customer that doesn’t accept gifts. To skip one person, untick Gift on their row under Access or Invites.</span>
                   </span>
                 </label>
                 {(data.gifts.off.length > 0 || data.gifts.accepted.length > 0) && (
@@ -1316,7 +1549,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
             )}
 
             {data.isWorkspace && data.plan && (
-              <Fold nav="plan" title="Mutual action plan" about="The phases and steps the customer sees on the Action plan tab. Edit them here, or upload your own MAP." hint={(() => { const n = data.plan.groups.reduce((t, g) => t + g.rows.length, 0); return n ? `${n} ${n === 1 ? "step" : "steps"}` : "No steps yet"; })()} data-room-plan-fold>
+              <Fold nav="plan" title={isPage ? "Action plan" : "Mutual action plan"} about="The phases and steps the customer sees on the Action plan tab. Edit them here, or upload your own MAP." hint={(() => { const n = data.plan.groups.reduce((t, g) => t + g.rows.length, 0); return n ? `${n} ${n === 1 ? "step" : "steps"}` : "No steps yet"; })()} data-room-plan-fold>
                 <RoomPlanSection
                   pageId={pageId}
                   plan={data.plan}
@@ -1345,8 +1578,16 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                 />
               </Fold>
             )}
-
-
+            {data.isWorkspace && data.account && isPage && (
+              <>
+                <Fold nav="stage" title="Rollout dates" data-room-dates>
+                  {accountPart(["dates"], "stage-dates")}
+                </Fold>
+                <Fold nav="feed" title="News Feed photo" data-room-feed-photo-card>
+                  {accountPart(["feed"], "feed")}
+                </Fold>
+              </>
+            )}
 
             {data.isWorkspace && data.overviewHidden && (
               <Fold nav="overview" title="Overview sections" about="Which parts of the hub’s Overview the customer sees. Changes save straight away." hint={data.overviewHidden.length ? `${data.overviewHidden.length} hidden` : "All shown"} data-room-overview-settings>
@@ -1397,8 +1638,8 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                 variant="brand"
                 onClick={async () => {
                   setDigestNote("");
-                  const err = await send(`${base}/settings`, "PATCH", { ...baseSettings(), digestEnabled: digestOn, digestRecipients: digestTo.split(/[\s,;]+/).map((e) => e.trim()).filter(Boolean) });
-                  setError(err ?? "");
+                  const err = await send(`${base}/settings`, "PATCH", { digestEnabled: digestOn, digestRecipients: digestTo.split(/[\s,;]+/).map((e) => e.trim()).filter(Boolean) });
+                  setErrAt((cur) => ({ ...cur, digest: err ?? "" }));
                   if (!err) {
                     setDigestNote("Saved.");
                     await refresh();
@@ -1427,6 +1668,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                 Send now
               </Button>
               {digestNote && <span className="text-sm text-muted-foreground">{digestNote}</span>}
+              {failed("digest")}
             </div>
             {lastShown && data.lastDigest && (
               <div className="space-y-2 rounded-md border p-3" data-room-digest-last-view>
@@ -1451,7 +1693,9 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
               </Fold>
             )}
 
-            <Fold nav="notify" data-room-notify-fold title="Notifications and connections" about="How your team hears about activity here, and what this hub is connected to." hint={[notifyVia === "slack" ? "Slack" : notifyVia === "email" ? "Email to the account owner" : "Slack and email", ...(data.isWorkspace ? ["Salesforce, Asana"] : [])].join(" · ")}>
+            {(() => {
+              const notifyFields = (
+                <>
               <div className="space-y-1" data-room-notify>
                 <label className="block max-w-sm space-y-1 text-xs">
                   <span className="font-medium text-muted-foreground">Tell us about activity in this hub by</span>
@@ -1481,11 +1725,11 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                   <Input value={channel} onChange={(e) => setChannel(e.target.value)} placeholder="Channel ID, e.g. C0123ABCD" />
                 )}
               </label>
-              {slackChannels && slackChannels.length === 0 && <p className="text-xs text-muted-foreground">Slack isn’t connected, or it has no channels to list. Connect it under Settings → Integrations, or paste a channel ID.</p>}
-              {data.isWorkspace && (
-                <details className="text-xs" open={!!(revopsMention || asanaProject) || undefined}>
-                  <summary className="cursor-pointer font-medium text-muted-foreground">Advanced: Salesforce, Asana and RevOps</summary>
-                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {slackChannels && slackChannels.length === 0 && <p className="text-xs text-muted-foreground">Slack isn’t connected, or it has no channels to list. <a href="/sales/slack" className="underline">Connect Slack</a>, or paste a channel ID.</p>}
+                </>
+              );
+              const connectionFields = (
+                  <div className="grid gap-3 sm:grid-cols-2">
                     <label className="block space-y-1 text-xs">
                       <span className="font-medium text-muted-foreground">Salesforce account ID</span>
                       <Input value={sfdcId} onChange={(e) => setSfdcId(e.target.value)} placeholder="Filled in from the account" />
@@ -1499,13 +1743,9 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                       <Input value={revopsMention} onChange={(e) => setRevopsMention(e.target.value)} placeholder="A Slack @mention" />
                     </label>
                   </div>
-                </details>
-              )}
-              <div className="flex items-center gap-3">
-                <Button size="sm" variant="brand" onClick={() => saveSettings("connections")}>Save changes</Button>
-                {saved === "connections" && <span className="text-sm text-muted-foreground">Saved</span>}
-              </div>
-              {data.isWorkspace && <OutreachSetting pageId={pageId} />}
+              );
+              const visitAlert = (
+                <>
               {data.isWorkspace && (
                 <label className="flex items-start gap-2 text-sm" data-room-visit-alert>
                   <CheckSwitch
@@ -1521,11 +1761,83 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                   </span>
                 </label>
               )}
-            </Fold>
+                </>
+              );
+              const savedNote = (key: "notify" | "connections") => (
+                <>
+                  {saved === key && !errAt[key] && <span className="text-sm text-muted-foreground">Saved</span>}
+                  {failed(key)}
+                </>
+              );
+              if (!isPage)
+                return (
+                  <Fold nav="notify" data-room-notify-fold title="Notifications and connections" about="How your team hears about activity here, and what this hub is connected to." hint={[notifyVia === "slack" ? "Slack" : notifyVia === "email" ? "Email to the account owner" : "Slack and email", ...(data.isWorkspace ? ["Salesforce, Asana"] : [])].join(" · ")}>
+                    {notifyFields}
+                    {data.isWorkspace && (
+                      <details className="text-xs" open={!!(revopsMention || asanaProject || sfdcId) || undefined}>
+                        <summary className="cursor-pointer font-medium text-muted-foreground">Salesforce, Asana and RevOps</summary>
+                        <div className="mt-3">{connectionFields}</div>
+                      </details>
+                    )}
+                    <div className="flex items-center gap-3">
+                      <Button size="sm" variant="brand" onClick={() => saveSettings("notify", "connections")}>Save changes</Button>
+                      {savedNote("connections")}
+                    </div>
+                    {data.isWorkspace && <OutreachSetting pageId={pageId} />}
+                    {visitAlert}
+                  </Fold>
+                );
+              return (
+                <>
+                  <Fold nav="notify" data-room-notify-fold title="Notifications" hint={notifyVia === "slack" ? "Slack" : notifyVia === "email" ? "Email" : "Slack and email"}>
+                    {notifyFields}
+                    <div className="flex items-center gap-3">
+                      <Button size="sm" variant="brand" onClick={() => saveSettings("notify")}>Save changes</Button>
+                      {savedNote("notify")}
+                    </div>
+                    {visitAlert}
+                  </Fold>
+                  {data.isWorkspace && (
+                    <Fold nav="connections" data-room-connections-fold title="Connections">
+                      {connectionFields}
+                      <div className="flex items-center gap-3">
+                        <Button size="sm" variant="brand" onClick={() => saveSettings("connections")}>Save changes</Button>
+                        {savedNote("connections")}
+                      </div>
+                      <OutreachSetting pageId={pageId} />
+                    </Fold>
+                  )}
+                  {hub && (
+                    <Fold nav="hub" title="Publish and archive" hint={hub.live ? "Live" : "Draft"} data-room-hub-fold>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium">{hub.live ? "The customer can open this hub" : "Only your team can see this hub"}</p>
+                          {hub.live && hub.url && <p className="truncate text-xs text-muted-foreground">{hub.url.replace(/^https?:\/\//, "")}</p>}
+                        </div>
+                        <span className="flex flex-wrap items-center gap-2">
+                          {hub.live && hub.onCopy && <Button size="sm" variant="outline" onClick={hub.onCopy}>Copy link</Button>}
+                          <Button size="sm" variant={hub.live ? "outline" : "brand"} disabled={hub.busy} onClick={() => hub.onPublish(!hub.live)} data-room-hub-publish>
+                            {hub.busy ? "Working…" : hub.live ? "Unpublish" : "Publish"}
+                          </Button>
+                        </span>
+                      </div>
+                      {hub.onArchive && (
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-5">
+                          <p className="text-sm font-medium">Archive this hub</p>
+                          <Button size="sm" variant="outline" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={hub.onArchive} data-room-archive>Archive…</Button>
+                        </div>
+                      )}
+                    </Fold>
+                  )}
+                </>
+              );
+            })()}
           </UnsavedSettings.Provider>
           </SettingsShell>
-          </SettingsNav.Provider>
+          </>
         )}
+        </HubFrame>
+        </SettingsNav.Provider>
         </PageCards.Provider>
       </CardContent>
     </Card>
@@ -1625,7 +1937,7 @@ function WinsSection({ base, wins, run }: { base: string; wins: NonNullable<Room
  * customer, and review the minutes drafted from a meeting's notes. A draft is
  * the team's only; Publish is what shows it to the customer.
  */
-function CalendarSection({ base, calendar, events, hasDomain, refresh }: { base: string; calendar: RoomDetail["calendar"]; events: RoomEventRow[]; hasDomain: boolean; refresh: () => Promise<void> }) {
+function CalendarSection({ base, calendar, events, hasDomain, refresh, onAccess }: { /** On the hub's page the customer's domain is set under Access: go there instead of asking for it again here. */ onAccess?: () => void; base: string; calendar: RoomDetail["calendar"]; events: RoomEventRow[]; hasDomain: boolean; refresh: () => Promise<void> }) {
   const [calId, setCalId] = useState(calendar?.id ?? "");
   const [note, setNote] = useState("");
   const [err, setErr] = useState("");
@@ -1715,7 +2027,13 @@ function CalendarSection({ base, calendar, events, hasDomain, refresh }: { base:
     <section className="space-y-2">
       <h4 className="text-sm font-semibold">Calendar and minutes{drafts.length > 0 ? ` · ${drafts.length} draft${drafts.length === 1 ? "" : "s"} to review` : ""}</h4>
       <p className="text-sm text-muted-foreground">Connect your Google Calendar and meetings with this customer appear in their hub. After each one you get draft minutes to check, and nothing reaches the customer until you publish it.</p>
-      {!hasDomain && (
+      {!hasDomain && onAccess && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 p-3" data-room-calendar-domain>
+          <p className="text-sm text-amber-900">Meetings are matched by the customer’s email domain, and none is set yet.</p>
+          <Button size="sm" variant="outline" className="bg-white" onClick={onAccess}>Set it under Access</Button>
+        </div>
+      )}
+      {!hasDomain && !onAccess && (
         <form
           className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3"
           data-room-calendar-domain
@@ -2521,7 +2839,7 @@ export function AutomaticRoomsSection() {
             )}
           </div>
           <Button size="sm" variant="brand" disabled={busy || !testAccount} onClick={runTest}>{busy && testSteps.length ? "Running…" : "Run a test"}</Button>
-          {testPage && <a className="text-sm underline" href={`/builder/${testPage}`}>Open the test hub</a>}
+          {testPage && <a className="text-sm underline" href={`/sales/partnerships/${testPage}`}>Open the test hub</a>}
         </div>
         {testSteps.length > 0 && (
           <ul className="space-y-1 text-sm">
@@ -2560,7 +2878,7 @@ export function AutomaticRoomsSection() {
               <div key={a.key} className="flex items-center justify-between gap-2 px-3 py-1.5">
                 <span className="min-w-0 truncate">{a.name}{a.signedDate ? <span className="text-xs text-muted-foreground"> · signed {a.signedDate}</span> : null}{a.sfdcId ? null : <span className="text-xs text-amber-700"> · no Salesforce ID</span>}</span>
                 {a.pageId ? (
-                  <a className="text-xs underline" href={`/builder/${a.pageId}`}>Open hub</a>
+                  <a className="text-xs underline" href={`/sales/partnerships/${a.pageId}`}>Open hub</a>
                 ) : (
                   <Button size="sm" variant="outline" disabled={busy} onClick={() => createFor(a.key)}>Create hub</Button>
                 )}

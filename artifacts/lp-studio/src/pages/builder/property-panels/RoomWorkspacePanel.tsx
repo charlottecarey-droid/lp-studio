@@ -313,12 +313,12 @@ export function RoomWorkspacePanel({ props, onChange, brandName }: { props: Room
     wins: "Posts, photos and comments",
     goals: `${goalItems.length} goal${goalItems.length === 1 ? "" : "s"}`,
     plan: `${groups.reduce((n, g) => n + (g.rows ?? []).length, 0)} milestones in ${groups.length} phases`,
-    practices: "Loaded under Manage → Practices & files",
+    practices: "Loaded under Manage → Practices",
     marketing: `${mGroups.reduce((n, g) => n + (g.programs ?? []).length, 0)} programs`,
     kit: `${links.length} link${links.length === 1 ? "" : "s"} · ${assets.length} asset${assets.length === 1 ? "" : "s"}`,
     calendar: `${events.length} event${events.length === 1 ? "" : "s"}, plus synced meetings`,
     meetings: `Shown inside Calendar · ${meetingItems.length} typed in`,
-    requests: "Answered under Manage → Activity",
+    requests: "Answered under Manage → To do",
     team: `${team.reduce((n, g) => n + (g.members ?? []).length, 0)} people`,
   };
   const EDITABLE = new Set<string>(["overview", "goals", "plan", "marketing", "kit", "calendar", "meetings", "team"]);

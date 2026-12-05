@@ -130,7 +130,7 @@ export default function SettingsPage() {
         {tab === "hubs" && canManage && (
           <div className="space-y-8" data-testid="settings-partner-hubs">
             <p className="text-sm text-muted-foreground">
-              Applies to every hub. A hub’s own settings are on its page, under Settings.
+              Applies to every hub. A hub’s own settings are on its page.
             </p>
             <AutomaticRoomsSection />
             <StandardFilesManager />

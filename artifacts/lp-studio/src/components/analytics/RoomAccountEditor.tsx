@@ -125,10 +125,12 @@ export function HideToggle({ hidden, onChange }: { hidden?: boolean; onChange: (
 function Group({ title, hint, children, ...rest }: { title: string; hint?: string; children: ReactNode } & Record<`data-${string}`, string | undefined>) {
   return (
     <div className="space-y-3 border-t pt-5 first:border-t-0 first:pt-0" {...rest}>
-      <div>
-        <div className="text-[13px] font-semibold text-muted-foreground">{title}</div>
-        {hint && <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div>}
-      </div>
+      {title && (
+        <div>
+          <div className="text-[13px] font-semibold text-muted-foreground">{title}</div>
+          {hint && <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div>}
+        </div>
+      )}
       {children}
     </div>
   );
@@ -173,8 +175,11 @@ const COVER_STYLES = [
   { id: "light", label: "Light", hint: "A pale cover with dark text." },
 ] as const;
 
+/** The parts of the account form. The page builder and the pop-up show them all; the hub page shows each under its own section. */
+export type RoomAccountGroup = "customer" | "open" | "dates" | "cover" | "feed" | "button";
+
 /** Who the hub is for, who can open it, the rollout dates, the cover, and the "Schedule" button. */
-export function RoomAccountFields({ props, update, team, brandName, note }: { props: Partial<RoomAccountProps>; update: (patch: Partial<RoomAccountProps>) => void; /** For the "Schedule" button: our people who have a booking link. */ team: RoomTeamGroup[]; brandName?: string; /** Said under the logo sizes (the builder reports the launch assets being remade). */ note?: string }) {
+export function RoomAccountFields({ props, update, team, brandName, note, groups }: { /** Only these parts (the hub page puts each where it belongs); all of them when left out. */ groups?: RoomAccountGroup[]; props: Partial<RoomAccountProps>; update: (patch: Partial<RoomAccountProps>) => void; /** For the "Schedule" button: our people who have a booking link. */ team: RoomTeamGroup[]; brandName?: string; /** Said under the logo sizes (the builder reports the launch assets being remade). */ note?: string }) {
   const bookable = (team[0]?.members ?? []).filter((m) => /^https?:\/\//i.test((m.bookingUrl ?? "").trim()) && (m.name ?? "").trim()).map((m) => ({ name: m.name.trim(), role: m.role, bookingUrl: (m.bookingUrl ?? "").trim() }));
   // Off, booking with a named teammate, or the full set of button actions.
   const action = props.scheduleAction ?? "url";
@@ -194,9 +199,20 @@ export function RoomAccountFields({ props, update, team, brandName, note }: { pr
   const scheduleMode = teammate ?? (action !== "url" || props.scheduleAction === "url" || !!(props.scheduleUrl ?? "").trim() ? "custom" : "off");
   const hasLogo = !!(props.partnerLogoUrl ?? "").trim();
   const coverStyle = props.coverStyle ?? "fade";
+  const has = (g: RoomAccountGroup) => !groups || groups.includes(g);
+  // A part shown by itself sits in a card that already carries its name.
+  const t = (title: string) => (groups?.length === 1 ? "" : title);
+  // The News Feed photo sits with the cover photo only where every part is shown together.
+  const feedWithCover = !groups;
+  const feedPhoto = (
+    <div className="flex items-center gap-2" data-room-feed-photo>
+      <ThumbButton value={props.feedPhotoUrl ?? ""} onChange={(url) => update({ feedPhotoUrl: url })} label="News Feed photo" />
+      <span className="text-xs font-medium">News Feed photo<span className="block text-[11px] font-normal text-muted-foreground">On the Overview</span></span>
+    </div>
+  );
   return (
     <>
-      <Group title="Customer" data-room-account-customer="">
+      {has("customer") && <Group title="Customer" data-room-account-customer="">
         <div className="grid gap-2 sm:grid-cols-2">
           <Field label="Customer name"><Input value={props.partnerName ?? ""} onChange={(e) => update({ partnerName: e.target.value })} className="h-8 text-xs font-semibold" /></Field>
           <Field label="Short name (optional)"><Input value={props.partnerShort ?? ""} onChange={(e) => update({ partnerShort: e.target.value })} className="h-8 text-xs" placeholder="Used where space is tight" /></Field>
@@ -223,21 +239,21 @@ export function RoomAccountFields({ props, update, team, brandName, note }: { pr
           </Field>
         </div>
         <p className="text-[11px] text-muted-foreground" data-room-kit-follows>{note || "The social graphics, one-pager and media kit follow these logo sizes."}</p>
-      </Group>
+      </Group>}
 
-      <Group title="Who can open it">
+      {has("open") && <Group title={t("Who can open it")}>
         <Toggle checked={!!props.requireEmail} onChange={(v) => update({ requireEmail: v })} title="Ask for a work email first" help="Visitors confirm their email before they see the hub, so you know who was in it." data-room-require-email="" />
         <Toggle checked={!!props.shareMap} onChange={(v) => update({ shareMap: v })} title="Show the practice map to everyone" help="Off: only people with access see where the practices are." data-room-share-map="" />
-      </Group>
+      </Group>}
 
-      <Group title="Rollout dates" hint="The day count and the rollout track on the Overview run from these.">
+      {has("dates") && <Group title={t("Rollout dates")} hint="The day count and the rollout track on the Overview run from these.">
         <div className="grid grid-cols-2 gap-2">
           <Field label="Kickoff date"><Input type="date" value={props.kickoffDate ?? ""} onChange={(e) => update({ kickoffDate: e.target.value })} className="h-8 text-xs" /></Field>
           <Field label="Rollout length (days)"><Input type="number" min={1} value={props.rolloutDays ?? 90} onChange={(e) => update({ rolloutDays: Math.max(1, Number(e.target.value) || 90) })} className="h-8 text-xs" /></Field>
         </div>
-      </Group>
+      </Group>}
 
-      <Group title="Cover" hint="The top of the hub.">
+      {has("cover") && <Group title="Cover" hint="The top of the hub.">
         <Field label="Headline"><Input value={props.headline?.trim() ? props.headline : roomHeadlineDefault(brandName)} onChange={(e) => update({ headline: e.target.value })} className="h-8 text-xs" /></Field>
         <p className="-mt-1.5 text-[11px] text-muted-foreground">{"{{account}}"} is replaced with the customer’s name.</p>
         <Field label="Small label above the headline"><Input value={props.eyebrow ?? ""} onChange={(e) => update({ eyebrow: e.target.value })} className="h-8 text-xs" placeholder="Leave blank for none" /></Field>
@@ -246,19 +262,18 @@ export function RoomAccountFields({ props, update, team, brandName, note }: { pr
             <ThumbButton value={props.heroImageUrl ?? ""} onChange={(url) => update({ heroImageUrl: url })} label="Cover photo" />
             <span className="text-xs font-medium">Cover photo</span>
           </div>
-          <div className="flex items-center gap-2" data-room-feed-photo>
-            <ThumbButton value={props.feedPhotoUrl ?? ""} onChange={(url) => update({ feedPhotoUrl: url })} label="News Feed photo" />
-            <span className="text-xs font-medium">News Feed photo<span className="block text-[11px] font-normal text-muted-foreground">On the Overview</span></span>
-          </div>
+          {feedWithCover && feedPhoto}
         </div>
         <Field label="Cover style"><Choice name="cover" value={coverStyle} options={COVER_STYLES} onChange={(id) => update({ coverStyle: id })} /></Field>
         {coverStyle === "fade" && <Toggle checked={!props.coverPhotoScrolls} onChange={(v) => update({ coverPhotoScrolls: !v })} title="Photo stays in place while the page scrolls" />}
         <div data-room-look-setting>
           <Field label="Look of the whole hub"><Choice name="look" value={roomLook(props.look)} options={ROOM_LOOKS} onChange={(id) => update({ look: id })} /></Field>
         </div>
-      </Group>
+      </Group>}
 
-      <Group title="Top-bar button" hint="A button in the hub’s top bar. Usually it books time with one of your team; it can also open a link, a form or a video." data-room-schedule-settings="">
+      {groups?.includes("feed") && <Group title={t("News Feed photo")} hint="Shown beside the News Feed highlight on the Overview.">{feedPhoto}</Group>}
+
+      {has("button") && <Group title="Top-bar button" hint="A button in the hub’s top bar. Usually it books time with one of your team; it can also open a link, a form or a video." data-room-schedule-settings="">
         <Field label="What it does">
           <Select
             value={scheduleMode}
@@ -289,7 +304,7 @@ export function RoomAccountFields({ props, update, team, brandName, note }: { pr
             />
           </div>
         )}
-      </Group>
+      </Group>}
     </>
   );
 }
@@ -304,10 +319,10 @@ function MemberRow({ member: m, onChange, onRemove }: { member: RoomTeamMember; 
   const filled = [m.email, m.phone, m.bookingUrl, m.owns, m.when].filter((v) => (v ?? "").trim()).length;
   return (
     <div className={`space-y-2 rounded-md border p-2 ${m.hidden ? "opacity-60" : ""}`} data-room-team-member>
-      <div className="flex items-center gap-2">
+      <div className="flex items-end gap-2">
         <ThumbButton value={m.photoUrl ?? ""} onChange={(url) => onChange({ photoUrl: url })} label="Photo" size="sm" />
-        <Input value={m.name ?? ""} onChange={(e) => onChange({ name: e.target.value })} className="h-8 min-w-0 flex-1 text-xs font-medium" placeholder="Name" aria-label="Name" autoFocus={!(m.name ?? "").trim()} />
-        <Input value={m.role ?? ""} onChange={(e) => onChange({ role: e.target.value })} className="h-8 min-w-0 flex-1 text-xs" placeholder="Role" aria-label="Role" />
+        <label className="block min-w-0 flex-1 space-y-1 text-[11px] font-medium text-muted-foreground"><span>Name</span><Input value={m.name ?? ""} onChange={(e) => onChange({ name: e.target.value })} className="h-8 text-xs font-medium text-foreground" autoFocus={!(m.name ?? "").trim()} /></label>
+        <label className="block min-w-0 flex-1 space-y-1 text-[11px] font-medium text-muted-foreground"><span>Role</span><Input value={m.role ?? ""} onChange={(e) => onChange({ role: e.target.value })} className="h-8 text-xs text-foreground" /></label>
         <Button type="button" variant="ghost" size="sm" className="h-8 shrink-0 px-2 text-[11px]" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
           {open ? "Hide details" : filled ? "Details" : "Add details"}
         </Button>

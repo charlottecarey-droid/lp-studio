@@ -12,6 +12,7 @@ import { SalesPageHeader } from "@/components/sales/sales-page-header";
 import { toast } from "@/hooks/use-toast";
 import { fmtWhen } from "@/components/analytics/RoomPerformance";
 import type { RoomPanelTab } from "@/components/analytics/PageRoomPanel";
+import { hubViewFrom, isHubView } from "@/components/analytics/room-nav";
 import { filterHubs, hubFlags, hubLandingTab, hubStageText, needsLine, sortHubRows, sortHubs, type HubRow, type HubSortKey } from "./sales-partner-hubs-shared";
 import { HubStatus, hubSetupState } from "@/components/analytics/RoomSetup";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -201,7 +202,7 @@ function HubPage({ pageId, tab }: { pageId: number; tab: RoomPanelTab }) {
     const r = await json<{ code?: string }>(`/api/lp/partner-rooms/${pageId}/publish`, { method: "POST", body: JSON.stringify({ publish }) });
     setPublishing(false);
     if (!r.ok) return void toast({ title: publish ? "Couldn't publish the hub" : "Couldn't unpublish the hub", description: r.data.code === "fact_flags_pending" ? "Some facts on the page need a review first. Open Edit content to check them." : r.data.error, variant: "destructive" });
-    toast({ title: publish ? "The hub is live" : "The hub is a draft again", description: publish ? "Copy the link, or invite the customer's team from Settings." : undefined });
+    toast({ title: publish ? "The hub is live" : "The hub is a draft again", description: publish ? "Copy the link, or invite the customer's team under Invites." : undefined });
     await Promise.all([refetch(), qc.invalidateQueries({ queryKey: ["partner-hubs"] }), qc.invalidateQueries({ queryKey: ["page-room", pageId] })]);
   };
   // Several hubs open at once are told apart by their browser tabs.
@@ -222,7 +223,12 @@ function HubPage({ pageId, tab }: { pageId: number; tab: RoomPanelTab }) {
     navigate("/sales/partnerships");
   };
   const live = data?.status === "live";
-  const initialSection = typeof window === "undefined" ? undefined : (new URLSearchParams(window.location.search).get("section") ?? undefined);
+  // The address names the section (`?view=`). Older links carry a tab and a Settings section; they land on the same thing.
+  const initialView = (() => {
+    const q = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
+    const v = q.get("view");
+    return isHubView(v) ? v : hubViewFrom(tab, q.get("section"));
+  })();
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5" data-hub-page>
       <Link href="/sales/partnerships" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground" data-hub-back>
@@ -270,7 +276,7 @@ function HubPage({ pageId, tab }: { pageId: number; tab: RoomPanelTab }) {
                 </Button>
               )}
               <Button asChild size="sm" variant="outline" className="gap-1.5">
-                <a href={`/builder/${pageId}`} target="_blank" rel="noopener" data-hub-edit title="Opens the page builder: plan steps, launch kit copy, the calendar and the order of sections are edited there. Names, logos, team and access are here in Settings.">
+                <a href={`/builder/${pageId}`} target="_blank" rel="noopener" data-hub-edit title="Opens the page builder, for the few things that are still only there: the order of sections, the onboarding checklist, marketing programs, launch kit copy and your own Overview sections.">
                   <Pencil className="h-3.5 w-3.5" /> Edit content
                 </a>
               </Button>
@@ -278,9 +284,6 @@ function HubPage({ pageId, tab }: { pageId: number; tab: RoomPanelTab }) {
                 (live ? (
                   <>
                     <OpenHubMenu pageId={pageId} strong />
-                    <Button size="sm" variant="ghost" className="text-muted-foreground" disabled={publishing} onClick={() => void setLive(false)} data-hub-publish="live">
-                      {publishing ? "Working…" : "Unpublish"}
-                    </Button>
                   </>
                 ) : (
                   <>
@@ -296,15 +299,12 @@ function HubPage({ pageId, tab }: { pageId: number; tab: RoomPanelTab }) {
             <PageRoomPanel
               pageId={pageId}
               initialTab={tab}
-              initialSection={initialSection}
+              initialView={initialView}
               layout="page"
-              onArchive={() => void archive()}
-              onNavigate={(t, section) => {
-                // The address follows the tab without reloading anything, so Back still returns to the list.
-                const q = new URLSearchParams();
-                if (t !== "activity") q.set("tab", t);
-                if (t === "settings" && section !== "account") q.set("section", section);
-                const next = `/sales/partnerships/${pageId}${q.toString() ? `?${q}` : ""}`;
+              hub={{ live, url: data?.url, busy: publishing, onPublish: (publish) => void setLive(publish), onArchive: () => void archive() }}
+              onView={(view) => {
+                // The address follows the section without reloading anything, so Back still returns to the list.
+                const next = `/sales/partnerships/${pageId}${view === "todo" ? "" : `?view=${view}`}`;
                 if (window.location.pathname + window.location.search !== next) window.history.replaceState(window.history.state, "", next);
               }}
             />

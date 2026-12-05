@@ -783,7 +783,7 @@ router.post("/lp/room/upload", actionLimiter, async (req: Request, res: Response
       page,
       settings,
       logoUrl ? "🖼️ Logo received" : "📎 File received",
-      [`*${mrk(viewer.name || viewer.email)}* uploaded *${mrk(parsed.fileName)}* for *${mrk(task.title)}*.`, logoUrl ? "It is now the hub's logo. Change it or its size under Settings, Account." : "Download it from the hub’s page in LP Studio, under To do."],
+      [`*${mrk(viewer.name || viewer.email)}* uploaded *${mrk(parsed.fileName)}* for *${mrk(task.title)}*.`, logoUrl ? "It is now the hub's logo. Change it or its size on the hub’s page, under Cover and branding." : "Download it from the hub’s page in LP Studio, under Requests and files."],
       await roomPageUrl(req, page, req.body?.path),
     );
     // The customer hears what to fix in the file; which practices Salesforce is missing is for the team.
@@ -1548,7 +1548,7 @@ router.post("/lp/room/choice", actionLimiter, async (req: Request, res: Response
       .values({ tenantId: page.tenantId, pageId: page.id, choiceKey: spec.key, value, chosenByEmail: viewer.email, chosenByName: viewer.name })
       .onConflictDoUpdate({ target: [lpRoomChoicesTable.pageId, lpRoomChoicesTable.choiceKey], set: { value, chosenByEmail: viewer.email, chosenByName: viewer.name, chosenAt: sql`now()` } });
     const settings = await loadSettings(page.id);
-    notifyTeam(page, settings, "🗳️ Marketing plan decision", [`*${mrk(viewer.name || viewer.email)}* chose *${mrk(value)}* for *${mrk(spec.title)}*.`, ...(isDeclineChoice(value) ? [] : ["It is waiting in the hub's marketing plan queue: send it to marketing from Manage → Activity."])], await roomPageUrl(req, page, req.body?.path));
+    notifyTeam(page, settings, "🗳️ Marketing plan decision", [`*${mrk(viewer.name || viewer.email)}* chose *${mrk(value)}* for *${mrk(spec.title)}*.`, ...(isDeclineChoice(value) ? [] : ["It is waiting in the hub's marketing plan queue: send it to marketing from the hub’s page, under Marketing plan."])], await roomPageUrl(req, page, req.body?.path));
     res.json({ ok: true });
   } catch (err) {
     req.log.error({ err }, "room choice failed");
