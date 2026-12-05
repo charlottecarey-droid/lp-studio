@@ -653,6 +653,14 @@ blockquote .dim{color:rgba(0,58,48,.62)}
   .zrail button[aria-selected=true]{border-bottom-color:var(--lime)}
 }
 
+/* customer story image */
+.sp-m>.sp-i{grid-column:1/-1;display:block;overflow:hidden;aspect-ratio:16/8.4;background:#063c32}
+.sp-i img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .6s ease}
+.sp-i:hover img{transform:scale(1.03)}
+.sp-m>div:nth-child(n){border-top:1px solid var(--bd)}
+.sp-m>div:nth-child(2n+1){border-left:1px solid var(--bd)}
+@media(max-width:860px){.sp-m>div:nth-child(2n){border-left:0}.sp-m>div:nth-child(2n+1){border-left:1px solid var(--bd)}}
+
 /* other pillars */
 .pcs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:52px}
 .pc{display:flex;flex-direction:column;padding:16px 16px 26px;border-radius:var(--r);background:var(--paper);transition:background .25s ease}
@@ -792,6 +800,7 @@ blockquote .dim{color:rgba(0,58,48,.62)}
         <a class="tlink" href="https://www.meetdandy.com/customer-stories/dca-hub-and-insights/" target="_blank" rel="noopener">Read the story <i>&rarr;</i></a>
       </div>
       <div class="sp-m an">
+        <a class="sp-i" href="https://www.meetdandy.com/customer-stories/dca-hub-and-insights/" target="_blank" rel="noopener"><img src="https://images.prismic.io/dandy/3gOTveB733kf5p6e_DCACaseStudy_Landing-Page_1296x880_042026.jpg?auto=format%2Ccompress&fit=max&w=1200&q=85" alt="Dandy's Dental Care Alliance case study, Turning lab data into action" loading="lazy"></a>
         <div><b><span data-n="400">400</span>+</b><span>practices in the organization</span></div>
         <div><b><span data-n="403">403</span></b><span>lab suppliers before Dandy</span></div>
         <div><b><span data-n="147">147</span></b><span>offices ordering after six months</span></div>
