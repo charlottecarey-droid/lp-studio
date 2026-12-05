@@ -604,6 +604,18 @@ blockquote .dim{color:rgba(0,58,48,.62)}
 @media(max-width:640px){.vi .rgk{grid-template-columns:1fr 1fr}.vi .rb{width:34px}}
 .r-hin h1 .dim{display:block}
 
+/* drill-down: real scan image on the case view */
+.zscan{position:relative;overflow:hidden;border-radius:12px;background:#020d0a;aspect-ratio:16/9}
+.zscan img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;object-position:50% 45%;opacity:0;transform:scale(1.06)}
+.zvp.on .zscan img{opacity:1;transform:none;transition:opacity .8s ease,transform 1.6s cubic-bezier(.2,.7,.2,1)}
+.zsweep{position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent,var(--lime),transparent);box-shadow:0 0 18px 2px rgba(199,231,56,.5);animation:zSweep 3.6s ease-in-out infinite}
+@keyframes zSweep{0%{top:4%;opacity:0}12%{opacity:1}88%{opacity:1}100%{top:96%;opacity:0}}
+.zver b{font-size:36px}
+.zcase{grid-template-columns:1fr 280px;margin-top:24px}
+@media(max-width:860px){.zcase{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.zsweep{display:none}.zscan img{opacity:1!important;transform:none!important}}
+.r-hin{max-width:1100px}.r-hin h1{font-size:clamp(40px,5.6vw,84px)}
+
 /* other pillars */
 .pcs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:52px}
 .pc{display:flex;flex-direction:column;padding:16px 16px 26px;border-radius:var(--r);background:var(--paper);transition:background .25s ease}
@@ -638,7 +650,7 @@ blockquote .dim{color:rgba(0,58,48,.62)}
     </div>
     <div class="r-hin">
       <span class="eyebrow">Dandy Hub &amp; Insights &middot; Enterprise visibility</span>
-      <h1>One dashboard. <span class="dim">Zero blind spots.</span></h1>
+      <h1>One dashboard. Every practice. <span class="dim">Zero blind spots.</span></h1>
       <p class="sub">The only dental lab that replaces fragmented spreadsheets and end-of-month surprises with real-time clinical, turnaround and spend data across every location.</p>
       <div class="r-cta">
         <div><div class="ecta lt" data-cp-url="https://meetdandy.chilipiper.com/round-robin/enterprise--discovery-call"><input type="email" inputmode="email" autocomplete="email" placeholder="Enter your work email" aria-label="Work email"><button class="btn btn-ink" type="button">See it live</button></div><p class="ecta-msg" role="alert">Enter a valid work email to continue.</p></div>
@@ -1053,8 +1065,7 @@ var VSI=(function(){
     function(){return '<div class="zhead"><h4>Southeast Region</h4><p>Regional rollup</p></div>'+kp([['Practices','28'],['Monthly lab volume','$412K'],['Remake rate','1.8%']])+hbars([['Atlanta — Buckhead',92,'','1.1%'],['Charlotte — SouthPark',78,'','1.6%'],['Orlando — Lake Nona',70,'','1.9%'],['Tampa — Westshore',38,'w','4.8%']]);},
     function(){return '<div class="zhead"><h4>Tampa — Westshore</h4><p>Practice view</p></div>'+kp([['Chairs','6'],['Doctors','4'],['Turnaround','3.9d']])+'<div class="zline"><small>Turnaround trend, days</small><svg viewBox="0 0 600 150" width="100%"><line x1="0" x2="600" y1="96" y2="96" stroke="rgba(255,255,255,.28)" stroke-dasharray="5 5"/><text x="600" y="88" text-anchor="end">Network avg 2.8d</text><polyline pathLength="1" class="zdraw" points="0,104 100,100 200,92 300,80 400,62 500,46 600,34" fill="none" stroke="#C7E738" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>';},
     function(){return '<div class="zhead"><h4>Dr. R. Chen</h4><p>Provider scorecard</p></div><div class="zdoc"><div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="10"/><circle class="zring" cx="60" cy="60" r="50" fill="none" stroke="#C7E738" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="94 100" transform="rotate(-90 60 60)"/></svg><b>94%</b><small>digital scan rate</small></div>'+hbars([['Margin prep score',91,'','91/100'],['Scan quality',88,'','88/100'],['First-time fit',79,'w','79/100']])+'</div>';},
-    function(){var o='',cx=300,cy=150;for(var r=1;r<=9;r++){var n=10+r*5;for(var a=0;a<n;a++){var t=a/n*Math.PI*2+r*.3,rr=r/9,x=cx+150*rr*Math.cos(t),y=cy+34-120*(1-rr*rr)+46*rr*Math.sin(t);o+='<circle cx="'+x.toFixed(1)+'" cy="'+y.toFixed(1)+'" r="'+(1.4+1.2*(Math.sin(t)+1)/2).toFixed(1)+'" style="--i:'+r+'" opacity="'+(.35+.6*(Math.sin(t)+1)/2).toFixed(2)+'"/>';}}
-      return '<div class="zhead"><h4>Case #DND-88412</h4><p>Posterior zirconia crown &middot; AI scan review before milling</p></div><div class="zcase"><svg viewBox="0 0 600 260" width="100%" role="img" aria-label="Illustration of a 3D scan mesh"><g class="mesh" fill="#3fd0a2">'+o+'</g><ellipse class="mring" cx="300" cy="184" rx="156" ry="48" fill="none" stroke="#C7E738" stroke-width="2.5" stroke-dasharray="10 8"/></svg><div class="zver"><em><i></i>Margin clearance verified</em><b>0.04mm</b><small>Cleared for milling</small></div></div>';}
+    function(){return '<div class="zhead"><h4>Case #DND-88412</h4><p>Posterior zirconia crown &middot; AI scan review before milling</p></div><div class="zcase"><div class="zscan"><img src="https://partners.meetdandy.com/event-assets/carousel-ai-scan.jpg" alt="A 3D scan of a crown preparation with one area highlighted" loading="lazy"><i class="zsweep"></i></div><div class="zver"><em><i></i>Reviewed at the chair</em><b>1 area flagged</b><small>Highlighted for the doctor before the patient leaves, so it is fixed before milling.</small></div></div>';}
   ];
   var zi=0,zauto=null,ztabs=[].slice.call(d.querySelectorAll('.zpills button'));
   function zshow(i){zi=i;ztabs.forEach(function(b,k){b.setAttribute('aria-selected',k===i?'true':'false');});var v=$('zvp');v.classList.remove('on');v.innerHTML=Z[i]();requestAnimationFrame(function(){requestAnimationFrame(function(){v.classList.add('on');});});}
