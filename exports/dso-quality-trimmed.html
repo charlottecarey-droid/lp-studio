@@ -470,6 +470,42 @@ blockquote .dim{color:rgba(0,58,48,.62)}
 .reel::after{background:linear-gradient(180deg,rgba(11,21,18,.9) 0,rgba(11,21,18,.42) 14%,rgba(11,21,18,.38) 40%,rgba(11,21,18,.55) 70%,var(--night) 100%),linear-gradient(90deg,rgba(11,21,18,.6) 0,rgba(11,21,18,0) 62%)}
 @media (max-width:980px){.reel::after{background:linear-gradient(180deg,rgba(11,21,18,.9) 0,rgba(11,21,18,.6) 14%,rgba(11,21,18,.58) 60%,var(--night) 100%)}}
 
+/* products: same layout as the live page */
+.port{display:grid;grid-template-columns:1.2fr .8fr;gap:72px;align-items:start;margin-top:64px}
+.port .panels{display:grid}
+.port .panels article{grid-area:1/1;opacity:0;visibility:hidden;transition:opacity .4s ease,visibility 0s .4s}
+.port .panels article.on{opacity:1;visibility:visible;transition:opacity .4s ease}
+.frame.lt{aspect-ratio:4/3;border:1px solid var(--line);background:#EDECE7;overflow:visible}
+.frame.lt::before,.frame.lt::after{border-color:var(--green)}
+.frame.lt>img,.reel2 img,.reel2 video{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover}
+.reel2{position:absolute;inset:0;overflow:hidden}
+.reel2 video{opacity:0;transition:opacity .4s ease}
+.reel2.live video{opacity:1}
+.reel2 .rpp{top:auto;right:12px;bottom:12px}
+.port dl{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:28px}
+.port dt{font-size:11.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:rgba(0,58,48,.6)}
+.port dd{margin-top:10px;font-size:15px;line-height:1.5;color:var(--ink)}
+.port .idx{border-top:1px solid var(--line)}
+.port .idx button{display:flex;justify-content:space-between;align-items:baseline;gap:16px;width:100%;padding:24px 0;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;font:inherit;color:rgba(0,58,48,.45);cursor:pointer;transition:color .25s,padding .3s}
+.port .idx button:hover{color:var(--green)}
+.port .idx button[aria-selected=true]{color:var(--green);padding-left:10px}
+.port .idx span{font-family:var(--display);font-size:clamp(26px,2.8vw,40px);line-height:1.05;letter-spacing:-.015em}
+.port .idx i{font-style:normal;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;letter-spacing:.1em}
+.port .idx button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.pnote{margin-top:22px;font-size:13px;line-height:1.5;color:rgba(0,58,48,.6)}
+@media (max-width:980px){
+  .port{grid-template-columns:1fr;gap:28px}
+  .port .side{order:-1}
+  .port .idx{display:flex;flex-wrap:wrap;gap:8px;border:0}
+  .port .idx button{width:auto;padding:0 16px;height:40px;border:1px solid var(--line);border-radius:999px;align-items:center}
+  .port .idx button[aria-selected=true]{padding-left:16px;background:var(--green);color:#fff;border-color:var(--green)}
+  .port .idx span{font-family:Inter,sans-serif;font-size:14px;font-weight:600;letter-spacing:0}
+  .port .idx i{display:none}
+  .pnote{display:none}
+}
+@media (max-width:640px){.port dl{grid-template-columns:1fr;gap:0;border-top:1px solid var(--line)}.port dl div{padding:16px 0;border-bottom:1px solid var(--line)}}
+#products .hl .dim{display:block}
+
 /* other pillars */
 .pcs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:52px}
 .pc{display:flex;flex-direction:column;padding:16px 16px 26px;border-radius:var(--r);background:var(--paper);transition:background .25s ease}
@@ -561,12 +597,23 @@ blockquote .dim{color:rgba(0,58,48,.62)}
 
 <section class="sec" id="products">
   <div class="wrap">
-    <h2 class="hl rv">Different restorations. <span class="dim">The same standard.</span></h2>
-    <div class="prods rv">
-      <article><div class="pi"><img src="https://images.prismic.io/dandy/wGajT9zE0bWaEZ8O_dandy-crown-aesthetic-zirconia.jpeg?auto=format,compress&amp;w=900" alt="A zirconia crown on a printed model" loading="lazy"></div><small>Utah</small><h4>Crown and bridge</h4><p>Milled in-house, with a computer vision check on every crown.</p></article>
-      <article><div class="pi"><img src="https://images.prismic.io/dandy/w4XZEYb2Bwaoc9OR_221003_DandyProduct18232.jpg?auto=format,compress&amp;w=900" alt="Implant restorations and custom abutments" loading="lazy"></div><small>Utah</small><h4>Implant restorations</h4><p>Custom abutments milled in-house with authentic implant parts.</p></article>
-      <article><div class="pi"><img src="https://images.prismic.io/dandy/ih0V72CnynSQ5eF0_fusion-dentures-page-hero-image.png?auto=format,compress&amp;w=900" alt="A Dandy Fusion denture" loading="lazy"></div><small>Texas</small><h4>Digital dentures</h4><p>3D-printed teeth on a hand-poured acrylic base, finished by hand.</p></article>
-      <article><div class="pi"><img src="https://images.prismic.io/dandy/xYqXo-6DMlVAOe5A_aligner_LP_hero.png?auto=format,compress&amp;w=900" alt="A clear aligner held in gloved hands" loading="lazy"></div><small>Partner lab</small><h4>Clear aligners</h4><p>Doctor-approved plans, manufactured by a Dandy partner.<sup>3</sup></p></article>
+    <h2 class="hl rv">Different restorations. <span class="dim">The same commitment to quality.</span></h2>
+    <div class="port rv" id="spec">
+      <div class="panels">
+<article class="on"><div class="frame lt"><div class="reel2" id="reelF"><img src="https://images.prismic.io/dandy/ih0V72CnynSQ5eF0_fusion-dentures-page-hero-image.png?auto=format,compress&amp;w=900" alt="A Dandy Fusion denture, shown as a digital design becoming a finished denture" loading="lazy"><video muted playsinline preload="none" aria-hidden="true" tabindex="-1"></video><button type="button" class="rpp" aria-pressed="false" aria-label="Pause footage"></button></div></div><dl><div><dt>Workflow</dt><dd>A guided digital scan replaces impressions. Delivery can take two appointments.</dd></div><div><dt>Made by</dt><dd>Dandy&rsquo;s Texas lab. Fusion&trade; combines 3D-printed teeth with a hand-poured acrylic base.</dd></div><div><dt>Quality controls</dt><dd>Design finalized with the doctor before production, then finished by hand.</dd></div></dl></article>
+<article class=""><div class="frame lt"><img src="https://images.prismic.io/dandy/pFGIMr8YrGFEFcGx_Standalone-Hero_Anterior.jpg?auto=format,compress&amp;w=1400" alt="A Dandy zirconia crown" loading="lazy"></div><dl><div><dt>Workflow</dt><dd>Scan with AI Scan Review, optional 3D design approval, delivery in five business days for zirconia.</dd></div><div><dt>Made by</dt><dd>Milled in Dandy&rsquo;s Utah lab. Zirconia, PFZ, E.max, PFM and metal are available.</dd></div><div><dt>Quality controls</dt><dd>Robotic stain and glaze on zirconia, then a computer vision check against the original scan.</dd></div></dl></article>
+<article class=""><div class="frame lt"><img src="https://images.prismic.io/dandy/w4XZEYb2Bwaoc9OR_221003_DandyProduct18232.jpg?auto=format,compress&amp;w=900" alt="Implant restorations and custom abutments" loading="lazy"></div><dl><div><dt>Workflow</dt><dd>Scan bodies and X-ray uploads feed a digital plan. Case planning is available for complex restorations.</dd></div><div><dt>Made by</dt><dd>Custom abutments are milled in-house, in titanium, zirconia or on a Ti-base, with authentic implant parts.</dd></div><div><dt>Quality controls</dt><dd>Dedicated implant designers, and implant specialists available on any case.</dd></div></dl></article>
+<article class=""><div class="frame lt"><img src="https://images.prismic.io/dandy/xYqXo-6DMlVAOe5A_aligner_LP_hero.png?auto=format,compress&amp;w=900" alt="A clear aligner held in gloved hands" loading="lazy"></div><dl><div><dt>Workflow</dt><dd>A scan and a 3D treatment simulation, with plans typically delivered in two days or less.</dd></div><div><dt>Made by</dt><dd>Manufactured by a Dandy partner in Germany, to a doctor-directed plan.</dd></div><div><dt>Quality controls</dt><dd>Treatment plans are designed by an orthodontic team and approved by the treating doctor.</dd></div></dl></article>
+      </div>
+      <div class="side">
+        <div class="idx" role="tablist" aria-label="Products">
+          <button role="tab" aria-selected="true"><span>Digital dentures</span><i>01</i></button>
+          <button role="tab" aria-selected="false"><span>Crown and bridge</span><i>02</i></button>
+          <button role="tab" aria-selected="false"><span>Implant restorations</span><i>03</i></button>
+          <button role="tab" aria-selected="false"><span>Clear aligners</span><i>04</i></button>
+        </div>
+        <p class="pnote">Each product has its own materials and process. All share a digital starting point and people to call.</p>
+      </div>
     </div>
   </div>
 </section>
@@ -631,7 +678,7 @@ blockquote .dim{color:rgba(0,58,48,.62)}
 <section class="notes"><div class="wrap"><details><summary>Sources and notes</summary><ol>
 <li>Dandy lab pages, &ldquo;Inside Dandy&rsquo;s Utah Lab&rdquo;, the Polychromatic Shade announcement (July 2026) and Dandy&rsquo;s DSO change management page.</li>
 <li>Dandy crown and bridge pages. The 100 micron threshold is published for crowns. Processes differ by product.</li>
-<li>Clear aligners are manufactured by a Dandy partner in Germany.</li>
+<li>Product details from Dandy product pages. Clear aligners are manufactured by a Dandy partner in Germany.</li>
 <li>Dandy survey of 137 dentists, Q3 2025.</li>
 <li>As published in Dandy&rsquo;s Apex case study, which does not state the baseline or the measurement period. One organization&rsquo;s reported results, not Dandy averages.</li>
 </ol></details></div></section>
@@ -641,23 +688,29 @@ blockquote .dim{color:rgba(0,58,48,.62)}
 (function(){
   var d=document,$=function(id){return d.getElementById(id);};
   var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
-  /* hero: loop short passages of lab footage over the still; the still stays if nothing loads */
-  (function(){
-    var el=$('reel'),btn=$('rpp');if(!el)return;var v=el.querySelector('video');
-    var SRC={M:'https://embed-ssl.wistia.com/deliveries/5c193dff958526c4e7cd958325074b9111a7e306.mp4',T:'https://partners.meetdandy.com/videos/spatial-lab-tour-trailer.mp4'};
-    var segs=[['M',24.15,27.25]],i=0,cur='',pend=null,paused=false,inView=false,bad={};
-    if(reduce||!v)return;
-    function play(){if(paused||!inView)return;var p=v.play();if(p&&p.catch)p.catch(function(){});}
-    function go(n,tries){tries=tries||0;if(tries>segs.length){el.classList.remove('live');return;}
-      i=(n+segs.length)%segs.length;var s=segs[i];if(bad[s[0]]){return go(i+1,tries+1);}
-      var src=SRC[s[0]];if(cur!==src){cur=src;pend=s[1];v.src=src;v.load();}else{try{v.currentTime=s[1];}catch(_){}}
-      play();}
-    v.addEventListener('loadedmetadata',function(){if(pend!==null){try{v.currentTime=pend;}catch(_){}pend=null;}});
+  /* looping passages of Dandy footage over a still; the still stays if nothing loads */
+  var SRC={M:'https://embed-ssl.wistia.com/deliveries/5c193dff958526c4e7cd958325074b9111a7e306.mp4',F:'https://embed-ssl.wistia.com/deliveries/12ffcfb99b52f004b17865d36488fba869926ab7.mp4'};
+  function reel(el,btn,seg,gate){
+    if(!el)return;var v=el.querySelector('video');if(reduce||!v)return;
+    var loaded=false,paused=false,inView=false,dead=false;
+    function ok(){return !paused&&inView&&!dead&&(!gate||gate());}
+    function play(){if(!ok()){v.pause();return;}if(!loaded){loaded=true;v.src=SRC[seg[0]];v.load();}var p=v.play();if(p&&p.catch)p.catch(function(){});}
+    v.addEventListener('loadedmetadata',function(){try{v.currentTime=seg[1];}catch(_){}});
     v.addEventListener('playing',function(){el.classList.add('live');btn.classList.add('show');});
-    v.addEventListener('timeupdate',function(){var s=segs[i];if(v.currentTime>=s[2]){go(i+1);}});
-    v.addEventListener('error',function(){bad[segs[i][0]]=1;el.classList.remove('live');cur='';go(i+1,1);});
-    btn.addEventListener('click',function(){paused=!paused;btn.setAttribute('aria-pressed',paused?'true':'false');btn.setAttribute('aria-label',paused?'Play footage':'Pause footage');if(paused){v.pause();}else{play();}});
-    if('IntersectionObserver' in window){new IntersectionObserver(function(en){inView=en[0].isIntersecting;if(inView){if(!cur){go(0);}else{play();}}else{v.pause();}},{threshold:.15}).observe(el);}
+    v.addEventListener('timeupdate',function(){if(v.currentTime>=seg[2]){try{v.currentTime=seg[1];}catch(_){}}});
+    v.addEventListener('error',function(){dead=true;el.classList.remove('live');btn.classList.remove('show');});
+    btn.addEventListener('click',function(e){e.stopPropagation();paused=!paused;btn.setAttribute('aria-pressed',paused?'true':'false');btn.setAttribute('aria-label',paused?'Play footage':'Pause footage');play();});
+    if('IntersectionObserver' in window){new IntersectionObserver(function(en){inView=en[0].isIntersecting;play();},{threshold:.15}).observe(el);}
+    return play;
+  }
+  reel($('reel'),$('rpp'),['M',24.15,27.25]);
+  /* products */
+  (function(){
+    var s=$('spec');if(!s)return;var tabs=[].slice.call(s.querySelectorAll('.idx button')),ar=[].slice.call(s.querySelectorAll('.panels article')),cur=0;
+    var rf=$('reelF'),kick=reel(rf,rf&&rf.querySelector('.rpp'),['F',0.05,4.9],function(){return cur===0;});
+    function pick(n,focus){n=(n+tabs.length)%tabs.length;cur=n;tabs.forEach(function(b,k){var on=k===n;b.setAttribute('aria-selected',on?'true':'false');b.tabIndex=on?0:-1;});ar.forEach(function(a,k){a.classList.toggle('on',k===n);});if(kick)kick();if(focus){tabs[n].focus();}}
+    tabs.forEach(function(b,k){b.addEventListener('click',function(){pick(k);});
+      b.addEventListener('keydown',function(e){if(e.key==='ArrowDown'||e.key==='ArrowRight'){e.preventDefault();pick(k+1,true);}if(e.key==='ArrowUp'||e.key==='ArrowLeft'){e.preventDefault();pick(k-1,true);}});});
   })();
   /* follow a crown: six stages */
   (function(){
