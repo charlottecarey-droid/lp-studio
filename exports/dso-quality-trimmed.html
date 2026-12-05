@@ -626,7 +626,6 @@ blockquote .dim{color:rgba(0,58,48,.62)}
           <img src="https://images.prismic.io/dandy/pFGIMr8YrGFEFcGx_Standalone-Hero_Anterior.jpg?auto=format,compress&amp;w=1400" alt="A finished zirconia crown with Polychromatic Shade" loading="lazy">
           <img src="https://images.prismic.io/dandy/fa6QvT8fSLfWuguk_Dandy-Dental-Lab-140-1.jpg?auto=format,compress&amp;w=1400" alt="A crown held in an inspection fixture" loading="lazy">
           <span class="grid" aria-hidden="true"></span><span class="sweep" aria-hidden="true"></span>
-          <span class="hud tl" id="hudS">Stage 01 / 06</span><span class="hud tr">Dandy lab</span>
           <span class="hud rd"><b id="hudM">3 checks</b><em id="hudL">run while the patient is in the chair</em></span>
         </div>
         <div class="stxt">
@@ -765,7 +764,7 @@ blockquote .dim{color:rgba(0,58,48,.62)}
     var tabs=[].slice.call(t.querySelectorAll('.rail button')),box=t.querySelector('.simg'),im=[].slice.call(box.querySelectorAll('img')),ar=[].slice.call(t.querySelectorAll('.stxt article')),cur=0,timer=null,inView=false;
     function pick(n,focus){n=(n+tabs.length)%tabs.length;cur=n;tabs.forEach(function(b,k){var on=k===n;b.setAttribute('aria-selected',on?'true':'false');b.tabIndex=on?0:-1;b.classList.toggle('done',k<n);});
       im.forEach(function(x,k){x.classList.toggle('on',k===n);});ar.forEach(function(x,k){x.classList.toggle('on',k===n);});
-      $('hudS').textContent='Stage 0'+(n+1)+' / 0'+tabs.length;$('hudM').innerHTML=ar[n].getAttribute('data-m');$('hudL').textContent=ar[n].getAttribute('data-l');
+      $('hudM').innerHTML=ar[n].getAttribute('data-m');$('hudL').textContent=ar[n].getAttribute('data-l');
       box.classList.remove('run');void box.offsetWidth;box.classList.add('run');
       if(focus){tabs[n].focus();}try{var r=t.querySelector('.rail');if(r.scrollWidth>r.clientWidth){r.scrollTo({left:tabs[n].offsetLeft-r.offsetLeft-22,behavior:'smooth'});}}catch(_){}}
     function stop(){if(timer){clearInterval(timer);timer=null;}t.classList.remove('auto');}
