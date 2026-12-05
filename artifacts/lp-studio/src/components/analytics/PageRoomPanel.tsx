@@ -74,7 +74,7 @@ interface RoomDetail {
     assets: { key: string; title: string; kind: string; views: number; downloads: number; seconds: number; maxProgress: number; people: string[]; anonymous: number; lastAt: string }[];
     recent: { title: string; action: string; value: number | null; who: string | null; at: string }[];
   };
-  tasks: { key: string; title: string; action: "check" | "upload"; done: boolean; completedBy: string | null; completedAt: string | null }[];
+  tasks: { key: string; title: string; action: "check" | "upload"; done: boolean; hidden?: boolean; completedBy: string | null; completedAt: string | null }[];
   members: { id: number; email: string; status: "allowed" | "requested" | "denied"; updatedAt: string }[];
   isWorkspace?: boolean;
   /** False while the hub is a draft (the customer's link does not work yet). */
@@ -483,6 +483,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
   };
   /** A change that failed, said beside the form it came from. */
   const [errAt, setErrAt] = useState<Record<string, string>>({});
+  const [showHiddenSteps, setShowHiddenSteps] = useState(false);
   const [unsaved, setUnsaved] = useState<string[]>([]);
   const reportUnsaved = useRef((key: string, on: boolean) => setUnsaved((prev) => (on ? (prev.includes(key) ? prev : [...prev, key]) : prev.includes(key) ? prev.filter((k) => k !== key) : prev))).current;
   // The tabs stay in view while a long tab scrolls; picking another starts it from its top.
@@ -1135,24 +1136,47 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
             )}
               {data.tasks.length > 0 && (
                 <Fold nav="engagement" title="Steps they have completed" hint={`${data.tasks.filter((t) => t.done).length} of ${data.tasks.length} steps`}>
-                  <div className="divide-y rounded-md border">
-                    {data.tasks.map((t) => (
-                      <div key={t.key} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                  {(() => {
+                    const hide = (key: string, hidden: boolean) => run(send(`${base}/tasks/${encodeURIComponent(key)}/hidden`, "PUT", { hidden }));
+                    const shown = data.tasks.filter((t) => !t.hidden);
+                    const hidden = data.tasks.filter((t) => t.hidden);
+                    const row = (t: (typeof data.tasks)[number]) => (
+                      <div key={t.key} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2" data-room-step={t.key}>
                         <div className="min-w-0">
-                          <p className="text-sm font-medium">{t.title}</p>
+                          <p className={`text-sm font-medium ${t.hidden ? "text-muted-foreground" : ""}`}>{t.title}</p>
                           {t.done && <p className="text-xs text-muted-foreground">{[t.completedBy, fmtDate(t.completedAt)].filter(Boolean).join(" · ")}</p>}
                         </div>
-                        {t.done ? (
-                          <span className="flex items-center gap-2">
-                            <Badge variant="secondary" className="gap-1"><Check className="h-3 w-3" /> Done</Badge>
-                            <Button size="sm" variant="ghost" className="h-8 gap-1 text-muted-foreground" onClick={() => run(send(`${base}/tasks/${encodeURIComponent(t.key)}`, "DELETE"))}><RotateCcw className="h-3.5 w-3.5" /> Reopen</Button>
-                          </span>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">{t.action === "upload" ? "Needs a file" : "Open"}</span>
+                        <span className="flex items-center gap-2">
+                          {t.done ? (
+                            <>
+                              <Badge variant="secondary" className="gap-1"><Check className="h-3 w-3" /> Done</Badge>
+                              {!t.hidden && <Button size="sm" variant="ghost" className="h-8 gap-1 text-muted-foreground" onClick={() => run(send(`${base}/tasks/${encodeURIComponent(t.key)}`, "DELETE"))}><RotateCcw className="h-3.5 w-3.5" /> Reopen</Button>}
+                            </>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">{t.action === "upload" ? "Needs a file" : "Open"}</span>
+                          )}
+                          {t.hidden ? (
+                            <Button size="sm" variant="ghost" className="h-8 text-muted-foreground" onClick={() => hide(t.key, false)}>Show</Button>
+                          ) : (
+                            t.done && <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground" aria-label={`Hide ${t.title}`} title="Hide from this list" onClick={() => hide(t.key, true)}><X className="h-4 w-4" /></Button>
+                          )}
+                        </span>
+                      </div>
+                    );
+                    return (
+                      <div className="space-y-2">
+                        {shown.length > 0 && <div className="divide-y rounded-md border">{shown.map(row)}</div>}
+                        {hidden.length > 0 && (
+                          <>
+                            <Button size="sm" variant="ghost" className="h-8 gap-1 px-2 text-muted-foreground" aria-expanded={showHiddenSteps} onClick={() => setShowHiddenSteps((v) => !v)}>
+                              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showHiddenSteps ? "rotate-180" : ""}`} /> Hidden steps ({hidden.length})
+                            </Button>
+                            {showHiddenSteps && <div className="divide-y rounded-md border">{hidden.map(row)}</div>}
+                          </>
                         )}
                       </div>
-                    ))}
-                  </div>
+                    );
+                  })()}
                 </Fold>
               )}
             {data.uploads.length > 0 && !isPage && (

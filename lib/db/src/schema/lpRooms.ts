@@ -60,6 +60,8 @@ export const lpRoomSettingsTable = pgTable("lp_room_settings", {
   giftsEnabled: boolean("gifts_enabled").notNull().default(true),
   /** People (lower-case emails) the team turned the gift off for. */
   giftOffEmails: jsonb("gift_off_emails").$type<string[]>().notNull().default([]),
+  /** Steps the team closed out of their own "Steps they have completed" list. The customer's hub is not changed. */
+  hiddenTaskKeys: jsonb("hidden_task_keys").$type<string[]>().notNull().default([]),
   /** How the hub tells the account team about activity: "slack" (the channel above), "email" (the account owner), or "both". */
   notifyVia: text("notify_via").notNull().default("slack"),
   /** Set when a rep retired the hub: it leaves the list, its page is unpublished and its digest stops. Null = in use. */

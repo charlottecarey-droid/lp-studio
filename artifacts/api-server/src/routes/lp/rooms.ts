@@ -1742,6 +1742,7 @@ router.get("/lp/partner-rooms/:pageId", async (req: Request, res: Response): Pro
         ])
       : [[], [], []];
     const [fullSettings] = await db.select().from(lpRoomSettingsTable).where(eq(lpRoomSettingsTable.pageId, page.id)).limit(1);
+    const hiddenTasks = new Set(Array.isArray(fullSettings?.hiddenTaskKeys) ? fullSettings.hiddenTaskKeys : []);
     const [pageRow] = await db.select({ status: lpPagesTable.status, blocks: lpPagesTable.blocks }).from(lpPagesTable).where(eq(lpPagesTable.id, page.id)).limit(1);
     res.json({
       isWorkspace: page.isWorkspace,
@@ -1819,7 +1820,7 @@ router.get("/lp/partner-rooms/:pageId", async (req: Request, res: Response): Pro
       settings,
       tasks: [...page.tasks.values()].map((t) => {
         const s = stateByKey.get(t.key);
-        return { key: t.key, title: t.title, action: t.action, done: !!s, completedBy: s ? s.completedByName || s.completedByEmail : null, completedAt: s?.completedAt.toISOString() ?? null };
+        return { key: t.key, title: t.title, action: t.action, done: !!s, hidden: hiddenTasks.has(t.key), completedBy: s ? s.completedByName || s.completedByEmail : null, completedAt: s?.completedAt.toISOString() ?? null };
       }),
       members: members.map((m) => ({ id: m.id, email: m.email, status: m.status, updatedAt: m.updatedAt.toISOString() })),
       uploads: uploads.map((u) => ({
@@ -3618,6 +3619,35 @@ router.delete("/lp/partner-rooms/:pageId/tasks/:taskKey", async (req: Request, r
     res.json({ ok: true });
   } catch (err) {
     req.log.error({ err }, "room task reset failed");
+    res.status(500).json({ error: "Could not update" });
+  }
+});
+
+/**
+ * Close a step out of the team's "Steps they have completed" list ({ hidden: true }),
+ * or bring it back ({ hidden: false }). The step itself and the customer's hub stay as they are.
+ */
+router.put("/lp/partner-rooms/:pageId/tasks/:taskKey/hidden", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const page = await ownedRoomPage(req, res);
+    if (!page) return;
+    const key = String(req.params.taskKey);
+    const hide = req.body?.hidden === true;
+    if (hide && !page.tasks.has(key)) {
+      res.status(404).json({ error: "That step is no longer on the hub." });
+      return;
+    }
+    const [row] = await db.select({ hiddenTaskKeys: lpRoomSettingsTable.hiddenTaskKeys }).from(lpRoomSettingsTable).where(eq(lpRoomSettingsTable.pageId, page.id)).limit(1);
+    const now = Array.isArray(row?.hiddenTaskKeys) ? row.hiddenTaskKeys : [];
+    // Steps since removed from the hub drop off the list as it is saved.
+    const hiddenTaskKeys = [...new Set(hide ? [...now, key] : now.filter((k) => k !== key))].filter((k) => page.tasks.has(k));
+    await db
+      .insert(lpRoomSettingsTable)
+      .values({ pageId: page.id, tenantId: page.tenantId, allowedDomains: [], hiddenTaskKeys })
+      .onConflictDoUpdate({ target: lpRoomSettingsTable.pageId, set: { hiddenTaskKeys, updatedAt: sql`now()` } });
+    res.json({ ok: true, hidden: hiddenTaskKeys });
+  } catch (err) {
+    req.log.error({ err }, "room task hide failed");
     res.status(500).json({ error: "Could not update" });
   }
 });

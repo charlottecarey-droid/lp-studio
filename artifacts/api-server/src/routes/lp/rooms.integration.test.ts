@@ -304,6 +304,17 @@ describe.skipIf(!dbAvailable)("partner rooms", () => {
     expect((await inject(app, { method: "POST", url: `/lp/partner-rooms/${pageId}/members`, headers: asTenant(decoyTenantId), body: { email: "x@evil.com", status: "allowed" } })).status).toBe(404);
     expect((await inject(app, { method: "GET", url: `/lp/partner-rooms/uploads/${uploads[0].id}/download` })).status).toBe(403);
 
+    // Close a step out of the team's list, and bring it back: only the team's own list changes.
+    const hiddenOf = async () => ((await inject(app, { method: "GET", url: `/lp/partner-rooms/${pageId}`, headers: asTenant(tenantId) })).json as { tasks: { key: string; hidden: boolean; done: boolean }[] }).tasks.filter((t) => t.hidden).map((t) => t.key);
+    expect((await inject(app, { method: "PUT", url: `/lp/partner-rooms/${pageId}/tasks/practice-roster/hidden`, headers: asTenant(decoyTenantId), body: { hidden: true } })).status).toBe(404);
+    expect((await inject(app, { method: "PUT", url: `/lp/partner-rooms/${pageId}/tasks/not-a-step/hidden`, headers: asTenant(tenantId), body: { hidden: true } })).status).toBe(404);
+    expect(await hiddenOf()).toEqual([]);
+    expect((await inject(app, { method: "PUT", url: `/lp/partner-rooms/${pageId}/tasks/practice-roster/hidden`, headers: asTenant(tenantId), body: { hidden: true } })).status).toBe(200);
+    expect(await hiddenOf()).toEqual(["practice-roster"]);
+    expect(Object.keys(((await post("state", { pageId })).json as { tasks: object }).tasks)).toContain("practice-roster");
+    await inject(app, { method: "PUT", url: `/lp/partner-rooms/${pageId}/tasks/practice-roster/hidden`, headers: asTenant(tenantId), body: { hidden: false } });
+    expect(await hiddenOf()).toEqual([]);
+
     // Reopen from the tenant side: the task opens again, the file is kept.
     await inject(app, { method: "DELETE", url: `/lp/partner-rooms/${pageId}/tasks/practice-roster`, headers: asTenant(tenantId) });
     expect(((await post("state", { pageId })).json as { tasks: object }).tasks).toEqual({});
