@@ -103,6 +103,7 @@ sup{font-size:.62em;margin-left:2px;opacity:.7}
 .gd .d{aspect-ratio:1;border-radius:50%;background:rgba(0,58,48,.08);transition:background .7s ease,transform .7s cubic-bezier(.2,.7,.2,1)}
 .gd .d.cur{background:var(--green)}
 .gd .d.new{background:#5fb39a;transform:scale(1.1)}
+.gd .d.wf{background:var(--lime);transform:scale(1.1)}
 .gs{display:grid;grid-template-columns:repeat(3,1fr);margin-top:28px;border-top:1px solid var(--line)}
 .gs div{padding:14px 12px 0 0;font-size:13.5px;line-height:1.35;color:rgba(10,31,26,.45);cursor:pointer;box-shadow:inset 0 2px 0 transparent;transition:color .4s ease,box-shadow .4s ease}
 .gs div b{display:block;margin-bottom:3px;font-family:var(--display);font-weight:400;font-size:13px}
@@ -112,7 +113,7 @@ sup{font-size:.62em;margin-left:2px;opacity:.7}
 .lv li.on b{color:var(--green)}
 .mx figcaption{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:20px;font-size:13.5px}
 .mx figcaption i{display:inline-block;width:11px;height:11px;margin-right:7px;border-radius:50%;vertical-align:-1px}
-.k1{background:var(--green)}.k2{background:#5fb39a}
+.k1{background:var(--green)}.k2{background:#5fb39a}.k3{background:var(--lime)}
 .mx figcaption small{flex-basis:100%;font-size:13px;color:var(--mute)}
 
 /* calculator */
@@ -327,7 +328,7 @@ footer a:hover{color:#fff}
     <figure class="mx rv" role="img" aria-label="An illustrative grid of sixteen doctors and four digital workflows. Some are active today. More doctors adopt, then each doctor adds more workflows.">
       <div class="gd" id="gd"></div>
       <div class="gs" id="gs" aria-hidden="true"><div><b>Today</b>On Dandy now</div><div><b>01</b>More doctors adopt</div><div><b>02</b>More workflows per doctor</div></div>
-      <figcaption><span><i class="k1"></i>Using today</span><span><i class="k2"></i>Added</span><small>Illustrative. Each dot is one doctor using one workflow.</small></figcaption>
+      <figcaption><span><i class="k1"></i>Using today</span><span><i class="k2"></i>More doctors</span><span><i class="k3"></i>More workflows</span><small>Illustrative. Each dot is one doctor using one workflow.</small></figcaption>
     </figure>
   </div>
 </section>
@@ -491,7 +492,7 @@ var GROWTH_TEASER=(function(){
     var h='<div class="colh"><span>Doctors</span><span>&rarr;</span></div>';
     ROWS.forEach(function(r,i){h+='<span class="rl">'+r.replace('&','&amp;')+'</span><div class="row">';for(var c=0;c<N;c++)h+='<i class="d" data-r="'+i+'" data-c="'+c+'" style="transition-delay:'+(c*35)+'ms"></i>';h+='</div>';});
     box.innerHTML=h;var dots=box.querySelectorAll('.d');
-    function paint(p){[].forEach.call(dots,function(el){var r=+el.getAttribute('data-r'),c=+el.getAttribute('data-c');el.className='d'+(c<PH[p].c[r]?' cur':c<PH[p].t[r]?' new':'');});
+    function paint(p){[].forEach.call(dots,function(el){var r=+el.getAttribute('data-r'),c=+el.getAttribute('data-c');el.className='d'+(c<PH[0].t[r]?' cur':c<Math.min(PH[1].t[r],PH[p].t[r])?' new':c<PH[p].t[r]?' wf':'');});
       [].forEach.call(steps,function(s,i){s.classList.toggle('on',i===p);});[].forEach.call(levers,function(l){l.classList.toggle('on',+l.getAttribute('data-ph')===p);});}
     var p=reduce?2:0,timer=null;paint(p);
     function play(){if(reduce||timer)return;timer=setInterval(function(){p=(p+1)%3;paint(p);},3400);}
