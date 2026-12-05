@@ -499,14 +499,23 @@ html:not(.js) .gr-split .bar .a{width:27.2%}html:not(.js) .gr-split .bar .b{widt
 <script>document.documentElement.classList.add("js");</script>
 
 <style id="trim">
-/* preview-only trims */
 #grLev .gr-levers label,#grLev .gr-levers input[type=range]{display:none}
-#grCtabs,.gr-mini{display:none!important}
-.gr-more>summary{cursor:pointer;font:600 14px Inter,sans-serif;color:#003A30;padding:14px 0;list-style:none;border-top:1px solid rgba(0,58,48,.14)}
-.gr-more>summary::after{content:" +";float:right}
-.gr-more[open]>summary::after{content:" –"}
-.gr-out .gr-grid2>div:nth-child(2),.gr-out .gr-grid2~div:not(.gr-ops){display:none}
+.gr-out .gr-grid2>div:nth-child(2){display:none}
 .gr-out .gr-grid2{grid-template-columns:1fr}
+.gr-hint{margin-top:10px;font-size:14px;color:rgba(0,58,48,.62)}
+.gr-p .hd{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:16px 0 10px}
+.gr-p .hd b{font-family:var(--display);font-weight:400;font-size:20px}
+.gr-p .hd em{font-style:normal;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.gr-p.offp .hd b,.gr-p.offp .hd em,.gr-p.offp .pair{opacity:.4}
+.gr-p .pair{display:grid;grid-template-columns:1fr 84px 1fr 84px;gap:6px 12px;align-items:center;padding:0 0 14px 30px}
+.gr-p .pair label{font-size:14px;font-weight:500}
+.gr-p .pair label small{display:block;font-size:12px;font-weight:400;color:var(--muted)}
+.gr-p .pc{position:relative}
+.gr-p .pc::after{content:"%";position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:14px;color:var(--muted);pointer-events:none}
+.gr-p .pc .gr-num{padding-right:26px;height:38px}
+.gr-p>.gr-adv{margin:0 0 16px 30px}
+@media(min-width:901px){.gr-in .scroll{position:static}.gr-calc{align-items:start}.gr-out{position:sticky;top:24px}}
+@media(max-width:560px){.gr-p .pair{grid-template-columns:1fr 84px;padding-left:0}.gr-p>.gr-adv{margin-left:0}}
 .gr-conv .more #grCopy,.gr-conv .more a.pp-link{display:none}
 .pp-next{display:flex;gap:28px;justify-content:center;flex-wrap:wrap;margin-top:44px;padding-top:28px;border-top:1px solid rgba(255,255,255,.12);font:500 15px Inter,sans-serif}
 .pp-next span{color:rgba(255,255,255,.5)}
@@ -665,7 +674,7 @@ html:not(.js) .gr-split .bar .a{width:27.2%}html:not(.js) .gr-split .bar .b{widt
     <div class="rv" style="padding-top:var(--sec);border-top:1px solid var(--lineD)">
       <span class="pp-eyebrow">The Dandy growth opportunity calculator</span>
       <h2 class="pp-h2" style="margin-top:18px">Find the opportunity inside your organization.</h2>
-      <p class="pp-lead">Enter three numbers to see an illustrative annual opportunity.</p>
+      <p class="pp-lead">Set how many doctors use Dandy and which product lines they use. The number updates as you go.</p>
     </div>
 
     <div class="gr-mini" aria-hidden="true"><span>Incremental annual opportunity</span><b id="grMini">$0</b></div>
@@ -678,7 +687,7 @@ html:not(.js) .gr-split .bar .a{width:27.2%}html:not(.js) .gr-split .bar .b{widt
     <div class="gr-calc" id="grCalc" data-view="org">
       <div class="gr-in"><div class="scroll" tabindex="0" aria-label="Calculator inputs">
         <div class="gr-step" id="grStep1">
-          <h3><b>01</b>Your organization</h3>
+          <h3><b>01</b>More doctors</h3>
           <div class="gr-f"><label for="cTotal">Doctors in your organization</label><input class="gr-num" type="number" id="cTotal" min="1" max="20000" step="1" inputmode="numeric"></div>
           <div class="gr-f"><label for="cCur">Doctors using Dandy today<small id="cCurP"></small></label><input class="gr-num" type="number" id="cCur" min="0" step="1" inputmode="numeric"><input type="range" id="cCurR" min="0" step="1" aria-label="Doctors using Dandy today"></div>
           <div class="gr-f"><label for="cTgt">Target doctors using Dandy<small id="cTgtP"></small></label><input class="gr-num" type="number" id="cTgt" min="0" step="1" inputmode="numeric"><input type="range" id="cTgtR" min="0" step="1" aria-label="Target doctors using Dandy"></div>
@@ -689,7 +698,8 @@ html:not(.js) .gr-split .bar .a{width:27.2%}html:not(.js) .gr-split .bar .b{widt
             <div><b id="ablO"></b>remaining doctors</div>
           </div>
         </div>
-        <details class="gr-step gr-more" id="grStep2"><summary>Adjust product mix and assumptions</summary>
+        <div class="gr-step" id="grStep2">
+          <h3><b>02</b>More workflows per doctor</h3><p class="gr-hint">Share of Dandy doctors using each product line, today and at target.</p>
           <div id="grProds"></div>
           <details class="gr-adv">
             <summary>Capacity and capital assumptions</summary>
@@ -698,8 +708,8 @@ html:not(.js) .gr-split .bar .a{width:27.2%}html:not(.js) .gr-split .bar .b{widt
             <div class="gr-f"><label for="gScan">Scanner purchase price avoided ($)</label><input class="gr-num" type="number" id="gScan" min="0" step="1000"></div>
             <div class="gr-f"><label for="gDps">Newly adopting doctors per scanner</label><input class="gr-num" type="number" id="gDps" min="1" step="1"></div>
             <p>All assumptions are illustrative starting points and are yours to edit. They are not Dandy benchmarks or customer averages.</p>
-</details>
-</details>
+          </details>
+        </div>
       </div></div>
 
       <div class="gr-out" aria-live="polite">
@@ -737,7 +747,7 @@ html:not(.js) .gr-split .bar .a{width:27.2%}html:not(.js) .gr-split .bar .b{widt
           <div><b id="oCap">$0</b><span>scanner capital expenditure avoided</span><small id="oCapN">One time. Kept separate from annual value.</small></div>
         </div>
         <details class="gr-meth">
-          <summary>See the full breakdown and method</summary>
+          <summary>How this is calculated</summary>
           <ol>
             <li>For each product line: doctors using it × monthly cases per doctor × 12 gives annual case volume. Doctors may use several product lines.</li>
             <li>Each product line applies its own assumptions. Crown and bridge: remakes avoided and lab fee difference. Dentures: appointments avoided. Aligners: lab fee savings plus contribution margin on incremental cases. Implant restorations: lab fee savings and visits avoided.</li>
@@ -994,13 +1004,13 @@ var GR_MODEL=(function(){
   /* ---- build the product rows once ---- */
   var host=$('grProds');
   host.innerHTML=M.products.map(function(p,i){var st=S.p[p.k];
-    return '<details class="gr-p" data-k="'+p.k+'"'+(i===0?' open':'')+'><summary><input type="checkbox" checked aria-label="Include '+p.n.replace('&','and')+'" data-on><b>'+p.n.replace('&','&amp;')+'</b><em data-sum></em></summary><div class="in">'
-      +'<div class="gr-f"><label for="c_'+p.k+'_cur"><span data-lc></span><small data-dc></small></label><input class="gr-num" type="number" id="c_'+p.k+'_cur" min="0" max="100" step="5" value="'+st.cur+'" data-f="cur"><input type="range" min="0" max="100" step="1" value="'+st.cur+'" data-f="cur" aria-label="'+p.n.replace('&','and')+', utilization today (%)"></div>'
-      +'<div class="gr-f"><label for="c_'+p.k+'_tgt">Target: % of target Dandy doctors<small data-dt></small></label><input class="gr-num" type="number" id="c_'+p.k+'_tgt" min="0" max="100" step="5" value="'+st.tgt+'" data-f="tgt"><input type="range" min="0" max="100" step="1" value="'+st.tgt+'" data-f="tgt" aria-label="'+p.n.replace('&','and')+', target utilization (%)"></div>'
+    return '<div class="gr-p" data-k="'+p.k+'"><div class="hd"><input type="checkbox" checked aria-label="Include '+p.n.replace('&','and')+'" data-on><b>'+p.n.replace('&','&amp;')+'</b><em data-sum></em></div>'
+      +'<div class="pair"><label for="c_'+p.k+'_cur">Today<span data-lc hidden></span><small data-dc></small></label><span class="pc"><input class="gr-num" type="number" id="c_'+p.k+'_cur" min="0" max="100" step="5" value="'+st.cur+'" data-f="cur"></span>'
+      +'<label for="c_'+p.k+'_tgt">Target<small data-dt></small></label><span class="pc"><input class="gr-num" type="number" id="c_'+p.k+'_tgt" min="0" max="100" step="5" value="'+st.tgt+'" data-f="tgt"></span></div>'
+      +'<details class="gr-adv"><summary>Volume and assumptions</summary>'
       +'<div class="gr-f"><label for="c_'+p.k+'_cases">Monthly '+p.unit+' per doctor<small data-vol></small></label><input class="gr-num" type="number" id="c_'+p.k+'_cases" min="0" step="1" value="'+st.cases+'" data-f="cases"></div>'
-      +'<details class="gr-adv"><summary>Economic assumptions</summary>'
       +p.f.map(function(f){return '<div class="gr-f"><label for="c_'+p.k+'_'+f[0]+'">'+f[1]+'</label><input class="gr-num" type="number" id="c_'+p.k+'_'+f[0]+'" min="0" step="'+f[3]+'" value="'+f[2]+'" data-a="'+f[0]+'"></div>';}).join('')
-      +'<p>Illustrative assumptions. Edit them to match your organization.</p></details></div></details>';
+      +'<p>Illustrative assumptions. Edit them to match your organization.</p></details></div>';
   }).join('');
 
   /* ---- cohort matrix skeleton: 10 doctor cohorts x 4 product lines ---- */
