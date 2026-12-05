@@ -38,6 +38,10 @@ h1,h2,h3,h4{font-family:var(--display);font-weight:400;letter-spacing:-.01em}
 .chev i:nth-child(4){--t:81%;background:#064638}
 .chev i:nth-child(5){--t:70%;background:#03362c}
 .chev i:nth-child(6){--t:59%;background:#00241e}
+.hf{position:absolute;inset:0;overflow:hidden;pointer-events:none;background:radial-gradient(90% 120% at 100% 0%,#0a4a3b 0%,rgba(0,36,30,0) 60%)}
+.hf svg{position:absolute;right:0;top:0;height:100%;width:auto;min-width:100%}
+.hf circle{transform-box:fill-box;transform-origin:center;animation:hfin .9s cubic-bezier(.2,.7,.2,1) both}
+@keyframes hfin{from{opacity:0;transform:scale(.3)}to{opacity:var(--o,1);transform:none}}
 .hero .wrap{position:relative;z-index:2}
 .nav{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:20px 0}
 .logo img{height:22px;width:auto}
@@ -47,7 +51,8 @@ h1,h2,h3,h4{font-family:var(--display);font-weight:400;letter-spacing:-.01em}
 .nl a{font-size:15px;font-weight:500;color:rgba(255,255,255,.78);transition:color .15s ease}
 .nl a:hover{color:var(--lime)}
 .nl a[aria-current]{color:#fff;box-shadow:0 2px 0 var(--lime);padding-bottom:4px}
-.hgrid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:56px;align-items:center}
+.hgrid{display:block}
+.hero .hc{display:none}
 .hin{padding:104px 0 112px;max-width:760px}
 .hc{padding:30px;border-radius:var(--r);background:#fff;color:var(--ink);box-shadow:0 40px 90px -30px rgba(0,12,9,.75)}
 .hcl{display:block;font-size:14px;color:var(--mute)}
@@ -223,7 +228,7 @@ footer a:hover{color:#fff}
   .sec{padding:80px 0}
   .wrap{padding:0 22px}
   .nl{display:none}
-  .chev{--s:62%}
+  .hf svg{opacity:.2}
   .hgrid{display:block}
   .hc{display:none}
   .hin{padding:64px 0 72px}
@@ -261,10 +266,10 @@ footer a:hover{color:#fff}
   .ecta input{padding:0 8px 0 14px;font-size:14.5px}
   .next{gap:22px}
 }
-@media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}.bar i{transition:none}.gd .d{transition:none}}
+@media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}.bar i{transition:none}.gd .d{transition:none}.hf circle{animation:none}}
 </style></head><body>
 <section class="hero">
-  <div class="chev" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="hf" id="hfield" aria-hidden="true"></div>
   <div class="wrap">
     <div class="nav">
       <a class="logo" href="https://www.meetdandy.com/" target="_blank" rel="noopener"><img src="https://app.lpstudio.ai/api/storage/objects/uploads/2b26b0de-79a7-407b-8adb-67f89bca51ba" alt="Dandy" onerror="this.outerHTML='<span>dandy</span>'"></a>
@@ -484,6 +489,16 @@ var GROWTH_TEASER=(function(){
   function money(n){n=sig(n);if(n>=1e9)return '$'+(n/1e9).toFixed(1).replace(/\.0$/,'')+'B';if(n>=1e6)return '$'+(n/1e6).toFixed(1).replace(/\.0$/,'')+'M';if(n>=1e3)return '$'+Math.round(n/1e3)+'K';return '$'+Math.round(n);}
   function num(n){return Math.round(sig(n)).toLocaleString('en-US');}
   function v(id){var x=parseFloat($(id).value);return isNaN(x)?0:x;}
+  /* hero field: an abstract version of the adoption grid. Columns are doctors, height is workflows in use; it fills in as it moves right. */
+  (function(){
+    var W=1440,H=900,S=48,R=10,cols=Math.ceil(W/S)+1,rows=Math.ceil(H/S),base=4,o='';
+    for(var c=0;c<cols;c++){var t=c/(cols-1),x=W-(cols-1-c)*S-S/2,lit=Math.round((rows-base-2)*(.08+.92*Math.pow(Math.max(0,(t-.44)/.56),1.35)));
+      var fx=Math.max(0,Math.min(1,(x-600)/300));if(fx<=0)continue;
+      for(var r=base;r<rows;r++){var n=r-base,k=n/Math.max(1,lit),on=n<lit;
+        var fill=!on?'#ffffff':k<.4?'#12705a':k<.76?'#5fb39a':'#C7E738',op=(on?1:.06)*fx;
+        o+='<circle cx="'+x+'" cy="'+(H-r*S-S/2)+'" r="'+(on?R:R-3)+'" fill="'+fill+'" style="--o:'+op.toFixed(3)+';opacity:'+op.toFixed(3)+';animation-delay:'+(on?Math.round(150+(c-10)*30+n*26):0)+'ms"/>';}}
+    $('hfield').innerHTML='<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="xMaxYMid slice" xmlns="http://www.w3.org/2000/svg">'+o+'</svg>';
+  })();
   /* adoption grid: 16 doctors x 4 workflows, three phases. Loops; hovering a step or a lever holds it. */
   (function(){
     var ROWS=['Crown & bridge','Dentures','Aligners','Implants'],N=16,box=$('gd'),steps=$('gs').children,levers=d.querySelectorAll('.lv li');
