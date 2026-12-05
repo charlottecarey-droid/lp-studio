@@ -52,6 +52,40 @@ export function buildRepDirectory(contents: Array<Record<string, unknown>>): Rep
   return dir;
 }
 
+/** How a person's name is compared: case and spacing don't count. */
+export const repNameKey = (name: unknown): string => str(name).toLowerCase().replace(/\s+/g, " ");
+
+/**
+ * The library by name, for places that only know who someone is (the account
+ * owner as Salesforce names them). Unlike the email directory this keeps reps
+ * with no email on file; duplicate records for one name are merged the same
+ * way, first non-empty value of each field wins.
+ */
+export function buildRepNameIndex(contents: Array<Record<string, unknown>>): RepDirectory {
+  const dir: RepDirectory = new Map();
+  for (const c of contents) {
+    const key = repNameKey(c.name);
+    if (!key) continue;
+    const next: RepProfile = {
+      name: str(c.name),
+      firstName: str(c.name).split(/\s+/)[0] ?? "",
+      title: str(c.role),
+      email: str(c.email).toLowerCase(),
+      phone: str(c.phone),
+      photo: str(c.photo),
+      calendar: str(c.chilipiperUrl) || str(c.calendlyUrl),
+    };
+    const prev = dir.get(key);
+    if (!prev) { dir.set(key, next); continue; }
+    const merged = { ...prev };
+    for (const k of Object.keys(next) as Array<keyof RepProfile>) {
+      if (!merged[k] && next[k]) merged[k] = next[k];
+    }
+    dir.set(key, merged);
+  }
+  return dir;
+}
+
 /** Variable names the gift templates read. */
 export const REP_VARIABLES = ["rep_name", "rep_first_name", "rep_title", "rep_photo", "rep_calendar", "rep_phone"] as const;
 

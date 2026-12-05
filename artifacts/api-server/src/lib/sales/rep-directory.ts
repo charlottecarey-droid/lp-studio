@@ -1,9 +1,9 @@
 /** Load the rep directory (Sales Reps library) for a tenant. Matching rules: rep-directory-match.ts. */
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { buildRepDirectory, resolveRepRecipient, type RepDirectory } from "./rep-directory-match";
+import { buildRepDirectory, buildRepNameIndex, resolveRepRecipient, type RepDirectory } from "./rep-directory-match";
 
-export { buildRepDirectory, fillRepVariables, applyRepToBlocks, applyGiftProps, sanitizeGiftProps, findRepEmailField, resolveRepRecipient, REP_VARIABLES } from "./rep-directory-match";
+export { buildRepDirectory, buildRepNameIndex, repNameKey, fillRepVariables, applyRepToBlocks, applyGiftProps, sanitizeGiftProps, findRepEmailField, resolveRepRecipient, REP_VARIABLES } from "./rep-directory-match";
 export type { RepDirectory, RepProfile } from "./rep-directory-match";
 
 export async function loadRepDirectory(tenantId: number): Promise<RepDirectory> {
@@ -13,6 +13,16 @@ export async function loadRepDirectory(tenantId: number): Promise<RepDirectory> 
         ORDER BY sort_order ASC, id ASC`,
   );
   return buildRepDirectory((rows.rows as { content?: unknown }[]).map((r) => (r.content ?? {}) as Record<string, unknown>));
+}
+
+/** The same library, looked up by the rep's name (see buildRepNameIndex). */
+export async function loadRepsByName(tenantId: number): Promise<RepDirectory> {
+  const rows = await db.execute(
+    sql`SELECT content FROM lp_library_items
+        WHERE tenant_id = ${tenantId} AND type = 'team_member'
+        ORDER BY sort_order ASC, id ASC`,
+  );
+  return buildRepNameIndex((rows.rows as { content?: unknown }[]).map((r) => (r.content ?? {}) as Record<string, unknown>));
 }
 
 /**

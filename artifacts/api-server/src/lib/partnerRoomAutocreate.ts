@@ -25,9 +25,10 @@ import { ROOM_STANDARD_ASSETS, setRoomKitAsset } from "./partnerRoom";
 import { accountKey, cleanAccountName } from "./partnerRoomNames";
 import { roomSheetsRequest, sheetProblem } from "./partnerRoomSheets";
 import { ensurePracticeSite, setRoomPracticeLink, type PracticeSite } from "./partnerRoomPracticeSite";
-import { addTeamPeople, setTeamOwner, cleanDomain, EMPTY_SETUP_FACTS, mainEmailDomain, rankAccountContacts, roomCreatedSlackBlocks, roomSetupChecklist, type AccountContact, type RoomSetupFacts } from "./partnerRoomTeam";
+import { addTeamPeople, setTeamOwner, withRepDetails, cleanDomain, EMPTY_SETUP_FACTS, mainEmailDomain, rankAccountContacts, roomCreatedSlackBlocks, roomSetupChecklist, type AccountContact, type RoomSetupFacts } from "./partnerRoomTeam";
 import { SHEET_ID_RE, SHEET_TAB_RE, syncPracticesFromSheet } from "./partnerRoomService";
 import { slackService } from "./slack-service";
+import { loadRepsByName, type RepDirectory } from "./sales/rep-directory";
 import { createIntakeTask } from "./asana";
 import { hubAsanaTarget } from "./partnerRoomAsana";
 import { buildPartnerWorkspaceBlocks } from "../seeds/partnerLaunchRoomTemplate";
@@ -294,7 +295,8 @@ async function fillRoomFromAccount(tenantId: number, pageId: number, account: Si
   }
   if (account.owner) {
     const owner = await ownerUser(tenantId, account.owner);
-    const withOwner = addTeamPeople(next, "ours", [{ name: account.owner.trim(), role: "Account owner", email: owner?.email }], { first: true, keepPlaceholders: true });
+    const reps = await loadRepsByName(tenantId).catch(() => null);
+    const withOwner = addTeamPeople(next, "ours", [withRepDetails({ name: account.owner.trim(), role: "Account owner", email: owner?.email }, reps)], { first: true, keepPlaceholders: true });
     if (withOwner) {
       next = withOwner;
       out.ownerNamed = true;
@@ -716,6 +718,7 @@ export async function createMissingHubs(tenantId: number, opts: { limit?: number
 export async function refreshSheetOwners(tenantId: number, accounts: SignedAccount[]): Promise<number> {
   const known = await db.select({ key: lpRoomAutocreateAccountsTable.accountKey, owner: lpRoomAutocreateAccountsTable.owner, signedDate: lpRoomAutocreateAccountsTable.signedDate, pageId: lpRoomAutocreateAccountsTable.pageId }).from(lpRoomAutocreateAccountsTable).where(eq(lpRoomAutocreateAccountsTable.tenantId, tenantId));
   let hubs = 0;
+  let reps: RepDirectory | undefined;
   for (const a of accounts) {
     const row = known.find((k) => k.key === a.key);
     const owner = a.owner?.trim() || null;
@@ -725,17 +728,24 @@ export async function refreshSheetOwners(tenantId: number, accounts: SignedAccou
     if (ownerChanged || dateChanged) {
       await db.update(lpRoomAutocreateAccountsTable).set({ owner, ...(a.signedDate ? { signedDate: a.signedDate } : {}) }).where(and(eq(lpRoomAutocreateAccountsTable.tenantId, tenantId), eq(lpRoomAutocreateAccountsTable.accountKey, a.key)));
     }
-    if (row.pageId && row.pageId > 0 && (await syncHubOwner(tenantId, row.pageId, owner))) hubs++;
+    if (row.pageId && row.pageId > 0) {
+      reps ??= await loadRepsByName(tenantId).catch(() => new Map() as RepDirectory);
+      if (await syncHubOwner(tenantId, row.pageId, owner, reps)) hubs++;
+    }
   }
   return hubs;
 }
 
-/** Put this owner on the hub's Team module when it names someone else. True when the hub changed. */
-export async function syncHubOwner(tenantId: number, pageId: number, owner: string): Promise<boolean> {
+/**
+ * Put this owner on the hub's Team module when it names someone else, with their details from the Sales
+ * Reps library when their name is in it (an owner already named gets the details still missing). True
+ * when the hub changed.
+ */
+export async function syncHubOwner(tenantId: number, pageId: number, owner: string, reps?: RepDirectory): Promise<boolean> {
   const [page] = await db.select({ blocks: lpPagesTable.blocks, status: lpPagesTable.status }).from(lpPagesTable).where(and(eq(lpPagesTable.id, pageId), eq(lpPagesTable.tenantId, tenantId))).limit(1);
   if (!page) return false;
   const user = await ownerUser(tenantId, owner).catch(() => null);
-  const next = setTeamOwner(page.blocks, { name: owner, email: user?.email ?? null });
+  const next = setTeamOwner(page.blocks, withRepDetails({ name: owner, email: user?.email ?? undefined }, reps ?? (await loadRepsByName(tenantId).catch(() => null))));
   if (!next) return false;
   await db.update(lpPagesTable).set({ blocks: next as never, updatedAt: new Date(), updatedBy: "system:account owner from sheet" }).where(and(eq(lpPagesTable.id, pageId), eq(lpPagesTable.tenantId, tenantId)));
   if (page.status === "published") triggerPublishedRender({ pageId });

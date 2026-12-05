@@ -5,6 +5,7 @@
  * Pure helpers; the routes and the automatic-room code do the reading and writing.
  */
 import { FREE_MAIL_DOMAINS } from "./partnerRoom";
+import { repNameKey } from "./sales/rep-directory-match";
 
 export interface AccountContact {
   name: string;
@@ -73,6 +74,33 @@ export interface TeamPerson {
   name: string;
   role?: string;
   email?: string;
+  phone?: string;
+  /** Their booking page (Chili Piper, Calendly). */
+  bookingUrl?: string;
+  photoUrl?: string;
+}
+
+/** The contact details a Team member can carry besides their name and role. */
+const DETAILS = ["email", "phone", "bookingUrl", "photoUrl"] as const;
+type Details = Partial<Record<(typeof DETAILS)[number], string>>;
+const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+const details = (p: { email?: string | null; phone?: string | null; bookingUrl?: string | null; photoUrl?: string | null }): Details => {
+  const out: Details = {};
+  if (text(p.email)) out.email = text(p.email).toLowerCase();
+  for (const k of ["phone", "bookingUrl", "photoUrl"] as const) if (text(p[k])) out[k] = text(p[k]);
+  return out;
+};
+
+/**
+ * Someone on our side, with what the Sales Reps library has on them: matched
+ * by name (case and spacing aside), the library gives their photo, phone and
+ * booking link, and their email when none is known. Their role is left alone:
+ * it says what they are on this account, which the library doesn't know.
+ */
+export function withRepDetails<T extends TeamPerson>(person: T, reps: Map<string, { email: string; phone: string; photo: string; calendar: string }> | null | undefined): T {
+  const rep = reps?.get(repNameKey(person.name));
+  if (!rep) return person;
+  return { ...person, email: text(person.email) || rep.email || undefined, phone: text(person.phone) || rep.phone || undefined, bookingUrl: text(person.bookingUrl) || rep.calendar || undefined, photoUrl: text(person.photoUrl) || rep.photo || undefined };
 }
 
 type Block = { type?: unknown; props?: Record<string, unknown> };
@@ -105,7 +133,7 @@ export function addTeamPeople(blocks: unknown, side: "partner" | "ours", people:
     const current = Array.isArray(groups[at].members) ? (groups[at].members as Record<string, unknown>[]) : [];
     const has = (p: TeamPerson) =>
       current.some((m) => (p.email && typeof m.email === "string" && m.email.trim().toLowerCase() === p.email.trim().toLowerCase()) || (typeof m.name === "string" && m.name.trim().toLowerCase() === p.name.trim().toLowerCase()));
-    const fresh = people.filter((p) => p.name.trim() && !has(p)).map((p) => ({ name: p.name.trim(), role: (p.role ?? "").trim(), ...(p.email ? { email: p.email.trim().toLowerCase() } : {}) }));
+    const fresh = people.filter((p) => p.name.trim() && !has(p)).map((p) => ({ name: p.name.trim(), role: (p.role ?? "").trim(), ...details(p) }));
     if (fresh.length === 0) return b;
     const kept = opts.keepPlaceholders ? current : current.filter((m) => !isPlaceholder(m.name));
     changed = true;
@@ -117,12 +145,15 @@ export function addTeamPeople(blocks: unknown, side: "partner" | "ours", people:
 
 /**
  * Put the account owner (as Salesforce has them, via the signed-accounts sheet) on our side of the Team
- * module: the member whose role is "Account owner" takes the new name (and address, when known); with no
- * such member, the owner is added first. Everyone else is left alone. Null when nothing changes.
+ * module: the member whose role is "Account owner" takes the new name and that person's details (email,
+ * and the phone, booking link and photo the Sales Reps library has); with no such member, the owner is
+ * added first. An owner already named keeps what is written and only gets the details still missing.
+ * Everyone else is left alone. Null when nothing changes.
  */
-export function setTeamOwner(blocks: unknown, owner: { name: string; email?: string | null }): unknown[] | null {
+export function setTeamOwner(blocks: unknown, owner: { name: string; email?: string | null; phone?: string | null; bookingUrl?: string | null; photoUrl?: string | null }): unknown[] | null {
   const name = owner.name.trim();
   if (!Array.isArray(blocks) || !name) return null;
+  const known = details(owner);
   let changed = false;
   const next = (blocks as Block[]).map((b) => {
     if (!b || typeof b !== "object" || b.type !== "room-workspace" || changed) return b;
@@ -133,14 +164,21 @@ export function setTeamOwner(blocks: unknown, owner: { name: string; email?: str
     const i = members.findIndex((m) => typeof m.role === "string" && /^account owner$/i.test(m.role.trim()));
     if (i >= 0) {
       const m = members[i];
-      if (typeof m.name === "string" && m.name.trim().toLowerCase() === name.toLowerCase()) return b;
-      const { email: _old, ...rest } = m;
-      const updated = { ...rest, name, ...(owner.email ? { email: owner.email.trim().toLowerCase() } : {}) };
+      let updated: Record<string, unknown>;
+      if (typeof m.name === "string" && m.name.trim().toLowerCase() === name.toLowerCase()) {
+        const missing = Object.fromEntries(Object.entries(known).filter(([k]) => !text(m[k])));
+        if (Object.keys(missing).length === 0) return b;
+        updated = { ...m, ...missing };
+      } else {
+        // A different person: the last owner's contact details go with them.
+        const { email: _e, phone: _p, bookingUrl: _b, photoUrl: _ph, ...rest } = m;
+        updated = { ...rest, name, ...known };
+      }
       changed = true;
       return { ...b, props: { ...b.props, team: groups.map((g, gi) => (gi === at ? { ...g, members: members.map((x, xi) => (xi === i ? updated : x)) } : g)) } };
     }
     changed = true;
-    const added = { name, role: "Account owner", ...(owner.email ? { email: owner.email.trim().toLowerCase() } : {}) };
+    const added = { name, role: "Account owner", ...known };
     return { ...b, props: { ...b.props, team: groups.map((g, gi) => (gi === at ? { ...g, members: [added, ...members] } : g)) } };
   });
   return changed ? next : null;

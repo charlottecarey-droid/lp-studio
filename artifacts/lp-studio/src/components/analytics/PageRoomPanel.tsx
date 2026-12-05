@@ -401,10 +401,12 @@ function HubShell({ view, onPick, groups, available, counts, todo, unsaved, save
                 </optgroup>
               ))}
             </select>
-            <div className="hidden space-y-4 md:block">
-              {shown.map((g) => (
-                <div key={g.title} className="space-y-0.5">
-                  <p className="px-3 pb-1 text-xs font-semibold text-muted-foreground">{g.title}</p>
+            <div className="hidden md:block">
+              {shown.map((g, gi) => (
+                <div key={g.title} role="group" aria-label={g.title} className={gi > 0 ? "mt-4 border-t pt-4" : ""} data-hub-nav-group={g.title}>
+                  {/* A heading, not another link: small capitals in the text colour, with the links set in under it. */}
+                  <p className="px-1 pb-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-foreground">{g.title}</p>
+                  <div className="ml-1 space-y-0.5 border-l border-border/70 pl-1.5">
                   {g.items.map((x) => (
                     <button
                       key={x.key}
@@ -424,9 +426,10 @@ function HubShell({ view, onPick, groups, available, counts, todo, unsaved, save
                       )}
                     </button>
                   ))}
+                  </div>
                 </div>
               ))}
-              <a href="/settings/partnerships" className="block border-t px-3 pt-3 text-sm text-muted-foreground hover:text-foreground" data-hub-all-settings>Settings for all hubs</a>
+              <a href="/settings/partnerships" className="mt-4 block border-t px-1 pt-3 text-sm text-muted-foreground hover:text-foreground" data-hub-all-settings>Settings for all hubs</a>
             </div>
           </>
         )}
