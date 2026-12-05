@@ -632,6 +632,17 @@ blockquote .dim{color:rgba(0,58,48,.62)}
 .lap-base:before{content:"";position:absolute;top:0;left:50%;width:15%;height:7px;transform:translateX(-50%);border-radius:0 0 9px 9px;background:linear-gradient(#a9adaa,#c9ccc8)}
 @media(max-width:860px){.r-hin{padding:36px 0 40px}.lap{padding:16px 7px 7px;border-radius:14px 14px 0 0}.lap:before{top:6px;width:5px;height:5px}.lap-base{height:11px;margin:0 -10px}}
 
+/* drill-down: breadcrumb path instead of pills */
+.zpills{gap:4px 0;align-items:center;padding-bottom:18px;border-bottom:1px solid rgba(255,255,255,.14)}
+.zpills button,.zpills button[aria-selected=true]{height:auto;padding:6px 0;border:0;border-radius:0;background:none;font:500 16px/1.3 Inter,sans-serif;color:rgba(255,255,255,.42);position:relative}
+.zpills button:not(:last-child){margin-right:34px}
+.zpills button:not(:last-child):after{content:"";position:absolute;right:-21px;top:50%;width:7px;height:7px;margin-top:-4px;border-top:1.5px solid rgba(255,255,255,.35);border-right:1.5px solid rgba(255,255,255,.35);transform:rotate(45deg);pointer-events:none}
+.zpills button.past{color:rgba(255,255,255,.78)}
+.zpills button:hover{color:#fff}
+.zpills button[aria-selected=true]{color:var(--lime)}
+.zpills button[aria-selected=true]:before{content:"";position:absolute;left:0;right:0;bottom:-19px;height:2px;background:var(--lime)}
+@media(max-width:860px){.zpills button,.zpills button[aria-selected=true]{height:auto;padding:5px 0;font-size:14px}.zpills button:not(:last-child){margin-right:26px}.zpills button:not(:last-child):after{right:-17px;width:6px;height:6px}.zpills button[aria-selected=true]:before{display:none}}
+
 /* other pillars */
 .pcs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:52px}
 .pc{display:flex;flex-direction:column;padding:16px 16px 26px;border-radius:var(--r);background:var(--paper);transition:background .25s ease}
@@ -752,10 +763,10 @@ blockquote .dim{color:rgba(0,58,48,.62)}
   <div class="wrap">
     <span class="eyebrow rv">Granular drill-down</span>
     <h2 class="hl rv">From 200 locations down to a single crown margin.</h2>
-    <p class="lead rv">Click any level to inspect how Dandy Hub &amp; Insights connects executive rollups directly to chairside execution.</p>
+    <p class="lead rv">Click any level in the path to inspect how Dandy Hub &amp; Insights connects executive rollups directly to chairside execution.</p>
     <div class="zt an" id="zt">
       <div class="zpills" role="tablist" aria-label="Drill-down level">
-        <button role="tab" aria-selected="true"><em>01</em>Network</button><button role="tab" aria-selected="false"><em>02</em>Region</button><button role="tab" aria-selected="false"><em>03</em>Practice</button><button role="tab" aria-selected="false"><em>04</em>Doctor</button><button role="tab" aria-selected="false"><em>05</em>Case</button>
+        <button role="tab" aria-selected="true">Network</button><button role="tab" aria-selected="false">Southeast Region</button><button role="tab" aria-selected="false">Tampa &mdash; Westshore</button><button role="tab" aria-selected="false">Dr. R. Chen</button><button role="tab" aria-selected="false">Case #DND-88412</button>
       </div>
       <div class="zvp" id="zvp"></div>
     </div>
@@ -1084,7 +1095,7 @@ var VSI=(function(){
     function(){return '<div class="zhead"><h4>Case #DND-88412</h4><p>Posterior zirconia crown &middot; AI scan review before milling</p></div><div class="zcase"><div class="zscan"><img src="https://partners.meetdandy.com/event-assets/carousel-ai-scan.jpg" alt="A 3D scan of a crown preparation with one area highlighted" loading="lazy"><i class="zsweep"></i></div><div class="zver"><em><i></i>Reviewed at the chair</em><b>1 area flagged</b><small>Highlighted for the doctor before the patient leaves, so it is fixed before milling.</small></div></div>';}
   ];
   var zi=0,zauto=null,ztabs=[].slice.call(d.querySelectorAll('.zpills button'));
-  function zshow(i){zi=i;ztabs.forEach(function(b,k){b.setAttribute('aria-selected',k===i?'true':'false');});var v=$('zvp');v.classList.remove('on');v.innerHTML=Z[i]();requestAnimationFrame(function(){requestAnimationFrame(function(){v.classList.add('on');});});}
+  function zshow(i){zi=i;ztabs.forEach(function(b,k){b.setAttribute('aria-selected',k===i?'true':'false');b.className=k<i?'past':'';});var v=$('zvp');v.classList.remove('on');v.innerHTML=Z[i]();requestAnimationFrame(function(){requestAnimationFrame(function(){v.classList.add('on');});});}
   ztabs.forEach(function(b,k){b.addEventListener('click',function(){clearInterval(zauto);zshow(k);});});
   zshow(0);
   window.__zstart=function(){if(zauto)return;zauto=setInterval(function(){zshow((zi+1)%Z.length);},4200);};
