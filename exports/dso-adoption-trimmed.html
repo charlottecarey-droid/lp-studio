@@ -195,7 +195,7 @@ footer a:hover{color:#fff}
 .fr:nth-child(1) img{object-position:56% 50%}.fr:nth-child(2) img{object-position:72% 50%}.fr:nth-child(3) img{object-position:60% 50%}.fr:nth-child(4) img{object-position:50% 50%}.fr:nth-child(5) img{object-position:70% 50%}
 .fr:focus-visible{outline:2px solid var(--green);outline-offset:3px}
 /* challenge */
-.both{display:grid;grid-template-columns:1fr 220px 1fr;gap:0;margin-top:56px;align-items:stretch}
+.both{display:grid;grid-template-columns:1fr 300px 1fr;gap:0;margin-top:56px;align-items:stretch}
 .both>div:not(.mid){padding:32px;border-radius:var(--r);background:var(--paper)}
 .both small{display:block;font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:rgba(0,58,48,.6)}
 .both h4{margin-top:12px;font-size:25px;line-height:1.15}
@@ -301,6 +301,35 @@ cite{display:block;margin-top:22px;font-style:normal;font-size:15px;color:rgba(2
   .people li b{font-size:12px}.people li span{font-size:11.5px}
 }
 
+/* middle of the challenge section: three points on one line */
+.mid{flex-direction:column;padding:0}
+.mid::before{display:none}
+.tri{display:flex;align-items:center;width:100%}
+.tri u{flex:1 1 0;height:1px;background:rgba(0,58,48,.28);text-decoration:none;transform:scaleX(0);transition:transform 1.1s cubic-bezier(.2,.7,.2,1) .25s}
+.tri u:nth-child(1),.tri u:nth-child(3){transform-origin:left}.tri u:nth-child(5),.tri u:nth-child(7){transform-origin:right}
+.tri u:nth-child(3),.tri u:nth-child(5){flex:0 0 34px;transition-delay:.9s}
+.rv.in .tri u{transform:none}
+.tri i{flex:none;display:block;width:13px;height:13px;border-radius:50%;box-sizing:border-box}
+.tri .a{background:var(--green)}
+.tri .c{background:#fff;border:1.5px solid var(--green)}
+.tri .b{position:relative;width:26px;height:26px;background:var(--lime);border:1.5px solid var(--green);transform:scale(.4);opacity:0;transition:transform .7s cubic-bezier(.2,.9,.3,1.2) 1.5s,opacity .5s ease 1.5s}
+.rv.in .tri .b{transform:none;opacity:1}
+.tri .b::after{content:"";position:absolute;inset:-1.5px;border-radius:50%;border:1px solid var(--green);opacity:0;animation:trip 4.5s ease-out 2.4s infinite}
+@keyframes trip{0%{transform:scale(1);opacity:.45}60%,100%{transform:scale(2.3);opacity:0}}
+.mid h4{margin-top:26px;padding:0 26px;font-size:23px;line-height:1.15;color:var(--green);text-wrap:balance}
+.mid p{position:static;max-width:none;margin-top:12px;padding:0 30px;background:none;font-family:inherit;font-size:14.5px;line-height:1.5;color:var(--mute);text-wrap:balance}
+.both small.ka::before,.both small.kc::before{content:"";display:inline-block;width:9px;height:9px;margin-right:9px;border-radius:50%;box-sizing:border-box;vertical-align:-1px}
+.both small.ka::before{background:var(--green)}
+.both small.kc::before{background:#fff;border:1.5px solid var(--green)}
+@media (max-width:980px){
+  .mid{padding:34px 0}
+  .tri{width:auto}
+  .tri u:nth-child(1),.tri u:nth-child(7){display:none}
+  .tri u:nth-child(3),.tri u:nth-child(5){flex-basis:30px}
+  .mid h4{padding:0}.mid p{padding:0;max-width:26em}
+}
+@media (prefers-reduced-motion:reduce){.tri u,.tri .b{transition:none;transform:none;opacity:1}.tri .b::after{animation:none}}
+
 /* other pillars */
 .pcs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:52px}
 .pc{display:flex;flex-direction:column;padding:16px 16px 26px;border-radius:var(--r);background:var(--paper);transition:background .25s ease}
@@ -351,9 +380,9 @@ cite{display:block;margin-top:22px;font-style:normal;font-size:15px;color:rgba(2
   <div class="wrap">
     <h2 class="hl rv">You can sign one lab agreement. <span class="dim">Your doctors make hundreds of individual decisions.</span></h2>
     <div class="both rv">
-      <div><small>What leadership needs</small><h4>A business that runs the same way everywhere.</h4><ul><li>More predictable economics</li><li>Fewer vendor relationships</li><li>Visibility into performance</li></ul></div>
-      <div class="mid"><i></i><p>One transition, designed to serve both.</p></div>
-      <div><small>What doctors need</small><h4>A reason to trust something new.</h4><ul><li>Confidence in clinical outcomes</li><li>Respect for their professional judgment</li><li>Support they can reach when they need it</li></ul></div>
+      <div><small class="ka">What leadership needs</small><h4>A business that runs the same way everywhere.</h4><ul><li>More predictable economics</li><li>Fewer vendor relationships</li><li>Visibility into performance</li></ul></div>
+      <div class="mid"><div class="tri" aria-hidden="true"><u></u><i class="a"></i><u></u><i class="b"></i><u></u><i class="c"></i><u></u></div><h4>One transition, designed to serve both.</h4></div>
+      <div><small class="kc">What doctors need</small><h4>A reason to trust something new.</h4><ul><li>Confidence in clinical outcomes</li><li>Respect for their professional judgment</li><li>Support they can reach when they need it</li></ul></div>
     </div>
     <p class="pull rv"><b>67%</b> of DSO lab decision-makers name clinician preference or technician relationships as a top barrier to consolidating labs.<sup>1</sup></p>
   </div>
