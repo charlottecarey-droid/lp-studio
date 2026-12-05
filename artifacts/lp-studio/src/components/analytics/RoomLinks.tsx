@@ -118,7 +118,7 @@ export function RoomLinksSection({ pageId, links, views = [], onSaved, moduleNam
               return (
                 <form key={`${l.url}-${i}`} className="space-y-2 bg-muted/30 px-3 py-3" data-room-link-editor onSubmit={(e) => { e.preventDefault(); void saveEdit(i); }}>
                   <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Name the customer sees</span><Input autoFocus value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} maxLength={120} data-room-link-edit-title /></label>
-                  <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Description (optional)</span><Input value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} maxLength={200} placeholder="One line on what it is and who it is for" data-room-link-edit-description /></label>
+                  <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Description (optional)</span><Input value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value })} maxLength={200} data-room-link-edit-description /></label>
                   <div className="flex items-center gap-2">
                     <Button type="submit" size="sm" variant="brand" disabled={busy || !draft.title.trim()}>Save</Button>
                     <Button type="button" size="sm" variant="ghost" onClick={() => setEditing(null)}>Cancel</Button>
@@ -170,8 +170,8 @@ export function RoomLinksSection({ pageId, links, views = [], onSaved, moduleNam
           }
         }}
       >
-        <label className="block min-w-[180px] flex-1 space-y-1 text-xs"><span className="font-medium text-muted-foreground">Name</span><Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} placeholder="e.g. Brand folder" data-room-link-title /></label>
-        <label className="block min-w-[220px] flex-[2] space-y-1 text-xs"><span className="font-medium text-muted-foreground">Link</span><Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" data-room-link-url /></label>
+        <label className="block min-w-[180px] flex-1 space-y-1 text-xs"><span className="font-medium text-muted-foreground">Name</span><Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} data-room-link-title /></label>
+        <label className="block min-w-[220px] flex-[2] space-y-1 text-xs"><span className="font-medium text-muted-foreground">Link</span><Input value={url} onChange={(e) => setUrl(e.target.value)} data-room-link-url /></label>
         <Button type="submit" size="sm" variant="brand" className="gap-1" disabled={busy || uploading || !title.trim() || !url.trim()} data-room-link-add><Plus className="h-3.5 w-3.5" /> Add link</Button>
         <span className="pb-2 text-xs text-muted-foreground">or</span>
         <input

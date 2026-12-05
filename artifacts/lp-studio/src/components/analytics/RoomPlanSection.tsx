@@ -327,7 +327,7 @@ export function RoomPlanSection({
                 <button type="button" onClick={() => setOpen((o) => { const n = new Set(o); if (n.has(gi)) n.delete(gi); else n.add(gi); return n; })} aria-expanded={isOpen} aria-label={isOpen ? `Collapse ${g.title}` : `Expand ${g.title}`} className="rounded p-1 text-muted-foreground hover:bg-muted">
                   <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? "" : "-rotate-90"}`} />
                 </button>
-                <Input value={g.title} onChange={(e) => setGroup(gi, { title: e.target.value })} className="h-8 flex-1 text-sm font-semibold" placeholder="Phase (Days 1–30 · Foundation)" aria-label="Phase name" />
+                <Input value={g.title} onChange={(e) => setGroup(gi, { title: e.target.value })} className="h-8 flex-1 text-sm font-semibold" aria-label="Phase name" />
                 <span className="shrink-0 text-xs text-muted-foreground">{g.rows.length} {g.rows.length === 1 ? "step" : "steps"}</span>
                 <Button type="button" variant="ghost" size="sm" className={`h-8 w-8 p-0 ${g.hidden ? "text-amber-700" : "text-muted-foreground"}`} title={g.hidden ? "Hidden from the customer (show)" : "Hide from the customer"} aria-pressed={!!g.hidden} onClick={() => setGroup(gi, { hidden: !g.hidden })}><EyeOff className="h-3.5 w-3.5" /></Button>
                 <Button type="button" variant="ghost" size="sm" className="h-8 w-8 p-0" disabled={gi === 0} aria-label="Move phase up" onClick={() => { setPicked(new Set()); setGroups((gs) => move(gs, gi, -1)); }}><ArrowUp className="h-3.5 w-3.5" /></Button>
@@ -341,7 +341,7 @@ export function RoomPlanSection({
                     <div key={ri} className={`space-y-1.5 rounded-md border p-2 ${r.hidden ? "bg-muted/40" : ""}`} data-room-plan-step={r.task}>
                       <div className="flex items-center gap-1.5">
                         <input type="checkbox" className="h-4 w-4 shrink-0 accent-foreground" checked={picked.has(pickKey(gi, ri))} onChange={(e) => togglePick([pickKey(gi, ri)], e.target.checked)} aria-label={`Select ${r.task || "this step"}`} data-room-plan-pick-step />
-                        <Input value={r.task} onChange={(e) => setRow(gi, ri, { task: e.target.value })} className="h-8 flex-1 text-xs font-medium" placeholder="Step" aria-label="Step" />
+                        <Input value={r.task} onChange={(e) => setRow(gi, ri, { task: e.target.value })} className="h-8 flex-1 text-xs font-medium" aria-label="Step" />
                         <Button type="button" variant="ghost" size="sm" className={`h-8 w-8 p-0 ${r.hidden ? "text-amber-700" : "text-muted-foreground"}`} title={r.hidden ? "Hidden from the customer (show)" : "Hide from the customer"} aria-pressed={!!r.hidden} onClick={() => setRow(gi, ri, { hidden: !r.hidden })}><EyeOff className="h-3.5 w-3.5" /></Button>
                         <Button type="button" variant="ghost" size="sm" className="h-8 w-8 p-0" disabled={ri === 0} aria-label="Move step up" onClick={() => { setPicked(new Set()); setGroup(gi, { rows: move(g.rows, ri, -1) }); }}><ArrowUp className="h-3.5 w-3.5" /></Button>
                         <Button type="button" variant="ghost" size="sm" className="h-8 w-8 p-0" disabled={ri === g.rows.length - 1} aria-label="Move step down" onClick={() => { setPicked(new Set()); setGroup(gi, { rows: move(g.rows, ri, 1) }); }}><ArrowDown className="h-3.5 w-3.5" /></Button>

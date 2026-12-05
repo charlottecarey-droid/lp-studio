@@ -215,9 +215,9 @@ export function RoomAccountFields({ props, update, team, brandName, note, groups
       {has("customer") && <Group title="Customer" data-room-account-customer="">
         <div className="grid gap-2 sm:grid-cols-2">
           <Field label="Customer name"><Input value={props.partnerName ?? ""} onChange={(e) => update({ partnerName: e.target.value })} className="h-8 text-xs font-semibold" /></Field>
-          <Field label="Short name (optional)"><Input value={props.partnerShort ?? ""} onChange={(e) => update({ partnerShort: e.target.value })} className="h-8 text-xs" placeholder="Used where space is tight" /></Field>
-          <Field label="What they call a location"><Input value={props.locationsNoun ?? ""} onChange={(e) => update({ locationsNoun: e.target.value })} className="h-8 text-xs" placeholder="locations" maxLength={40} data-room-account-locations /></Field>
-          <Field label="What they call regional managers"><Input value={props.regionalsNoun ?? ""} onChange={(e) => update({ regionalsNoun: e.target.value })} className="h-8 text-xs" placeholder="regional managers" maxLength={40} data-room-account-regionals /></Field>
+          <Field label="Short name (optional)"><Input value={props.partnerShort ?? ""} onChange={(e) => update({ partnerShort: e.target.value })} className="h-8 text-xs" /></Field>
+          <Field label="What they call a location"><Input value={props.locationsNoun ?? ""} onChange={(e) => update({ locationsNoun: e.target.value })} className="h-8 text-xs" maxLength={40} data-room-account-locations /></Field>
+          <Field label="What they call regional managers"><Input value={props.regionalsNoun ?? ""} onChange={(e) => update({ regionalsNoun: e.target.value })} className="h-8 text-xs" maxLength={40} data-room-account-regionals /></Field>
         </div>
         <p className="text-[11px] text-muted-foreground">Plural, as they say it: “offices”, “DBOs”, “RDOs”, “RDs”, “regional directors”. The hub uses these words everywhere it would say “locations” or “regional managers”.</p>
         <div className="flex items-start gap-3">
@@ -256,7 +256,7 @@ export function RoomAccountFields({ props, update, team, brandName, note, groups
       {has("cover") && <Group title="Cover" hint="The top of the hub.">
         <Field label="Headline"><Input value={props.headline?.trim() ? props.headline : roomHeadlineDefault(brandName)} onChange={(e) => update({ headline: e.target.value })} className="h-8 text-xs" /></Field>
         <p className="-mt-1.5 text-[11px] text-muted-foreground">{"{{account}}"} is replaced with the customer’s name.</p>
-        <Field label="Small label above the headline"><Input value={props.eyebrow ?? ""} onChange={(e) => update({ eyebrow: e.target.value })} className="h-8 text-xs" placeholder="Leave blank for none" /></Field>
+        <Field label="Small label above the headline"><Input value={props.eyebrow ?? ""} onChange={(e) => update({ eyebrow: e.target.value })} className="h-8 text-xs" /></Field>
         <div className="flex flex-wrap gap-4">
           <div className="flex items-center gap-2">
             <ThumbButton value={props.heroImageUrl ?? ""} onChange={(url) => update({ heroImageUrl: url })} label="Cover photo" />
@@ -293,7 +293,7 @@ export function RoomAccountFields({ props, update, team, brandName, note, groups
         </Field>
         {bookable.length === 0 && scheduleMode === "off" && <p className="text-[11px] text-muted-foreground">Nobody on your team has a booking link yet. Add one under Team, or choose “A link, a form…” here.</p>}
         {scheduleMode !== "off" && (
-          <Field label="Button text"><Input value={props.scheduleLabel ?? ""} onChange={(e) => update({ scheduleLabel: e.target.value })} className="h-8 text-xs" placeholder="Schedule" aria-label="Button text" /></Field>
+          <Field label="Button text (blank shows Schedule)"><Input value={props.scheduleLabel ?? ""} onChange={(e) => update({ scheduleLabel: e.target.value })} className="h-8 text-xs" aria-label="Button text" /></Field>
         )}
         {/* The same choices every other button in LP Studio has: a link, a Chili Piper popup, a form (yours or a global one) or a video. */}
         {scheduleMode === "custom" && (
@@ -332,9 +332,9 @@ function MemberRow({ member: m, onChange, onRemove }: { member: RoomTeamMember; 
           <div className="grid gap-2 sm:grid-cols-2">
             <Field label="Email"><Input type="email" value={m.email ?? ""} onChange={(e) => onChange({ email: e.target.value })} className="h-8 text-xs" /></Field>
             <Field label="Phone"><Input value={m.phone ?? ""} onChange={(e) => onChange({ phone: e.target.value })} className="h-8 text-xs" /></Field>
-            <Field label="Booking link"><Input value={m.bookingUrl ?? ""} onChange={(e) => onChange({ bookingUrl: e.target.value.trim() })} className="h-8 text-xs" placeholder="https://calendly.com/…" /></Field>
-            <Field label="What they own"><Input value={m.owns ?? ""} onChange={(e) => onChange({ owns: e.target.value })} className="h-8 text-xs" placeholder="e.g. Training and onboarding" /></Field>
-            <Field label="When to reach them"><Input value={m.when ?? ""} onChange={(e) => onChange({ when: e.target.value })} className="h-8 text-xs" placeholder="e.g. Questions about a case" /></Field>
+            <Field label="Booking link"><Input value={m.bookingUrl ?? ""} onChange={(e) => onChange({ bookingUrl: e.target.value.trim() })} className="h-8 text-xs" /></Field>
+            <Field label="What they own"><Input value={m.owns ?? ""} onChange={(e) => onChange({ owns: e.target.value })} className="h-8 text-xs" /></Field>
+            <Field label="When to reach them"><Input value={m.when ?? ""} onChange={(e) => onChange({ when: e.target.value })} className="h-8 text-xs" /></Field>
           </div>
           <div className="flex items-center justify-between">
             <HideToggle hidden={m.hidden} onChange={(h) => onChange({ hidden: h })} />
@@ -514,7 +514,7 @@ export function RoomTeamFields({ props, update, pageId }: { props: RoomTeamProps
           return added;
         }}
       />
-      <Field label="Line under the Team heading (optional)"><Input value={props.teamNote ?? ""} onChange={(e) => update({ teamNote: e.target.value })} className="h-8 text-xs" placeholder="e.g. Who to call for what" /></Field>
+      <Field label="Line under the Team heading (optional)"><Input value={props.teamNote ?? ""} onChange={(e) => update({ teamNote: e.target.value })} className="h-8 text-xs" /></Field>
     </>
   );
 }

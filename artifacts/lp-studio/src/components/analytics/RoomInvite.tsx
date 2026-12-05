@@ -157,7 +157,7 @@ export function RoomInviteSection({ pageId, onInvited, hideIntro = false, gifts,
       )}
       <label className="block space-y-1 text-sm">
         <span className="font-medium">Add people by email</span>
-        <Textarea value={extra} onChange={(e) => setExtra(e.target.value)} rows={2} placeholder={"Dana Ruiz, dana@customer.com\nkai@customer.com"} className="text-sm" />
+        <Textarea value={extra} onChange={(e) => setExtra(e.target.value)} rows={2} className="text-sm" />
         <span className="block text-xs text-muted-foreground">One per line.</span>
       </label>
       <label className="block space-y-1 text-sm">

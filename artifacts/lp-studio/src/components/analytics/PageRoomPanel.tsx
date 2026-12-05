@@ -544,20 +544,31 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
   const [saved, setSaved] = useState<"" | "access" | "notify" | "connections">("");
   const [openNote, setOpenNote] = useState("");
 
+  // What each form field last took from the server. When the hub is read again (after any save on the page), a
+  // field the rep has not touched follows the server; one they are part-way through typing is left alone.
+  const synced = useRef<Record<string, unknown>>({});
+  /** The form just saved these fields: the next read replaces what was typed with what was stored. */
+  const adopt = (fields: Record<string, unknown>) => Object.assign(synced.current, fields);
   useEffect(() => {
     if (!data) return;
-    setDomains(data.settings.allowedDomains.join(", "));
-    setChannel(data.settings.slackChannelId ?? "");
-    setSfdcId(data.settings.sfdcAccountId ?? "");
-    setAsanaProject(data.settings.asanaProjectGid ?? "");
-    setSheetUrl(data.sheet?.id ? `https://docs.google.com/spreadsheets/d/${data.sheet.id}` : "");
-    setSheetTab(data.sheet?.tab ?? "");
-    setFilterCol(data.sheet?.filterColumn ?? "");
-    setFilterVal(data.sheet?.filterValue ?? "");
-    setRevopsMention(data.revopsSlackMention ?? "");
-    setNotifyVia(data.notify?.via ?? "slack");
-    setDigestOn(!!data.digest?.enabled);
-    setDigestTo((data.digest?.recipients ?? []).join(", "));
+    const take = <T,>(key: string, next: T, set: React.Dispatch<React.SetStateAction<T>>) => {
+      const first = !(key in synced.current);
+      const prev = synced.current[key];
+      synced.current[key] = next;
+      set((cur) => (first || cur === prev ? next : cur));
+    };
+    take("domains", data.settings.allowedDomains.join(", "), setDomains);
+    take("channel", data.settings.slackChannelId ?? "", setChannel);
+    take("sfdcId", data.settings.sfdcAccountId ?? "", setSfdcId);
+    take("asanaProject", data.settings.asanaProjectGid ?? "", setAsanaProject);
+    take("sheetUrl", data.sheet?.id ? `https://docs.google.com/spreadsheets/d/${data.sheet.id}` : "", setSheetUrl);
+    take("sheetTab", data.sheet?.tab ?? "", setSheetTab);
+    take("filterCol", data.sheet?.filterColumn ?? "", setFilterCol);
+    take("filterVal", data.sheet?.filterValue ?? "", setFilterVal);
+    take("revopsMention", data.revopsSlackMention ?? "", setRevopsMention);
+    take<"slack" | "email" | "both">("notifyVia", data.notify?.via ?? "slack", setNotifyVia);
+    take("digestOn", !!data.digest?.enabled, setDigestOn);
+    take("digestTo", (data.digest?.recipients ?? []).join(", "), setDigestTo);
   }, [data]);
 
   if (isLoading) return <Skeleton className="h-24 w-full" />;
@@ -590,6 +601,9 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
     const err = await send(`${base}/settings`, "PATCH", Object.assign({}, ...from.map((k) => SETTINGS_BODY[k]())));
     setErrAt((cur) => ({ ...cur, ...Object.fromEntries(from.map((k) => [k, err ?? ""])) }));
     if (err) return;
+    if (from.includes("access")) adopt({ domains });
+    if (from.includes("notify")) adopt({ channel, notifyVia });
+    if (from.includes("connections")) adopt({ sfdcId, asanaProject, revopsMention });
     await refresh();
     flashSaved();
     setSaved(from[from.length - 1]);
@@ -607,6 +621,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
     const err = await send(`${base}/settings`, "PATCH", { practicesSheet: url, practicesSheetTab: sheetTab.trim(), practicesSheetFilterColumn: filterCol.trim(), practicesSheetFilterValue: filterVal.trim() });
     setError(err ?? "");
     if (err) return;
+    adopt({ sheetUrl, sheetTab, filterCol, filterVal });
     if (url) {
       const r = await post(`${base}/practices/sync-sheet`);
       if (r.ok) setNote(String(r.json.note ?? "Sheet read."));
@@ -1316,14 +1331,14 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
               <div className="space-y-3 rounded-md border p-3">
                 <p className="text-xs text-muted-foreground">Kept up to date from a sheet, checked about every hour. Columns: {PRACTICE_COLUMNS}.</p>
                 <div className="grid gap-2 sm:grid-cols-[1fr_160px]">
-                  <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Sheet link</span><Input value={sheetUrl} onChange={(e) => setSheetUrl(e.target.value)} placeholder="https://docs.google.com/spreadsheets/d/…" /></label>
-                  <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Tab name</span><Input value={sheetTab} onChange={(e) => setSheetTab(e.target.value)} placeholder="Sheet1" /></label>
+                  <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Sheet link</span><Input value={sheetUrl} onChange={(e) => setSheetUrl(e.target.value)} /></label>
+                  <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Tab name</span><Input value={sheetTab} onChange={(e) => setSheetTab(e.target.value)} /></label>
                 </div>
                 <details className="text-xs" open={!!(data.sheet?.filterColumn || data.sheet?.filterValue) || undefined}>
                   <summary className="cursor-pointer text-muted-foreground">The sheet lists other customers too</summary>
                   <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                    <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Column to check</span><Input value={filterCol} onChange={(e) => setFilterCol(e.target.value)} aria-label="Filter column" placeholder="Account" /></label>
-                    <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Keep rows containing</span><Input value={filterVal} onChange={(e) => setFilterVal(e.target.value)} aria-label="Filter value" placeholder="This customer’s name" /></label>
+                    <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Column to check</span><Input value={filterCol} onChange={(e) => setFilterCol(e.target.value)} aria-label="Filter column" /></label>
+                    <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Keep rows containing</span><Input value={filterVal} onChange={(e) => setFilterVal(e.target.value)} aria-label="Filter value" /></label>
                   </div>
                 </details>
                 <div className="flex flex-wrap items-center gap-2">
@@ -1515,7 +1530,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
               <div className="flex flex-wrap items-end gap-2">
                 <label className="block min-w-[240px] flex-1 space-y-1 text-xs">
                   <span className="font-medium text-muted-foreground">Everyone at these email domains</span>
-                  <Input value={domains} onChange={(e) => setDomains(e.target.value)} placeholder="customer.com, customergroup.com" />
+                  <Input value={domains} onChange={(e) => setDomains(e.target.value)} />
                 </label>
                 <Button size="sm" variant="brand" onClick={() => saveSettings("access")}>Save changes</Button>
                 {saved === "access" && !errAt.access && <span className="pb-2 text-sm text-muted-foreground">Saved</span>}
@@ -1528,7 +1543,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                 if (newEmail.trim() && (await setMember(newEmail.trim(), "allowed"))) setNewEmail("");
               }}
             >
-              <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Or allow one person</span><Input type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} className="w-64" placeholder="dana@customer.com" /></label>
+              <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Or allow one person</span><Input type="email" value={newEmail} onChange={(e) => setNewEmail(e.target.value)} className="w-64" /></label>
               <Button type="submit" size="sm" variant="outline">Allow</Button>
             </form>
             {others.length > 0 && (
@@ -1696,7 +1711,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
               <CheckSwitch checked={digestOn} onChange={(e) => setDigestOn(e.target.checked)} />
               Send it for this hub
             </label>
-            <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Customer emails</span><Input value={digestTo} onChange={(e) => setDigestTo(e.target.value)} placeholder="dana@customer.com, kai@customer.com" /></label>
+            <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Customer emails</span><Input value={digestTo} onChange={(e) => setDigestTo(e.target.value)} /></label>
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 size="sm"
@@ -1707,6 +1722,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                   setErrAt((cur) => ({ ...cur, digest: err ?? "" }));
                   if (!err) {
                     setDigestNote("Saved.");
+                    adopt({ digestOn, digestTo });
                     await refresh();
                     flashSaved();
                   }
@@ -1787,7 +1803,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                     {slackChannels.map((c) => <option key={c.id} value={c.id}>#{c.name}</option>)}
                   </select>
                 ) : (
-                  <Input value={channel} onChange={(e) => setChannel(e.target.value)} placeholder="Channel ID, e.g. C0123ABCD" />
+                  <Input value={channel} onChange={(e) => setChannel(e.target.value)} />
                 )}
               </label>
               {slackChannels && slackChannels.length === 0 && <p className="text-xs text-muted-foreground">Slack isn’t connected, or it has no channels to list. <a href="/sales/slack" className="underline">Connect Slack</a>, or paste a channel ID.</p>}
@@ -1797,15 +1813,15 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className="block space-y-1 text-xs">
                       <span className="font-medium text-muted-foreground">Salesforce account ID</span>
-                      <Input value={sfdcId} onChange={(e) => setSfdcId(e.target.value)} placeholder="Filled in from the account" />
+                      <Input value={sfdcId} onChange={(e) => setSfdcId(e.target.value)} />
                     </label>
                     <label className="block space-y-1 text-xs">
                       <span className="font-medium text-muted-foreground">Asana project ID, if not the workspace’s</span>
-                      <Input value={asanaProject} onChange={(e) => setAsanaProject(e.target.value)} placeholder="The long number in the project’s URL" />
+                      <Input value={asanaProject} onChange={(e) => setAsanaProject(e.target.value)} />
                     </label>
                     <label className="block space-y-1 text-xs">
                       <span className="font-medium text-muted-foreground">Who to mention for RevOps</span>
-                      <Input value={revopsMention} onChange={(e) => setRevopsMention(e.target.value)} placeholder="A Slack @mention" />
+                      <Input value={revopsMention} onChange={(e) => setRevopsMention(e.target.value)} />
                     </label>
                   </div>
               );
@@ -1948,12 +1964,12 @@ function RequestRow({ q, onSave }: { q: RoomDetail["requests"][number]; onSave: 
         <div className="mt-2 space-y-2">
           <label className="block space-y-1 text-xs">
             <span className="font-medium text-muted-foreground">Reply to {q.requestedBy} (they see it on this request in their hub)</span>
-            <textarea className="min-h-[72px] w-full rounded-md border bg-background px-3 py-2 text-sm" value={reply} onChange={(e) => setReply(e.target.value)} maxLength={2000} placeholder="e.g. On it. You’ll have the first draft by Friday." data-room-request-reply-input />
+            <textarea className="min-h-[72px] w-full rounded-md border bg-background px-3 py-2 text-sm" value={reply} onChange={(e) => setReply(e.target.value)} maxLength={2000} data-room-request-reply-input />
           </label>
           <div className="flex flex-wrap items-end gap-2">
             <Button size="sm" variant="brand" disabled={reply.trim() === (q.reply ?? "").trim()} onClick={() => onSave({ reply: reply.trim() })} data-room-request-reply-send>{q.reply ? "Update reply" : "Send reply"}</Button>
-            <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Owner</span><Input value={owner} onChange={(e) => setOwner(e.target.value)} onBlur={() => owner !== (q.owner ?? "") && onSave({ owner })} placeholder="Who has it" className="h-8 w-44" /></label>
-            <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Due</span><Input value={due} onChange={(e) => setDue(e.target.value)} onBlur={() => due !== (q.due ?? "") && onSave({ due })} placeholder="e.g. Dec 5" className="h-8 w-32" /></label>
+            <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Owner</span><Input value={owner} onChange={(e) => setOwner(e.target.value)} onBlur={() => owner !== (q.owner ?? "") && onSave({ owner })} className="h-8 w-44" /></label>
+            <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Due</span><Input value={due} onChange={(e) => setDue(e.target.value)} onBlur={() => due !== (q.due ?? "") && onSave({ due })} className="h-8 w-32" /></label>
           </div>
         </div>
       )}

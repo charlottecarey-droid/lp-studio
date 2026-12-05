@@ -261,17 +261,17 @@ function GoalEditor({ goal, busy, byStage, isNew = false, onSave, onCancel, onRe
       <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
         <label className={field}>
           Goal
-          <Input autoFocus={isNew} value={g.title} onChange={(e) => set({ title: e.target.value })} maxLength={160} className={input} placeholder="e.g. Practices live and sending cases" />
+          <Input autoFocus={isNew} value={g.title} onChange={(e) => set({ title: e.target.value })} maxLength={160} className={input} />
         </label>
         <label className={field}>
           Owner
-          <Input value={g.owner ?? ""} onChange={(e) => set({ owner: e.target.value })} maxLength={120} className={input} placeholder="e.g. Operations" />
+          <Input value={g.owner ?? ""} onChange={(e) => set({ owner: e.target.value })} maxLength={120} className={input} />
         </label>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={field}>
           Target
-          <Input value={target} onChange={(e) => setTarget(e.target.value)} maxLength={80} className={input} placeholder="e.g. 25 practices, or 60%" data-room-goal-target />
+          <Input value={target} onChange={(e) => setTarget(e.target.value)} maxLength={80} className={input} data-room-goal-target />
         </label>
         <label className={field}>
           Status
@@ -288,7 +288,7 @@ function GoalEditor({ goal, busy, byStage, isNew = false, onSave, onCancel, onRe
         {manual ? (
           <label className={field}>
             Today
-            <Input value={today} onChange={(e) => setToday(e.target.value)} maxLength={80} className={input} placeholder="e.g. 9 practices, or 42%" data-room-goal-today />
+            <Input value={today} onChange={(e) => setToday(e.target.value)} maxLength={80} className={input} data-room-goal-today />
           </label>
         ) : (
           <p className="self-end pb-2 text-xs text-muted-foreground">
@@ -308,12 +308,12 @@ function GoalEditor({ goal, busy, byStage, isNew = false, onSave, onCancel, onRe
           {manual && (
             <label className={`${field} sm:col-span-2`}>
               Where today’s number came from
-              <Input value={g.source ?? ""} onChange={(e) => set({ source: e.target.value })} maxLength={160} className={input} placeholder="e.g. Salesforce, Nov 20" />
+              <Input value={g.source ?? ""} onChange={(e) => set({ source: e.target.value })} maxLength={160} className={input} />
             </label>
           )}
           <label className={`${field} sm:col-span-2`}>
             Detail
-            <Input value={g.detail ?? ""} onChange={(e) => set({ detail: e.target.value })} maxLength={300} className={input} placeholder="A line of context under the goal" />
+            <Input value={g.detail ?? ""} onChange={(e) => set({ detail: e.target.value })} maxLength={300} className={input} />
           </label>
           <label className="flex items-center gap-2 text-sm text-foreground sm:col-span-2">
             <CheckSwitch checked={!!g.hidden} onChange={(e) => set({ hidden: e.target.checked })} />

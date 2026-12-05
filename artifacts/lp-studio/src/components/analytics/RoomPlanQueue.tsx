@@ -97,7 +97,7 @@ export function RoomPlanQueueSection({ pageId, queue, onSent, bare = false }: { 
               </label>
             ))}
           </div>
-          <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Note for marketing (optional)</span><Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={600} placeholder="Dates, priorities, anything they should know" /></label>
+          <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Note for marketing (optional)</span><Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={600} /></label>
           <div className="flex flex-wrap items-center gap-3">
             <Button size="sm" variant="brand" className="gap-1" disabled={busy || toSend.length === 0} onClick={send} data-room-plan-send>
               <Send className="h-3.5 w-3.5" /> {busy ? "Sending…" : `Send ${toSend.length || ""} to marketing`.replace(/\s+/g, " ")}

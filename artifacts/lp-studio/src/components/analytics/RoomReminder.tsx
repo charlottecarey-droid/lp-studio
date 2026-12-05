@@ -73,7 +73,7 @@ export function RoomReminderSection({ pageId, waiting, people, lastAt, published
               ))}
             </div>
           </div>
-          <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Add a line (optional)</span><Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={600} placeholder="e.g. We need the doctor roster by Friday to book training" /></label>
+          <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Add a line (optional)</span><Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={600} /></label>
           <p className="text-xs text-muted-foreground">The email lists the next few things waiting on them and links to the hub.</p>
           <div className="flex items-center gap-2">
             <Button size="sm" variant="brand" disabled={busy || picked.size === 0} onClick={send} data-room-reminder-send>{busy ? "Sending…" : `Send to ${picked.size} ${picked.size === 1 ? "person" : "people"}`}</Button>

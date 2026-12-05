@@ -204,7 +204,7 @@ export function RoomPractices({ pageId, onChanged, hubWaves = [] }: { pageId: nu
                 <option value="__new">A new wave…</option>
                 <option value="__none">No wave</option>
               </select>
-              {toWave === "__new" && <Input value={newWave} onChange={(e) => setNewWave(e.target.value)} placeholder="e.g. 4" className="h-8 w-24" aria-label="New wave" maxLength={60} />}
+              {toWave === "__new" && <Input value={newWave} onChange={(e) => setNewWave(e.target.value)} className="h-8 w-24" aria-label="New wave" maxLength={60} />}
               {toWave !== "" && (
                 <Button size="sm" variant="outline" className="h-8" disabled={busy || (toWave === "__new" && !newWave.trim())} onClick={moveToWave} data-room-practice-move-go>
                   Move {picked.size}
