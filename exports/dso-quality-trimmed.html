@@ -582,6 +582,30 @@ blockquote .dim{color:rgba(0,58,48,.62)}
 .hero.film::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;mix-blend-mode:overlay;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
 .fin{padding-top:clamp(110px,13vw,210px)}
 
+/* full-bleed photo with the customer quote */
+.bleed{position:relative;overflow:hidden;background:var(--night);color:#fff;display:flex;align-items:flex-end;min-height:clamp(620px,62vw,880px)}
+.bleed .bg{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;object-position:50% 40%}
+.bleed::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,21,18,.25) 0,rgba(11,21,18,.45) 40%,rgba(11,21,18,.92) 100%),linear-gradient(90deg,rgba(11,21,18,.72) 0,rgba(11,21,18,0) 70%)}
+.bleed .wrap{position:relative;z-index:2;width:100%;padding-top:140px;padding-bottom:64px}
+.bleed .eyebrow{color:var(--lime)}
+.bleed blockquote{margin-top:22px;max-width:21em;font-family:var(--display);font-size:clamp(28px,3.5vw,52px);line-height:1.1;letter-spacing:-.02em}
+.bleed blockquote .dim{color:rgba(255,255,255,.6)}
+.bleed cite{display:block;margin-top:24px;font-style:normal;font-size:15px;color:rgba(255,255,255,.8)}
+.bstats{display:flex;align-items:flex-end;gap:0;margin-top:64px;padding-top:26px;border-top:1px solid rgba(255,255,255,.22)}
+.bstats>div{padding-right:44px;margin-right:44px;border-right:1px solid rgba(255,255,255,.22)}
+.bstats b{display:block;font-family:var(--display);font-weight:400;font-size:clamp(30px,3vw,44px);line-height:1;letter-spacing:-.02em}
+.bstats span{display:block;margin-top:8px;font-size:14.5px;color:rgba(255,255,255,.76)}
+.bstats .tlink{margin-left:auto;color:#fff;white-space:nowrap}
+@media (max-width:980px){
+  .bleed{min-height:0}
+  .bleed .wrap{padding-top:200px;padding-bottom:48px}
+  .bleed::after{background:linear-gradient(180deg,rgba(11,21,18,.2) 0,rgba(11,21,18,.7) 34%,rgba(11,21,18,.95) 100%)}
+  .bstats{display:grid;grid-template-columns:1fr 1fr;gap:24px 20px;margin-top:40px}
+  .bstats>div{padding:0;margin:0;border:0}
+  .bstats .tlink{margin:0;grid-column:1/-1}
+}
+@media (max-width:980px){.bstats{align-items:start}}
+
 /* other pillars */
 .pcs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:52px}
 .pc{display:flex;flex-direction:column;padding:16px 16px 26px;border-radius:var(--r);background:var(--paper);transition:background .25s ease}
@@ -704,13 +728,16 @@ blockquote .dim{color:rgba(0,58,48,.62)}
   </div>
 </section>
 
-<section class="sec tan" id="proof">
-  <div class="wrap apex rv">
-    <div class="num"><span class="eyebrow">Customer story &middot; Apex Dental Partners</span><b>29%</b><p>lower remake rate, reported by Apex Dental Partners.<sup>5</sup></p></div>
-    <div>
-      <blockquote>&ldquo;The Dandy Hub gives me one place I can go in and I can look at any doctor&rsquo;s scan and prep. <span class="dim">I can look at who is getting remakes and why.&rdquo;</span></blockquote>
-      <cite>Dr. Brad Eller, Director of Clinical Development, Apex Dental Partners</cite>
-      <div class="qs3"><div><b>100+ to 10</b><span>lab relationships, to a targeted 10</span></div><div><b>50%</b><span>fewer denture appointments</span></div></div>
+<section class="bleed" id="proof">
+  <img class="bg" src="https://partners.meetdandy.com/event-assets/carousel-lab-floor.jpg" alt="Rows of automated production equipment on Dandy's lab floor" loading="lazy">
+  <div class="wrap rv">
+    <span class="eyebrow">Customer story &middot; Apex Dental Partners</span>
+    <blockquote>&ldquo;The Dandy Hub gives me one place I can go in and I can look at any doctor&rsquo;s scan and prep. <span class="dim">I can look at who is getting remakes and why.&rdquo;</span></blockquote>
+    <cite>Dr. Brad Eller, Director of Clinical Development, Apex Dental Partners</cite>
+    <div class="bstats">
+      <div><b>29%</b><span>lower remake rate<sup>5</sup></span></div>
+      <div><b>100+ to 10</b><span>lab relationships, to a targeted 10</span></div>
+      <div><b>50%</b><span>fewer denture appointments</span></div>
       <a class="tlink" href="https://www.meetdandy.com/customer-stories/apex-revenue-growth-engine/" target="_blank" rel="noopener">Read the Apex story <i>&rarr;</i></a>
     </div>
   </div>
@@ -724,7 +751,7 @@ blockquote .dim{color:rgba(0,58,48,.62)}
       <ul class="ways"><li><b>Remotely</b><span>Dandy ships a VR headset to your office.</span></li><li><b>At your office</b><span>The spatial tour comes to your leadership team.</span></li><li><b>In person</b><span>Walk the floor of the Utah lab with the people who run it.</span></li></ul>
       <a class="btn btn-lime" href="https://meetdandy.chilipiper.com/round-robin/enterprise--discovery-call" target="_blank" rel="noopener" data-cp>Talk to sales</a>
     </div>
-    <div class="tv rv"><video controls playsinline preload="none" poster="https://partners.meetdandy.com/event-assets/carousel-lab-floor.jpg" src="https://partners.meetdandy.com/videos/spatial-lab-tour-trailer.mp4" aria-label="Trailer for Dandy's spatial lab tour"></video></div>
+    <div class="tv rv"><video controls playsinline preload="none" poster="https://images.prismic.io/dandy/hdvgiFyZfyh2Sugn_US-Based-Lab-4.png?auto=format,compress&amp;w=1400" src="https://partners.meetdandy.com/videos/spatial-lab-tour-trailer.mp4" aria-label="Trailer for Dandy's spatial lab tour"></video></div>
   </div>
 </section>
 
