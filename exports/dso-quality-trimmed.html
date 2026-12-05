@@ -606,6 +606,16 @@ blockquote .dim{color:rgba(0,58,48,.62)}
 }
 @media (max-width:980px){.bstats{align-items:start}}
 
+.bstats .tlink{margin-left:0}
+.bstats{margin-top:44px}
+.big{display:grid;gap:36px}
+.big b{font-size:clamp(64px,7vw,104px)}
+.big>div+div{padding-top:36px;border-top:1px solid rgba(255,255,255,.18)}
+.big a{color:var(--lime);font-weight:600;white-space:nowrap}
+.big a:hover{text-decoration:underline}
+.bleed .tlink{display:inline-block;margin-top:36px;color:#fff}
+.bleed .wrap{padding-bottom:80px}
+
 /* other pillars */
 .pcs{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:52px}
 .pc{display:flex;flex-direction:column;padding:16px 16px 26px;border-radius:var(--r);background:var(--paper);transition:background .25s ease}
@@ -724,7 +734,7 @@ blockquote .dim{color:rgba(0,58,48,.62)}
       <p class="lead">The lab fee is the visible part. The rest is chair time spent twice, a schedule that moves and a patient who has to come back.</p>
       <a class="tlink" href="https://partners.meetdandy.com/dso-growth#calculator">Estimate what it adds up to <i>&rarr;</i></a>
     </div>
-    <div class="big rv"><b>58%</b><p>of dentists say they have lost, or suspect they have lost, a patient over a restoration that did not fit.<sup>4</sup></p></div>
+    <div class="big rv"><div><b>58%</b><p>of dentists say they have lost, or suspect they have lost, a patient over a restoration that did not fit.<sup>4</sup></p></div><div><b>29%</b><p>lower remake rate reported by Apex Dental Partners, a DSO that consolidated from 100+ lab relationships.<sup>5</sup></p></div></div>
   </div>
 </section>
 
@@ -732,14 +742,9 @@ blockquote .dim{color:rgba(0,58,48,.62)}
   <img class="bg" src="https://partners.meetdandy.com/event-assets/carousel-lab-floor.jpg" alt="Rows of automated production equipment on Dandy's lab floor" loading="lazy">
   <div class="wrap rv">
     <span class="eyebrow">Customer story &middot; Apex Dental Partners</span>
-    <blockquote>&ldquo;The Dandy Hub gives me one place I can go in and I can look at any doctor&rsquo;s scan and prep. <span class="dim">I can look at who is getting remakes and why.&rdquo;</span></blockquote>
-    <cite>Dr. Brad Eller, Director of Clinical Development, Apex Dental Partners</cite>
-    <div class="bstats">
-      <div><b>29%</b><span>lower remake rate<sup>5</sup></span></div>
-      <div><b>100+ to 10</b><span>lab relationships, to a targeted 10</span></div>
-      <div><b>50%</b><span>fewer denture appointments</span></div>
-      <a class="tlink" href="https://www.meetdandy.com/customer-stories/apex-revenue-growth-engine/" target="_blank" rel="noopener">Read the Apex story <i>&rarr;</i></a>
-    </div>
+    <blockquote>&ldquo;You&rsquo;re really tech-driven, and I think in the industry now, <span class="dim">those who are not tech-forward are going to be left behind at some point.&rdquo;</span></blockquote>
+    <cite>Dr. Layla Lohmann, Co-Founder and Clinical Director, Apex Dental Partners</cite>
+    <a class="tlink" href="https://www.meetdandy.com/customer-stories/apex-revenue-growth-engine/" target="_blank" rel="noopener">Read the Apex story <i>&rarr;</i></a>
   </div>
 </section>
 
