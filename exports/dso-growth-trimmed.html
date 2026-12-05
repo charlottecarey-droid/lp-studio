@@ -331,11 +331,11 @@ footer a:hover{color:#fff}
         <div class="more">
           <h4>What this estimate can't tell you</h4>
           <ul class="ck">
+            <li>What this means for EBITDA</li>
             <li>Which practices and doctors to start with</li>
             <li>What your contracted pricing looks like at this volume</li>
-            <li>How fast the ramp pays back, practice by practice</li>
-          </ul>
-          <p>The full model uses your case mix, fee schedule and rollout plan. Our team builds it with you.</p>
+                      </ul>
+          <p>The full model uses your case mix, fee schedule and rollout plan to show EBITDA impact. Our team builds it with you.</p>
           <a class="btn btn-lime" href="https://meetdandy.chilipiper.com/round-robin/enterprise--discovery-call" target="_blank" rel="noopener" data-cp>Talk to sales</a>
         </div>
       </div>
@@ -375,7 +375,7 @@ footer a:hover{color:#fff}
 <section class="final dk">
   <div class="wrap rv">
     <h2>Get the full model,<br>built on your numbers.</h2>
-    <p>Our enterprise team models your case mix, fee schedule and rollout plan with you.</p>
+    <p>Our enterprise team models your case mix, fee schedule and rollout plan with you, down to EBITDA impact.</p>
     <div class="ecta" data-cp-url="https://meetdandy.chilipiper.com/round-robin/enterprise--discovery-call"><input type="email" inputmode="email" autocomplete="email" placeholder="What's your work email?" aria-label="Work email"><button class="btn btn-lime" type="button">Talk to sales</button></div><p class="ecta-msg" role="alert">Enter a valid work email to continue.</p>
     <nav class="next" aria-label="Other pillars"><a href="https://partners.meetdandy.com/dso-adoption">Adoption <i>&rarr;</i></a><a href="https://partners.meetdandy.com/dso-quality">Quality <i>&rarr;</i></a><a href="https://partners.meetdandy.com/dso-visibility">Visibility <i>&rarr;</i></a></nav>
   </div>
@@ -451,7 +451,7 @@ var GROWTH_TEASER=(function(){
     $('oA').textContent='~'+num(r.appts);$('oL').textContent='~'+money(r.spend);
     var rrTxt=s.remake>0?'your '+s.remake+'% remake rate':'a '+B.remakeRate+'% national crown remake rate';
     var spTxt=s.spend>0?'your lab spend':'lab spend of $'+B.labSpendPerDoc.toLocaleString('en-US')+' per doctor (8% of average ADA-reported billings)';
-    $('how').innerHTML='<ul><li>'+Math.round(B.adoption*100)+'% of your doctors active on Dandy at target.</li><li>'+rrTxt.charAt(0).toUpperCase()+rrTxt.slice(1)+', reduced by 29%, the Apex Dental Partners result.</li><li>'+spTxt.charAt(0).toUpperCase()+spTxt.slice(1)+'.</li><li>Dentures at 1.6 fewer appointments per case, the Enable Dental result.</li><li>Half of recovered chair time rebooked at $'+B.chairHour+' per hour, below the ADA-reported average.</li></ul><p>Shown as a range of plus or minus '+Math.round(B.range*100)+'%. Includes potential production, which is not profit. See sources and notes below.</p>';
+    $('how').innerHTML='<ul><li>'+Math.round(B.adoption*100)+'% of your doctors active on Dandy at target.</li><li>'+rrTxt.charAt(0).toUpperCase()+rrTxt.slice(1)+', reduced by 29%, the Apex Dental Partners result.</li><li>'+spTxt.charAt(0).toUpperCase()+spTxt.slice(1)+'.</li><li>Dentures at 1.6 fewer appointments per case, the Enable Dental result.</li><li>Half of recovered chair time rebooked at $'+B.chairHour+' per hour, below the ADA-reported average.</li></ul><p>Shown as a range of plus or minus '+Math.round(B.range*100)+'%. Includes potential production, which is not profit or EBITDA. See sources and notes below.</p>';
   }
   $('tf').addEventListener('input',draw);$('tf').addEventListener('change',draw);draw();
 
