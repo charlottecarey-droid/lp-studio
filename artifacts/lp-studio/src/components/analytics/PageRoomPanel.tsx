@@ -1839,7 +1839,8 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                 )}
               </label>
               {(() => {
-                if (!channel.trim()) return null;
+                // No channels to list means Slack isn't connected: the line below says to connect it first.
+                if (!channel.trim() || !slackChannels?.length) return null;
                 const picked = slackChannels?.find((c) => c.id === channel);
                 if (picked?.isMember === true) return <p className="text-xs text-muted-foreground" data-room-slack-member="yes">LP Studio is in #{picked.name}.</p>;
                 const how = <>In Slack, open {picked ? `#${picked.name}` : "the channel"} and send <code className="rounded bg-muted px-1 py-0.5 font-mono">/invite @LP Studio</code>.</>;
