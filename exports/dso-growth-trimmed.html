@@ -499,6 +499,13 @@ html:not(.js) .gr-split .bar .a{width:27.2%}html:not(.js) .gr-split .bar .b{widt
 <script>document.documentElement.classList.add("js");</script>
 
 <style id="trim">
+.gr-hero-photo{position:relative;isolation:isolate}
+.gr-photo{position:absolute;inset:0 0 0 auto;width:70%;z-index:-1}
+.gr-photo img{width:100%;height:100%;object-fit:cover;object-position:72% 30%;display:block}
+.gr-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#001113 0%,rgba(0,17,19,.86) 22%,rgba(0,17,19,.38) 55%,rgba(0,17,19,.12) 100%),linear-gradient(180deg,rgba(0,17,19,.55) 0%,rgba(0,17,19,0) 16%,rgba(0,17,19,0) 52%,#001113 84%)}
+.gr-hero-photo .gr-stage{display:none}
+.gr-hero-photo .gr-hin{grid-template-columns:minmax(0,640px);padding-top:132px;padding-bottom:150px}
+@media(max-width:900px){.gr-photo{position:relative;inset:auto;width:100%;height:300px;z-index:0;border-radius:14px;overflow:hidden}.gr-photo img{object-position:70% 25%}.gr-photo::after{background:linear-gradient(180deg,rgba(0,17,19,0) 55%,rgba(0,17,19,.55) 100%)}.gr-hero-photo .gr-hin{grid-template-columns:1fr;gap:36px;padding-top:64px;padding-bottom:56px}}
 #grLev .gr-levers label,#grLev .gr-levers input[type=range]{display:none}
 .gr-out .gr-grid2>div:nth-child(2){display:none}
 .gr-out .gr-grid2{grid-template-columns:1fr}
@@ -524,7 +531,7 @@ html:not(.js) .gr-split .bar .a{width:27.2%}html:not(.js) .gr-split .bar .b{widt
 <body id="top">
 
 <!-- ======================= 01 HERO ======================= -->
-<section class="pp-dark gr-hero">
+<section class="pp-dark gr-hero gr-hero-photo">
   <div class="pp-nav">
     <a href="https://www.meetdandy.com/" target="_blank" rel="noopener"><img src="https://app.lpstudio.ai/api/storage/objects/uploads/2b26b0de-79a7-407b-8adb-67f89bca51ba" alt="Dandy"></a>
     <a class="pp-btn pp-btn-lime" href="https://meetdandy.chilipiper.com/round-robin/enterprise--discovery-call" target="_blank" rel="noopener" data-cp-pop>Talk to our DSO team</a>
@@ -540,7 +547,7 @@ html:not(.js) .gr-split .bar .a{width:27.2%}html:not(.js) .gr-split .bar .b{widt
         <a class="pp-btn pp-btn-lime" href="#calculator">Calculate your opportunity</a>
       </div>
     </div>
-    <div class="gr-stage" role="img" aria-label="An illustrative network of sixteen doctors and four digital workflows. Some are active today. More doctors adopt, then each doctor adds more workflows.">
+    <div class="gr-photo"><img src="https://images.prismic.io/dandy/b_vAoYC_HuPKg1PY_099A1477-1.jpg?auto=format,compress&w=2000" alt="A dentist holding a Dandy scanner beside a patient"></div><div class="gr-stage" role="img" aria-label="An illustrative network of sixteen doctors and four digital workflows. Some are active today. More doctors adopt, then each doctor adds more workflows.">
       <div class="gr-dots" id="grDots"></div>
       <div class="gr-steps" id="grSteps" aria-hidden="true">
         <div><b>01</b>On Dandy today</div>
