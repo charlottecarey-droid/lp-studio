@@ -63,6 +63,12 @@ h1,h2,h3,h4{font-family:var(--display);font-weight:400;letter-spacing:-.01em}
 .w3 h4{font-size:21px}
 .w3 p{margin-top:8px;font-size:15.5px;color:var(--mute)}
 
+.w3.num b{display:block;margin-bottom:14px;font-family:var(--display);font-weight:400;font-size:clamp(40px,4.2vw,60px);line-height:1;letter-spacing:-.02em;color:var(--green)}
+.w3.num>div{padding-top:28px}
+sup{font-size:.62em;margin-left:2px;opacity:.7}
+.notes{padding:44px 0;background:var(--deep);color:rgba(255,255,255,.6);border-bottom:1px solid rgba(255,255,255,.12)}
+.notes h4{font:600 12px/1 Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.7)}
+.notes ol{margin-top:14px;padding-left:18px;list-style:decimal;font-size:12.5px;line-height:1.6;max-width:70em}
 /* levers */
 .lev{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:72px;align-items:center}
 .lv{margin-top:40px}
@@ -254,11 +260,11 @@ footer a:hover{color:#fff}
 
 <section class="sec" id="why">
   <div class="wrap">
-    <h2 class="hl rv">Acquisition adds locations. <span class="dim">It doesn't make the ones you have more productive.</span></h2>
-    <div class="w3 rv">
-      <div><h4>Deals are slower and pricier</h4><p>Growth by acquisition depends on a market you don't control.</p></div>
-      <div><h4>Lab work is fragmented</h4><p>Dozens of labs, no shared pricing, no shared quality standard, no shared data.</p></div>
-      <div><h4>Chair time leaks</h4><p>Every remake and extra denture visit takes an appointment you could have sold.</p></div>
+    <h2 class="hl rv">Most DSO lab work is still fragmented. <span class="dim">That is where same-store growth is hiding.</span></h2>
+    <div class="w3 num rv">
+      <div><b>403</b><h4>lab suppliers</h4><p>What Dental Care Alliance was managing before it consolidated.<sup>1</sup></p></div>
+      <div><b>100+ to 10</b><h4>lab relationships</h4><p>Apex Dental Partners after moving to a preferred lab partner.<sup>2</sup></p></div>
+      <div><b>3.8%</b><h4>of crowns are remade</h4><p>National average in a study of 3,750 crowns. Each one costs a second appointment.<sup>3</sup></p></div>
     </div>
   </div>
 </section>
@@ -283,7 +289,7 @@ footer a:hover{color:#fff}
 <section class="sec" id="calculator">
   <div class="wrap">
     <h2 class="hl rv">A first look at your number.</h2>
-    <p class="lead rv">Five inputs, industry benchmarks for the rest. Enough to size the opportunity, not to budget against.</p>
+    <p class="lead rv">Five inputs. Published industry benchmarks and Dandy customer results fill in the rest. Enough to size the opportunity, not to budget against.</p>
     <div class="calc rv">
       <form class="ci" id="tf" onsubmit="return false" novalidate>
         <div class="row3">
@@ -292,8 +298,8 @@ footer a:hover{color:#fff}
           <label>Doctors on Dandy today<input type="number" id="iN" min="0" step="1" value="30" inputmode="numeric"></label>
         </div>
         <div class="row2">
-          <label>Current remake rate <small>if known</small><span class="unit"><input type="number" id="iR" min="0" max="40" step="0.5" placeholder="Benchmark: 8" inputmode="decimal"><i>%</i></span></label>
-          <label>Annual lab spend <small>if known</small><span class="unit pre"><i>$</i><input type="number" id="iS" min="0" step="10000" placeholder="Benchmark: 50,000 per doctor" inputmode="numeric"></span></label>
+          <label>Current remake rate <small>if known</small><span class="unit"><input type="number" id="iR" min="0" max="40" step="0.5" placeholder="Benchmark: 3.8" inputmode="decimal"><i>%</i></span></label>
+          <label>Annual lab spend <small>if known</small><span class="unit pre"><i>$</i><input type="number" id="iS" min="0" step="10000" placeholder="Benchmark: 75,000 per doctor" inputmode="numeric"></span></label>
         </div>
         <fieldset>
           <legend>Workflows to include</legend>
@@ -348,7 +354,7 @@ footer a:hover{color:#fff}
         <div><b>~$6.7M</b><span>potential production, not profit</span></div>
         <div><b>~9,600</b><span>appointments returned</span></div>
       </div>
-      <small class="fine">Estimated annualized figures based on Enable Dental's projection.</small>
+      <small class="fine">Estimated annualized figures based on Enable Dental's projection.<sup>4</sup></small>
     </div>
     <div class="media rv"><span>Enable Dental customer story</span><iframe src="https://fast.wistia.net/embed/iframe/srm79zv45w?videoFoam=true" title="Enable Dental customer story" allow="autoplay; fullscreen" allowfullscreen loading="lazy"></iframe></div>
   </div>
@@ -369,27 +375,34 @@ footer a:hover{color:#fff}
 <section class="final dk">
   <div class="wrap rv">
     <h2>Get the full model,<br>built on your numbers.</h2>
-    <p>Thirty minutes with our enterprise team. Bring your practice count; we'll bring the model.</p>
+    <p>Our enterprise team models your case mix, fee schedule and rollout plan with you.</p>
     <div class="ecta" data-cp-url="https://meetdandy.chilipiper.com/round-robin/enterprise--discovery-call"><input type="email" inputmode="email" autocomplete="email" placeholder="What's your work email?" aria-label="Work email"><button class="btn btn-lime" type="button">Talk to sales</button></div><p class="ecta-msg" role="alert">Enter a valid work email to continue.</p>
     <nav class="next" aria-label="Other pillars"><a href="https://partners.meetdandy.com/dso-adoption">Adoption <i>&rarr;</i></a><a href="https://partners.meetdandy.com/dso-quality">Quality <i>&rarr;</i></a><a href="https://partners.meetdandy.com/dso-visibility">Visibility <i>&rarr;</i></a></nav>
   </div>
 </section>
 
+<section class="notes"><div class="wrap"><h4>Sources and notes</h4><ol>
+<li>Dental Care Alliance customer results, as reported by the customer.</li>
+<li>Apex Dental Partners customer results. Revenue figures are projected and annualized.</li>
+<li>National Dental Practice-Based Research Network study of 3,750 single-unit crowns.</li>
+<li>Enable Dental projection: about 6,000 denture cases a year at 1.6 fewer appointments per case. Potential production is not profit.</li>
+<li>Calculator benchmarks: ADA Health Policy Institute, average gross billings per general dentist, 2024 ($942,290); lab fees budgeted at 8% of billings. Results are directional estimates, not a guarantee of savings or revenue.</li>
+</ol></div></section>
 <footer><div class="wrap"><a class="logo" href="https://www.meetdandy.com/"><img src="https://app.lpstudio.ai/api/storage/objects/uploads/2b26b0de-79a7-407b-8adb-67f89bca51ba" alt="Dandy" onerror="this.outerHTML='<span>dandy</span>'"></a><nav><a href="https://partners.meetdandy.com/dso-wf1">DSO solutions</a><a href="https://www.meetdandy.com/privacy-policy/">Privacy policy</a><a href="https://www.meetdandy.com/terms-of-use/">Terms of use</a></nav><small>&copy; 2026 Dandy</small></div></footer>
 
 <script>
 /* Growth teaser estimate.
-   Every figure in B is a PLACEHOLDER benchmark unless marked verified.
+   Figures marked (placeholder) are NOT sourced; the workflow table (wf) is placeholder except where noted.
    Replace with figures approved by sales leadership before launch. */
 var GROWTH_TEASER=(function(){
   var B={
     adoption:.80,          /* share of doctors active at target (placeholder) */
-    remakeRate:8,          /* % of crown and bridge units remade today (placeholder) */
+    remakeRate:3.8,        /* % of crowns remade: National Dental PBRN study of 3,750 crowns (published) */
     remakeCut:.29,         /* relative reduction, Apex Dental Partners (verified customer result) */
-    labSpendPerDoc:50000,  /* annual lab spend per doctor, $ (placeholder) */
+    labSpendPerDoc:75000,  /* 8% lab budget guideline x $942,290 ADA HPI 2024 average GP gross billings (published, rounded) */
     unitsPerDoc:300,       /* crown and bridge units per doctor per year (placeholder) */
     remakeCost:80,         /* lab, material and shipping cost per remake, $ (placeholder) */
-    chairHour:500,         /* production per chair hour, $ (placeholder) */
+    chairHour:500,         /* conservative: ADA HPI 2024 billings over ~1,600 clinical hours is about $575 */
     refill:.5,             /* share of recovered chair time that gets rebooked (placeholder) */
     range:.2,              /* estimate shown as plus or minus 20% */
     wf:{
@@ -436,9 +449,9 @@ var GROWTH_TEASER=(function(){
     $('o1').textContent=money(r.l1);$('o2').textContent=money(r.l2);
     $('b1').style.flexGrow=Math.max(.02,r.l1);$('b2').style.flexGrow=Math.max(.02,r.l2);
     $('oA').textContent='~'+num(r.appts);$('oL').textContent='~'+money(r.spend);
-    var rrTxt=s.remake>0?'your '+s.remake+'% remake rate':'an '+B.remakeRate+'% benchmark remake rate';
-    var spTxt=s.spend>0?'your lab spend':'a benchmark of $'+B.labSpendPerDoc.toLocaleString('en-US')+' in lab spend per doctor';
-    $('how').innerHTML='<ul><li>'+Math.round(B.adoption*100)+'% of your doctors active on Dandy at target.</li><li>'+rrTxt.charAt(0).toUpperCase()+rrTxt.slice(1)+', reduced by 29% (Apex Dental Partners result).</li><li>'+spTxt.charAt(0).toUpperCase()+spTxt.slice(1)+'.</li><li>Dentures at 1.6 fewer appointments per case (Enable Dental result).</li><li>Half of recovered chair time rebooked at $'+B.chairHour+' per hour.</li></ul><p>Shown as a range of plus or minus '+Math.round(B.range*100)+'%. Includes potential production, which is not profit. Directional only.</p>';
+    var rrTxt=s.remake>0?'your '+s.remake+'% remake rate':'a '+B.remakeRate+'% national crown remake rate';
+    var spTxt=s.spend>0?'your lab spend':'lab spend of $'+B.labSpendPerDoc.toLocaleString('en-US')+' per doctor (8% of average ADA-reported billings)';
+    $('how').innerHTML='<ul><li>'+Math.round(B.adoption*100)+'% of your doctors active on Dandy at target.</li><li>'+rrTxt.charAt(0).toUpperCase()+rrTxt.slice(1)+', reduced by 29%, the Apex Dental Partners result.</li><li>'+spTxt.charAt(0).toUpperCase()+spTxt.slice(1)+'.</li><li>Dentures at 1.6 fewer appointments per case, the Enable Dental result.</li><li>Half of recovered chair time rebooked at $'+B.chairHour+' per hour, below the ADA-reported average.</li></ul><p>Shown as a range of plus or minus '+Math.round(B.range*100)+'%. Includes potential production, which is not profit. See sources and notes below.</p>';
   }
   $('tf').addEventListener('input',draw);$('tf').addEventListener('change',draw);draw();
 
