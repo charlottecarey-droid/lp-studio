@@ -59,6 +59,21 @@ describe("applyRepToBlocks", () => {
     expect(out[1].props).toMatchObject({ sentBy: "Bo Lee", repEmail: "bo@x.com" });
     expect(out[2]).toBe(blocks[2]);
   });
+  it("carries the rep's photo shape and framing onto the card", () => {
+    const out = applyRepToBlocks(blocks, { ...vars, rep_photo_shape: "landscape", rep_photo_focus: "30% 140%" }) as Array<{ props: Record<string, string> }>;
+    expect(out[0].props).toMatchObject({ imageShape: "landscape", imageFocus: "30% 100%" });
+    const plain = applyRepToBlocks(blocks, vars) as Array<{ props: Record<string, string> }>;
+    expect(plain[0].props).toMatchObject({ imageShape: "portrait", imageFocus: "50% 50%" });
+    const noPhoto = applyRepToBlocks([{ type: "gift-note", props: { imageUrl: "/g.jpg", imageShape: "square" } }], { ...vars, rep_photo: "", rep_photo_shape: "landscape" }) as Array<{ props: Record<string, string> }>;
+    expect(noPhoto[0].props.imageShape).toBe("square");
+  });
+  it("keeps a photo's framing with the record that supplied the photo", () => {
+    const dir = buildRepDirectory([
+      { email: "bo@x.com", name: "Bo", chilipiperUrl: "https://cp/bo" },
+      { email: "bo@x.com", photo: "/fam.jpg", photoShape: "landscape", photoFocus: "50% 20%" },
+    ]);
+    expect(fillRepVariables({ rep_email: "bo@x.com" }, dir).vars).toMatchObject({ rep_photo: "/fam.jpg", rep_photo_shape: "landscape", rep_photo_focus: "50% 20%" });
+  });
 });
 
 describe("gift props override", () => {

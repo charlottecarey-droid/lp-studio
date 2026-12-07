@@ -10,6 +10,7 @@ import { AtelierHeadline } from "./AtelierHeadline";
 import { cn } from "@/lib/utils";
 import { RepSignoff } from "./RepSignoff";
 import { notePhotoOf } from "./note-store";
+import { photoFrameStyle, photoImgStyle, photoPrintMaxWidth } from "./photo-frame";
 
 /**
  * gift-note, layout "atelier": a letter on ivory card stock, tied with a
@@ -28,6 +29,7 @@ export function AtelierGiftNote({ props, brand, onCtaClick, onFieldChange }: { p
   // Replacing the big photo in the builder replaces the headshot it was showing.
   const setPhoto = onFieldChange ? (v: string) => onFieldChange({ ...props, imageUrl: v, repPhotoUrl: "" }) : undefined;
   const setPhotoAlt = onFieldChange ? (v: string) => onFieldChange({ ...props, imageAlt: v }) : undefined;
+  const setPhotoFocus = onFieldChange ? (v: string) => onFieldChange({ ...props, imageFocus: v }) : undefined;
   const hasLink = !!(props.linkText && props.linkUrl);
 
   const field = (key: keyof GiftNoteBlockProps) =>
@@ -98,9 +100,9 @@ export function AtelierGiftNote({ props, brand, onCtaClick, onFieldChange }: { p
             </div>
             {(hasImage || isEditor) && (
               <div className="lg:col-span-4">
-                <div className="relative mx-auto w-full max-w-[240px] p-3 pb-10" style={{ background: "#FFFFFF", boxShadow: "0 24px 40px -26px rgba(43,31,23,0.6), 0 0 0 1px rgba(43,31,23,0.06)" }}>
-                  <div className="overflow-hidden" style={{ aspectRatio: "4 / 5", background: pal.sand }}>
-                    <InlineImage src={photo.src} alt={photo.alt} className="h-full w-full object-cover" wrapperClassName="block h-full w-full" onUpdate={setPhoto} onAltUpdate={setPhotoAlt} loading="lazy" />
+                <div className="relative mx-auto w-full p-3 pb-10" style={{ maxWidth: photoPrintMaxWidth(props.imageShape, 240), background: "#FFFFFF", boxShadow: "0 24px 40px -26px rgba(43,31,23,0.6), 0 0 0 1px rgba(43,31,23,0.06)" }}>
+                  <div className="overflow-hidden" style={{ ...photoFrameStyle(props.imageShape), background: pal.sand }} data-gift-note-photo={props.imageShape ?? "portrait"}>
+                    <InlineImage src={photo.src} alt={photo.alt} className="h-full w-full object-cover" style={photoImgStyle(props.imageFocus)} wrapperClassName="block h-full w-full" onUpdate={setPhoto} onAltUpdate={setPhotoAlt} focalPoint={props.imageFocus} onFocalUpdate={setPhotoFocus} loading="lazy" />
                   </div>
                 </div>
               </div>

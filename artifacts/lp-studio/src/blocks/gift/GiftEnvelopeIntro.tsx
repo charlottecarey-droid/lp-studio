@@ -11,6 +11,7 @@ import { ATELIER_BUTTON_CLASS, ATELIER_CSS, ATELIER_SERIF, SatinBand, SatinBow, 
 import { RepSignoff } from "./RepSignoff";
 import { setEnvelopeActive, useGiftNoteStore, type GiftNoteContent } from "./note-store";
 import { cn } from "@/lib/utils";
+import { photoFrameStyle, photoImgStyle, photoShapeOf } from "./photo-frame";
 
 /**
  * gift-hero with `envelopeIntro: true` (live page only): the page opens on a
@@ -343,9 +344,9 @@ export function GiftEnvelopeIntro({ props, brand, onCtaClick }: { props: GiftHer
                   />
                   </div>
                   {card?.imageUrl && (
-                    <div data-gift-card-photo="true" className={cn("w-[104px] shrink-0 bg-white p-1.5 pb-4 sm:w-[128px] sm:p-2 sm:pb-6", !look.atelier && "rotate-[3deg] rounded-md")} style={{ boxShadow: "0 18px 30px -20px rgba(0,0,0,0.55), 0 0 0 1px rgba(0,0,0,0.06)" }}>
-                      <div className={cn("overflow-hidden", !look.atelier && "rounded-sm")} style={{ aspectRatio: "4 / 5", background: look.cardLine }}>
-                        <img src={card.imageUrl} alt={card.imageAlt ?? ""} className="h-full w-full object-cover" />
+                    <div data-gift-card-photo="true" className={cn("shrink-0 bg-white p-1.5 pb-4 sm:p-2 sm:pb-6", photoShapeOf(card.imageShape) === "landscape" ? "w-[136px] sm:w-[172px]" : photoShapeOf(card.imageShape) === "square" ? "w-[112px] sm:w-[140px]" : "w-[104px] sm:w-[128px]", !look.atelier && "rotate-[3deg] rounded-md")} style={{ boxShadow: "0 18px 30px -20px rgba(0,0,0,0.55), 0 0 0 1px rgba(0,0,0,0.06)" }}>
+                      <div className={cn("overflow-hidden", !look.atelier && "rounded-sm")} style={{ ...photoFrameStyle(card.imageShape), background: look.cardLine }}>
+                        <img src={card.imageUrl} alt={card.imageAlt ?? ""} className="h-full w-full object-cover" style={photoImgStyle(card.imageFocus)} />
                       </div>
                     </div>
                   )}

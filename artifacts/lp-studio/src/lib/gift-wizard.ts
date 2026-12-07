@@ -9,6 +9,8 @@
 import { parseBulkCsv, slugify, toCsv } from "@/lib/csv";
 import { buildEmailPreviewHtml } from "@/lib/email-preview";
 import { fixCountCopy, heroPhotoForGifts } from "@/lib/gift-copy";
+import { normalizeFocus, photoShapeOf } from "@/blocks/gift/photo-frame";
+import { notePhotoOf } from "@/blocks/gift/note-store";
 
 export { fixCountCopy };
 
@@ -393,7 +395,11 @@ export function manualRow(v: Record<string, string>): WizardRow | null {
   return slug ? { slug, variables } : null;
 }
 
-export interface RepForm { name: string; role: string; email: string; phone: string; calendar: string; photo: string }
+export interface RepForm {
+  name: string; role: string; email: string; phone: string; calendar: string; photo: string;
+  /** How the photo is cut on the card (portrait / square / landscape) and what stays in view ("x% y%"). */
+  photoShape?: string; photoFocus?: string;
+}
 export interface RawLibraryRow { id: number; name?: string; content?: Record<string, unknown> }
 
 /**
@@ -416,6 +422,8 @@ export function planRepSave(rows: RawLibraryRow[], f: RepForm):
   if (f.phone.trim()) edits.phone = f.phone.trim();
   if (f.calendar.trim()) edits.chilipiperUrl = f.calendar.trim();
   if (f.photo.trim()) edits.photo = f.photo.trim();
+  if (f.photoShape?.trim()) edits.photoShape = photoShapeOf(f.photoShape);
+  if (f.photoFocus?.trim()) edits.photoFocus = normalizeFocus(f.photoFocus);
   const matches = rows.filter((r) => String(r.content?.email ?? "").trim().toLowerCase() === email);
   if (matches.length === 0) {
     if (!edits.name) return { error: "Enter your name." };
@@ -504,4 +512,36 @@ export function buildLinksCsv(items: LinkExportItem[], opts: { outreachFields?: 
     return [v.first_name ?? "", v.last_name ?? "", v.company ?? "", v.email ?? "", v.rep_email ?? "", it.status, it.link, it.previewImage, html];
   });
   return toCsv([LINK_EXPORT_HEADER, ...rows].map((r) => r.slice(0, cols)));
+}
+
+/** The card photo on a page the wizard made: what shows, its shape and framing. Null when the page has no note card. */
+export function photoOnPage(blocks: unknown[]): { src: string; alt: string; shape: string; focus: string } | null {
+  const b = blocks.find((x) => (x as { type?: string })?.type === "gift-note") as { props?: Record<string, unknown> } | undefined;
+  if (!b?.props) return null;
+  const p = b.props as { repPhotoUrl?: string; imageUrl?: string; imageAlt?: string; signature?: string; imageShape?: string; imageFocus?: string };
+  const photo = notePhotoOf(p);
+  return { src: photo.src, alt: photo.alt, shape: photoShapeOf(p.imageShape), focus: normalizeFocus(p.imageFocus) };
+}
+
+/**
+ * Write a new card photo, shape and framing onto every gift-note block. A new
+ * picture replaces the headshot it was showing (same as the builder). Null
+ * when the page has no note card.
+ */
+export function setPhotoOnPage(blocks: unknown[], next: { src: string; alt?: string; shape: string; focus: string }): unknown[] | null {
+  if (!blocks.some((x) => (x as { type?: string })?.type === "gift-note")) return null;
+  return blocks.map((x) => {
+    const b = x as { type?: string; props?: Record<string, unknown> };
+    if (b?.type !== "gift-note") return x;
+    const props = { ...(b.props ?? {}) };
+    const cur = notePhotoOf(props as { repPhotoUrl?: string; imageUrl?: string; imageAlt?: string; signature?: string });
+    if (next.src.trim() !== cur.src) {
+      props.imageUrl = next.src.trim();
+      props.repPhotoUrl = "";
+      props.imageAlt = next.alt ?? cur.alt;
+    }
+    props.imageShape = photoShapeOf(next.shape);
+    props.imageFocus = normalizeFocus(next.focus);
+    return { ...b, props };
+  });
 }

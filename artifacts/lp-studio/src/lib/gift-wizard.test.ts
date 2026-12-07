@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLinksCsv, giftEmailTemplate, fillFirstName, FIRST_NAME_TOKEN, LINK_EXPORT_HEADER, planRepSave, allGifts, applyWizardDefaults, changeGiftsOnPage, pickedKeysOnPage, noteOnPage, setNoteOnPage, emailDraftForPage, buildGiftProps, composeSource, fixCountCopy, majorityTier, giftNames, giftSourceLabel, manualRow, parseWizardCsv, wizardCsvTemplate } from "./gift-wizard";
+import { photoOnPage, setPhotoOnPage, buildLinksCsv, giftEmailTemplate, fillFirstName, FIRST_NAME_TOKEN, LINK_EXPORT_HEADER, planRepSave, allGifts, applyWizardDefaults, changeGiftsOnPage, pickedKeysOnPage, noteOnPage, setNoteOnPage, emailDraftForPage, buildGiftProps, composeSource, fixCountCopy, majorityTier, giftNames, giftSourceLabel, manualRow, parseWizardCsv, wizardCsvTemplate } from "./gift-wizard";
 
 const source = {
   "gift-hero": { headline: "Pick the gift", envelopeIntro: false, kicker: "Happy holidays from Dandy", tagFrom: "From your Dandy team" },
@@ -130,6 +130,28 @@ describe("planRepSave", () => {
   it("rejects a bad email or an empty update", () => {
     expect(planRepSave(rows, { ...form, email: "nope" })).toEqual({ error: "Enter your work email." });
     expect(planRepSave(rows, form)).toEqual({ error: "Add a headshot or some details to save." });
+  });
+  it("saves the photo's shape and framing", () => {
+    const plan = planRepSave(rows, { ...form, photoShape: "landscape", photoFocus: "40% 20%" }) as { updates: Array<{ content: Record<string, unknown> }> };
+    expect(plan.updates[1].content).toMatchObject({ photo: "/old.jpg", photoShape: "landscape", photoFocus: "40% 20%" });
+  });
+});
+
+describe("photoOnPage / setPhotoOnPage", () => {
+  const blocks = [{ type: "gift-hero", props: {} }, { type: "gift-note", props: { repPhotoUrl: "/head.jpg", signature: "Bo", imageUrl: "/x.jpg" } }];
+  it("reads the card photo with default framing", () => {
+    expect(photoOnPage(blocks)).toEqual({ src: "/head.jpg", alt: "Bo", shape: "portrait", focus: "50% 50%" });
+    expect(photoOnPage([{ type: "hero" }])).toBeNull();
+  });
+  it("keeps the headshot when only the framing changes", () => {
+    const out = setPhotoOnPage(blocks, { src: "/head.jpg", shape: "square", focus: "20% 80%" }) as Array<{ props: Record<string, unknown> }>;
+    expect(out[1].props).toMatchObject({ repPhotoUrl: "/head.jpg", imageShape: "square", imageFocus: "20% 80%" });
+    expect(out[0]).toBe(blocks[0]);
+  });
+  it("a new picture replaces the headshot", () => {
+    const out = setPhotoOnPage(blocks, { src: "/family.jpg", shape: "landscape", focus: "50% 30%" }) as Array<{ props: Record<string, unknown> }>;
+    expect(out[1].props).toMatchObject({ repPhotoUrl: "", imageUrl: "/family.jpg", imageShape: "landscape" });
+    expect(setPhotoOnPage([{ type: "hero" }], { src: "", shape: "portrait", focus: "" })).toBeNull();
   });
 });
 

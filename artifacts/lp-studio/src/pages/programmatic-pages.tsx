@@ -74,7 +74,7 @@ interface BulkResult {
  * Variables the server fills from a row's `rep_email` (Sales Reps library).
  * The CSV template asks for rep_email instead, and the row editor hides them.
  */
-const REP_DERIVED_VARS = new Set(["rep_name", "rep_first_name", "rep_title", "rep_photo", "rep_calendar", "rep_phone"]);
+const REP_DERIVED_VARS = new Set(["rep_name", "rep_first_name", "rep_title", "rep_photo", "rep_photo_shape", "rep_photo_focus", "rep_calendar", "rep_phone"]);
 
 /** Spreadsheet columns for a template: its tokens, with rep_* collapsed to rep_email. */
 export function bulkColumnsFor(templateVars: string[], extra: string[] = []): string[] {

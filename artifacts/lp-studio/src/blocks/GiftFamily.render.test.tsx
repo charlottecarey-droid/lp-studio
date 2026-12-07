@@ -282,6 +282,17 @@ describe("Atelier layout — light luxury variant of every gift block", () => {
     expect(html).toContain("The team");
   });
 
+  it("note: the card photo takes the rep's chosen shape and framing in both layouts", () => {
+    for (const layout of ["classic", "atelier"]) {
+      const html = render(BlockGiftNote as never, { ...defaultsFor("gift-note"), layout, imageUrl: "/family.jpg", imageShape: "landscape", imageFocus: "35% 20%" }, true);
+      expect(html).toContain('data-gift-note-photo="landscape"');
+      expect(html).toMatch(/aspect-ratio:4 \/ 3/);
+      expect(html).toContain("object-position:35% 20%");
+    }
+    const plain = render(BlockGiftNote as never, { ...defaultsFor("gift-note"), imageUrl: "/head.jpg" }, true);
+    expect(plain).toMatch(/aspect-ratio:4 \/ 5/);
+  });
+
   it("the store keeps photo + caption per gift and drops details for names no longer listed", () => {
     registerGiftOptions(["A", "B"], { A: { imageUrl: "/a.webp" }, B: { caption: "bee" }, C: { caption: "gone" } });
     expect(getGiftSelection().details).toEqual({ A: { imageUrl: "/a.webp" }, B: { caption: "bee" } });

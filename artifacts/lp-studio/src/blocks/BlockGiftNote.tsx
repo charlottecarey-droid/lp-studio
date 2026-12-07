@@ -11,6 +11,7 @@ import { AtelierGiftNote } from "./gift/AtelierGiftNote";
 import { RepSignoff } from "./gift/RepSignoff";
 import { useGiftNoteStore, useRegisterGiftNote, notePhotoOf } from "./gift/note-store";
 import type { GiftLayout } from "./gift/atelier-theme";
+import { photoFrameStyle, photoImgStyle, photoPrintMaxWidth, type PhotoShape } from "./gift/photo-frame";
 
 /* ----------------------------------------------------------------------------
  * Gift Note — type "gift-note"
@@ -43,6 +44,10 @@ export interface GiftNoteBlockProps {
   calendarText?: string;
   imageUrl?: string;
   imageAlt?: string;
+  /** Shape of the card photo: portrait (default), square or landscape. */
+  imageShape?: PhotoShape;
+  /** What stays in view inside the frame, as CSS object-position "x% y%". */
+  imageFocus?: string;
   linkText?: string;
   linkUrl?: string;
   snow?: number;
@@ -73,6 +78,8 @@ export const GIFT_NOTE_DEFAULT_PROPS: GiftNoteBlockProps = {
   calendarText: "Grab time on my calendar",
   imageUrl: "",
   imageAlt: "",
+  imageShape: "portrait",
+  imageFocus: "50% 50%",
   linkText: "",
   linkUrl: "",
   snow: 14,
@@ -93,10 +100,10 @@ export function BlockGiftNote(p: Props) {
   // copy stays editable next to the token.
   const own = ownNoteOf(p.props.personalNote);
   const props: GiftNoteBlockProps = isEditor ? p.props : { ...p.props, body: own ? "" : p.props.body, personalNote: own };
-  const { kicker, headline, greeting, body, personalNote, signoff, signature, repTitle, repPhotoUrl, imageUrl, imageAlt, calendarUrl, calendarText } = props;
+  const { kicker, headline, greeting, body, personalNote, signoff, signature, repTitle, repPhotoUrl, imageUrl, imageAlt, imageShape, imageFocus, calendarUrl, calendarText } = props;
   // The envelope's card reads the same big photo the note shows.
   const photo = notePhotoOf({ repPhotoUrl, imageUrl, imageAlt, signature });
-  useRegisterGiftNote({ kicker, headline, greeting, body, personalNote, signoff, signature, repTitle, imageUrl: photo.src, imageAlt: photo.alt, calendarUrl, calendarText });
+  useRegisterGiftNote({ kicker, headline, greeting, body, personalNote, signoff, signature, repTitle, imageUrl: photo.src, imageAlt: photo.alt, imageShape, imageFocus, calendarUrl, calendarText });
   const { envelopeActive } = useGiftNoteStore();
   // When the hero opens on an envelope, the card that slides out IS this
   // note — hide it on the live page so the letter doesn't appear twice.
@@ -116,6 +123,7 @@ function ClassicGiftNote({ props, brand, onCtaClick, onFieldChange }: Props) {
   // Replacing the big photo in the builder replaces the headshot it was showing.
   const setPhoto = onFieldChange ? (v: string) => onFieldChange({ ...props, imageUrl: v, repPhotoUrl: "" }) : undefined;
   const setPhotoAlt = onFieldChange ? (v: string) => onFieldChange({ ...props, imageAlt: v }) : undefined;
+  const setPhotoFocus = onFieldChange ? (v: string) => onFieldChange({ ...props, imageFocus: v }) : undefined;
 
   const field = (key: keyof GiftNoteBlockProps) =>
     onFieldChange ? (v: string) => onFieldChange({ ...props, [key]: v as GiftNoteBlockProps[typeof key] }) : undefined;
@@ -196,10 +204,10 @@ function ClassicGiftNote({ props, brand, onCtaClick, onFieldChange }: Props) {
             </div>
             {(hasImage || isEditor) && (
               <div className="lg:col-span-5">
-                <div className="relative mx-auto w-full max-w-[300px] rotate-[3deg] rounded-md bg-white p-3 pb-8" style={{ boxShadow: "0 24px 40px -24px rgba(0,0,0,0.6), 0 0 0 1px rgba(0,0,0,0.05)" }}>
-                  <div className="overflow-hidden rounded-sm" style={{ aspectRatio: "4 / 5", background: pal.creamLine }}>
+                <div className="relative mx-auto w-full rotate-[3deg] rounded-md bg-white p-3 pb-8" style={{ maxWidth: photoPrintMaxWidth(props.imageShape, 300), boxShadow: "0 24px 40px -24px rgba(0,0,0,0.6), 0 0 0 1px rgba(0,0,0,0.05)" }}>
+                  <div className="overflow-hidden rounded-sm" style={{ ...photoFrameStyle(props.imageShape), background: pal.creamLine }} data-gift-note-photo={props.imageShape ?? "portrait"}>
                     {hasImage || isEditor ? (
-                      <InlineImage src={photo.src} alt={photo.alt} className="h-full w-full object-cover" wrapperClassName="block h-full w-full" onUpdate={setPhoto} onAltUpdate={setPhotoAlt} loading="lazy" />
+                      <InlineImage src={photo.src} alt={photo.alt} className="h-full w-full object-cover" style={photoImgStyle(props.imageFocus)} wrapperClassName="block h-full w-full" onUpdate={setPhoto} onAltUpdate={setPhotoAlt} focalPoint={props.imageFocus} onFocalUpdate={setPhotoFocus} loading="lazy" />
                     ) : null}
                   </div>
                   <span aria-hidden="true" className="absolute -top-2 left-1/2 h-5 w-16 -translate-x-1/2 rotate-[-2deg] rounded-sm" style={{ background: pal.goldSoft, border: `1px solid ${pal.gold}` }} />

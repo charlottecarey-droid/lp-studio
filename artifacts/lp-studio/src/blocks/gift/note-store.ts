@@ -21,6 +21,8 @@ export interface GiftNoteContent {
   /** The note's big picture: the rep's headshot when there is one (see notePhotoOf). */
   imageUrl?: string;
   imageAlt?: string;
+  imageShape?: string;
+  imageFocus?: string;
   calendarUrl?: string;
   calendarText?: string;
 }

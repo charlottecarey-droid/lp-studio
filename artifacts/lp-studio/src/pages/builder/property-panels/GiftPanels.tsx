@@ -15,6 +15,9 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ImagePicker } from "@/components/ImagePicker";
+import { PhotoFramer } from "@/components/PhotoFramer";
+import { notePhotoOf } from "@/blocks/gift/note-store";
+import { normalizeFocus, photoShapeOf } from "@/blocks/gift/photo-frame";
 import { BlockRefreshButton } from "@/components/BlockRefreshButton";
 import { ColorField } from "./BlockSettingsPanel";
 import { Field, ItemHeader, PanelSection, moveItem } from "./glow/GlowPanelKit";
@@ -29,7 +32,7 @@ const API_BASE = "/api";
 export interface TeamMember {
   id: number;
   name: string;
-  content?: { name?: string; role?: string; email?: string; photo?: string; chilipiperUrl?: string; calendlyUrl?: string };
+  content?: { name?: string; role?: string; email?: string; photo?: string; photoShape?: string; photoFocus?: string; chilipiperUrl?: string; calendlyUrl?: string };
 }
 
 /**
@@ -497,6 +500,7 @@ export function GiftNotePanel({ props, onChange, onApplyLayoutToAll }: { props: 
             signature: m.content?.name || m.name,
             repTitle: m.content?.role || "",
             repPhotoUrl: m.content?.photo || "",
+            ...(m.content?.photo ? { imageShape: photoShapeOf(m.content.photoShape), imageFocus: normalizeFocus(m.content.photoFocus) } : {}),
             calendarUrl: teamMemberCalendar(m) || props.calendarUrl || "",
           })}
         />
@@ -529,6 +533,9 @@ export function GiftNotePanel({ props, onChange, onApplyLayoutToAll }: { props: 
       <PanelSection title="Photo (optional)">
         <Field label="Card photo (used when there is no headshot)"><ImagePicker value={props.imageUrl ?? ""} onChange={(v) => update({ imageUrl: v })} placeholder="Upload or paste image URL" /></Field>
         <Field label="Alt text"><Input value={props.imageAlt ?? ""} onChange={(e) => update({ imageAlt: e.target.value })} className="h-8 text-xs" /></Field>
+        <Field label="Shape and framing">
+          <PhotoFramer src={notePhotoOf(props).src} shape={props.imageShape} focus={props.imageFocus} onShape={(v) => update({ imageShape: v })} onFocus={(v) => update({ imageFocus: v })} />
+        </Field>
       </PanelSection>
       <PanelSection title="Link under the card (optional)">
         <div className="grid grid-cols-2 gap-2">

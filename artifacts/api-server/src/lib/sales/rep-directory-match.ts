@@ -20,12 +20,25 @@ export interface RepProfile {
   email: string;
   phone: string;
   photo: string;
+  /** How the photo is cut on the gift card ("portrait" | "square" | "landscape") and what stays in view ("x% y%"). */
+  photoShape: string;
+  photoFocus: string;
   calendar: string;
 }
 
 export type RepDirectory = Map<string, RepProfile>;
 
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
+
+const photoShapeOf = (v: unknown): "portrait" | "square" | "landscape" => (v === "square" || v === "landscape" ? v : "portrait");
+
+/** "x% y%" with both clamped to 0–100; the centre when unreadable. */
+function normalizeFocus(v: unknown): string {
+  const m = typeof v === "string" ? v.match(/(-?\d+(?:\.\d+)?)\s*%\s+(-?\d+(?:\.\d+)?)\s*%/) : null;
+  if (!m) return "50% 50%";
+  const c = (n: number) => Math.round(Math.max(0, Math.min(100, n)));
+  return `${c(Number(m[1]))}% ${c(Number(m[2]))}%`;
+}
 
 export function buildRepDirectory(contents: Array<Record<string, unknown>>): RepDirectory {
   const dir: RepDirectory = new Map();
@@ -39,13 +52,25 @@ export function buildRepDirectory(contents: Array<Record<string, unknown>>): Rep
       email,
       phone: str(c.phone),
       photo: str(c.photo),
+      photoShape: str(c.photoShape),
+      photoFocus: str(c.photoFocus),
       calendar: str(c.chilipiperUrl) || str(c.calendlyUrl),
     };
     const prev = dir.get(email);
     if (!prev) { dir.set(email, next); continue; }
     const merged = { ...prev };
     for (const k of Object.keys(next) as Array<keyof RepProfile>) {
+      if (k === "photoShape" || k === "photoFocus") continue;
       if (!merged[k] && next[k]) merged[k] = next[k];
+    }
+    // Framing belongs to the photo it was set for: when this record's photo
+    // won, its framing comes too; the same photo on both fills any blanks.
+    if (!prev.photo && next.photo) {
+      merged.photoShape = next.photoShape;
+      merged.photoFocus = next.photoFocus;
+    } else if (prev.photo && prev.photo === next.photo) {
+      merged.photoShape = prev.photoShape || next.photoShape;
+      merged.photoFocus = prev.photoFocus || next.photoFocus;
     }
     dir.set(email, merged);
   }
@@ -53,7 +78,7 @@ export function buildRepDirectory(contents: Array<Record<string, unknown>>): Rep
 }
 
 /** Variable names the gift templates read. */
-export const REP_VARIABLES = ["rep_name", "rep_first_name", "rep_title", "rep_photo", "rep_calendar", "rep_phone"] as const;
+export const REP_VARIABLES = ["rep_name", "rep_first_name", "rep_title", "rep_photo", "rep_photo_shape", "rep_photo_focus", "rep_calendar", "rep_phone"] as const;
 
 /**
  * Fill a row's rep_* variables from its `rep_email`. Values the row already
@@ -70,6 +95,8 @@ export function fillRepVariables(variables: Record<string, string>, dir: RepDire
     rep_first_name: rep.firstName,
     rep_title: rep.title,
     rep_photo: rep.photo,
+    rep_photo_shape: rep.photo ? rep.photoShape : "",
+    rep_photo_focus: rep.photo ? rep.photoFocus : "",
     rep_calendar: rep.calendar,
     rep_phone: rep.phone,
   };
@@ -134,6 +161,11 @@ export function applyRepToBlocks(blocks: unknown[], vars: Record<string, string>
           repPhotoUrl: "",
           imageUrl: str(vars.rep_photo) || block.props.imageUrl,
           imageAlt: str(vars.rep_photo) ? str(vars.rep_name) : block.props.imageAlt,
+          // The rep's chosen framing travels with their photo (a wide family
+          // photo needs a landscape print); no photo keeps the template's.
+          ...(str(vars.rep_photo)
+            ? { imageShape: photoShapeOf(vars.rep_photo_shape), imageFocus: normalizeFocus(vars.rep_photo_focus) }
+            : {}),
           calendarUrl: str(vars.rep_calendar),
         },
       };

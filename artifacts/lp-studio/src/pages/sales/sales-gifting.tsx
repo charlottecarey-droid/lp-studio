@@ -20,6 +20,8 @@ import { ImagePicker } from "@/components/ImagePicker";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { sendPageEmail, useGoogleMail } from "@/lib/google-mail";
 import { mergeTeamMembers, teamMemberCalendar, type TeamMember } from "@/pages/builder/property-panels/GiftPanels";
+import { PhotoFramer } from "@/components/PhotoFramer";
+import { photoFrameStyle, photoImgStyle } from "@/blocks/gift/photo-frame";
 import {
   GIFT_TIERS, MAX_PICKED_GIFTS, planRepSave, WIZARD_COLUMNS, allGifts, applyWizardDefaults, buildGiftProps, buildLinksCsv, giftEmailTemplate, fillFirstName, FIRST_NAME_TOKEN, composeSource, manualRow, majorityTier,
   parseWizardCsv, wizardCsvTemplate,
@@ -130,6 +132,8 @@ export default function SalesGifting() {
     setMine({
       name: cur?.name ?? user?.name ?? "", role: cur?.content?.role ?? "", email: (cur?.content?.email ?? user?.email ?? "").trim(),
       phone: (cur?.content as { phone?: string } | undefined)?.phone ?? "", calendar: cur ? teamMemberCalendar(cur) : "", photo: cur?.content?.photo ?? "",
+      photoShape: String((cur?.content as { photoShape?: string } | undefined)?.photoShape ?? ""),
+      photoFocus: String((cur?.content as { photoFocus?: string } | undefined)?.photoFocus ?? ""),
     });
     setMineMsg(null); setShowMine(true);
   };
@@ -650,8 +654,8 @@ export default function SalesGifting() {
             {rep && (
               <div className="flex items-center gap-5 rounded-2xl border p-4">
                 <div className="w-28 shrink-0 rotate-[-2deg] rounded-md bg-white p-1.5 pb-4 shadow-md ring-1 ring-black/5">
-                  <div className="aspect-[4/5] overflow-hidden rounded-sm bg-muted">
-                    {rep.content?.photo ? <img src={rep.content.photo} alt="" className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center px-2 text-center text-[10px] text-muted-foreground">No headshot yet</div>}
+                  <div className="overflow-hidden rounded-sm bg-muted" style={photoFrameStyle((rep.content as { photoShape?: string } | undefined)?.photoShape)}>
+                    {rep.content?.photo ? <img src={rep.content.photo} alt="" className="h-full w-full object-cover" style={photoImgStyle((rep.content as { photoFocus?: string } | undefined)?.photoFocus)} /> : <div className="flex h-full items-center justify-center px-2 text-center text-[10px] text-muted-foreground">No headshot yet</div>}
                   </div>
                 </div>
                 <div className="min-w-0 text-sm">
@@ -671,8 +675,15 @@ export default function SalesGifting() {
                 <div className="text-sm font-medium">Your details (saved to Sales Reps)</div>
                 <div>
                   <label className="text-xs font-medium">Headshot</label>
-                  <ImagePicker value={mine.photo} onChange={(v) => setMine({ ...mine, photo: v })} placeholder="Upload your headshot" allowAiGenerate={false} previewClassName="w-20 h-20 object-cover rounded-full" libraryTag="team-photo" />
+                  <ImagePicker value={mine.photo} onChange={(v) => setMine({ ...mine, photo: v, photoFocus: v !== mine.photo ? "50% 50%" : mine.photoFocus })} placeholder="Upload your headshot or a family photo" allowAiGenerate={false} previewClassName="w-20 h-20 object-cover rounded-full" libraryTag="team-photo" />
                 </div>
+                {mine.photo && (
+                  <div>
+                    <label className="text-xs font-medium">How it sits on the card</label>
+                    <p className="mb-2 text-xs text-muted-foreground">Pick a shape, then drag the photo so everyone's in the frame. Landscape suits a family or group photo.</p>
+                    <PhotoFramer src={mine.photo} shape={mine.photoShape} focus={mine.photoFocus} onShape={(v) => setMine({ ...mine, photoShape: v })} onFocus={(v) => setMine({ ...mine, photoFocus: v })} previewWidth={260} />
+                  </div>
+                )}
                 <div className="grid gap-3 sm:grid-cols-2">
                   {([["name", "Name"], ["role", "Title"], ["email", "Work email"], ["phone", "Phone"]] as const).map(([k, label]) => (
                     <div key={k}><label className="text-xs font-medium">{label}</label><Input className="mt-1" value={mine[k]} onChange={(e) => setMine({ ...mine, [k]: e.target.value })} /></div>
