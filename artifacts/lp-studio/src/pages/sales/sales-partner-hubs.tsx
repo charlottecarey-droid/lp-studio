@@ -48,7 +48,7 @@ async function json<T>(url: string, init?: RequestInit): Promise<{ ok: boolean; 
 async function openAsMe(pageId: number) {
   const r = await json<{ url?: string }>(`/api/lp/partner-rooms/${pageId}/my-link`);
   if (r.ok && r.data.url) window.open(r.data.url, "_blank", "noopener");
-  else toast({ title: "Couldn't open the hub", description: r.data.error ?? "Try again in a moment.", variant: "destructive" });
+  else toast({ title: "Couldn't open the workspace", description: r.data.error ?? "Try again in a moment.", variant: "destructive" });
 }
 
 async function copyLink(url: string) {
@@ -116,18 +116,18 @@ function NewHubDialog({ open, onClose, onOpenHub }: { open: boolean; onClose: ()
     const r = await json<{ pageId?: number; existed?: boolean }>("/api/lp/partner-rooms", { method: "POST", body: JSON.stringify({ accountId: a.id }) });
     setCreating(null);
     if (r.ok && r.data.pageId) onOpenHub(r.data.pageId, !r.data.existed);
-    else setError(r.data.error ?? "Couldn't create the hub. Try again.");
+    else setError(r.data.error ?? "Couldn't create the workspace. Try again.");
   };
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !creating && onClose()}>
       <DialogContent className="max-w-lg" data-new-hub>
         <DialogHeader>
-          <DialogTitle>New Partner Hub</DialogTitle>
-          <DialogDescription>Pick the account. The hub starts as a draft with the customer's team, practices and standard files already filled in from what we know.</DialogDescription>
+          <DialogTitle>New Partner Workspace</DialogTitle>
+          <DialogDescription>Pick the account. The workspace starts as a draft with the customer's team, practices and standard files already filled in from what we know.</DialogDescription>
         </DialogHeader>
         {creating ? (
           <div className="space-y-2 py-6 text-center" role="status">
-            <p className="text-sm font-medium">Creating the hub for {creating.name}…</p>
+            <p className="text-sm font-medium">Creating the workspace for {creating.name}…</p>
             <p className="text-sm text-muted-foreground">Filling in the team, practices and launch files. This can take a minute.</p>
           </div>
         ) : (
@@ -145,7 +145,7 @@ function NewHubDialog({ open, onClose, onOpenHub }: { open: boolean; onClose: ()
                     <span className="block truncate text-xs text-muted-foreground">{[a.owner, a.locations ? `${a.locations} locations` : ""].filter(Boolean).join(" · ") || "No owner listed"}</span>
                   </span>
                   {a.hubPageId ? (
-                    <Button size="sm" variant="outline" onClick={() => onOpenHub(a.hubPageId as number, false)}>Open hub</Button>
+                    <Button size="sm" variant="outline" onClick={() => onOpenHub(a.hubPageId as number, false)}>Open workspace</Button>
                   ) : (
                     <Button size="sm" variant="brand" onClick={() => create(a)} data-new-hub-create={a.id}>Create</Button>
                   )}
@@ -180,7 +180,7 @@ function HubPage({ pageId, tab }: { pageId: number; tab: RoomPanelTab }) {
       if (r.ok) return r.data;
       // Gone (or someone else's) is an answer; anything else is a failure worth trying again.
       if (r.status === 404) return null;
-      throw new Error(r.data.error ?? "Could not load the hub");
+      throw new Error(r.data.error ?? "Could not load the workspace");
     },
   });
   // Short tabs have no scrollbar and long ones do: keep its space so the page doesn't shift sideways between them.
@@ -197,29 +197,29 @@ function HubPage({ pageId, tab }: { pageId: number; tab: RoomPanelTab }) {
   const [publishing, setPublishing] = useState(false);
   /** Publish the hub (or take it offline) from here, by the same rules as publishing any page. */
   const setLive = async (publish: boolean) => {
-    if (!publish && !window.confirm("Unpublish this hub? The customer’s link stops working until you publish it again.")) return;
+    if (!publish && !window.confirm("Unpublish this workspace? The customer’s link stops working until you publish it again.")) return;
     setPublishing(true);
     const r = await json<{ code?: string }>(`/api/lp/partner-rooms/${pageId}/publish`, { method: "POST", body: JSON.stringify({ publish }) });
     setPublishing(false);
-    if (!r.ok) return void toast({ title: publish ? "Couldn't publish the hub" : "Couldn't unpublish the hub", description: r.data.code === "fact_flags_pending" ? "Some facts on the page need a review first. Open Edit content to check them." : r.data.error, variant: "destructive" });
-    toast({ title: publish ? "The hub is live" : "The hub is a draft again", description: publish ? "Copy the link, or invite the customer's team under Invites." : undefined });
+    if (!r.ok) return void toast({ title: publish ? "Couldn't publish the workspace" : "Couldn't unpublish the workspace", description: r.data.code === "fact_flags_pending" ? "Some facts on the page need a review first. Open Edit content to check them." : r.data.error, variant: "destructive" });
+    toast({ title: publish ? "The workspace is live" : "The workspace is a draft again", description: publish ? "Copy the link, or invite the customer's team under Invites." : undefined });
     await Promise.all([refetch(), qc.invalidateQueries({ queryKey: ["partner-hubs"] }), qc.invalidateQueries({ queryKey: ["page-room", pageId] })]);
   };
   // Several hubs open at once are told apart by their browser tabs.
   useEffect(() => {
     if (!data?.name) return;
     const before = document.title;
-    document.title = `${data.name} · Partner Hub`;
+    document.title = `${data.name} · Partner Workspace`;
     return () => {
       document.title = before;
     };
   }, [data?.name]);
   const [, navigate] = useLocation();
   const archive = async () => {
-    if (!window.confirm(`Archive the ${data?.name ?? "hub"} hub? It leaves your list, the customer’s link stops working and its weekly digest stops. Nothing is deleted, and you can bring it back from Archived.`)) return;
+    if (!window.confirm(`Archive the ${data?.name ?? "hub"} workspace? It leaves your list, the customer’s link stops working and its weekly digest stops. Nothing is deleted, and you can bring it back from Archived.`)) return;
     const r = await json(`/api/lp/partner-rooms/${pageId}/archive`, { method: "POST", body: JSON.stringify({ archived: true }) });
-    if (!r.ok) return void toast({ title: "Couldn't archive the hub", description: r.data.error, variant: "destructive" });
-    toast({ title: "Hub archived", description: "Bring it back any time from Archived on the Partnerships list." });
+    if (!r.ok) return void toast({ title: "Couldn't archive the workspace", description: r.data.error, variant: "destructive" });
+    toast({ title: "Workspace archived", description: "Bring it back any time from Archived on the Partnerships list." });
     navigate("/sales/partnerships");
   };
   const live = data?.status === "live";
@@ -236,13 +236,13 @@ function HubPage({ pageId, tab }: { pageId: number; tab: RoomPanelTab }) {
       </Link>
       {isError ? (
         <div className="rounded-md border border-dashed px-4 py-10 text-center" role="alert">
-          <p className="text-sm font-medium">Couldn’t load this hub</p>
+          <p className="text-sm font-medium">Couldn’t load this workspace</p>
           <p className="mt-1 text-sm text-muted-foreground">Something went wrong on the way. Your work is safe.</p>
           <Button size="sm" variant="outline" className="mt-3" onClick={() => void refetch()}>Try again</Button>
         </div>
       ) : !isLoading && !data ? (
         <div className="rounded-md border border-dashed px-4 py-10 text-center">
-          <p className="text-sm font-medium">This hub isn’t here</p>
+          <p className="text-sm font-medium">This workspace isn’t here</p>
           <p className="mt-1 text-sm text-muted-foreground">It may have been deleted, or it belongs to another workspace.</p>
         </div>
       ) : (
@@ -325,7 +325,7 @@ function OpenHubMenu({ pageId, strong = false }: { pageId: number; /** The page'
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button size="sm" variant={strong ? "brand" : "outline"} className="gap-1.5" data-hub-open-menu>
-          <ExternalLink className="h-3.5 w-3.5" /> {strong ? "Open hub" : "Preview hub"} <ChevronDown className="h-3.5 w-3.5 opacity-70" />
+          <ExternalLink className="h-3.5 w-3.5" /> {strong ? "Open workspace" : "Preview workspace"} <ChevronDown className="h-3.5 w-3.5 opacity-70" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-72">
@@ -346,7 +346,7 @@ function OpenHubMenu({ pageId, strong = false }: { pageId: number; /** The page'
 async function openHub(pageId: number, asCustomer: boolean) {
   const r = await json<{ url?: string }>(`/api/lp/partner-rooms/${pageId}/my-link${asCustomer ? "?as=customer" : ""}`);
   if (r.ok && r.data.url) window.open(r.data.url, "_blank", "noopener");
-  else toast({ title: "Couldn't open the hub", description: r.data.error ?? "Try again in a moment.", variant: "destructive" });
+  else toast({ title: "Couldn't open the workspace", description: r.data.error ?? "Try again in a moment.", variant: "destructive" });
 }
 
 const HUB_TABS: RoomPanelTab[] = ["performance", "plays", "goals", "activity", "kit", "practices", "calendar", "settings"];
@@ -399,10 +399,10 @@ export default function SalesPartnerHubs() {
   const inbox = useMemo(() => (effectiveScope === "archived" ? [] : hubs.filter((h) => h.mine && h.waitingOnUs > 0 && !h.test).sort((a, b) => b.waitingOnUs - a.waitingOnUs)), [hubs, effectiveScope]);
 
   const setArchived = async (h: HubRow, archived: boolean) => {
-    if (archived && !window.confirm(`Archive the ${h.name} hub? It leaves this list, the customer’s link stops working and its weekly digest stops. Nothing is deleted, and you can bring it back from Archived.`)) return;
+    if (archived && !window.confirm(`Archive the ${h.name} workspace? It leaves this list, the customer’s link stops working and its weekly digest stops. Nothing is deleted, and you can bring it back from Archived.`)) return;
     const r = await json(`/api/lp/partner-rooms/${h.pageId}/archive`, { method: "POST", body: JSON.stringify({ archived }) });
-    if (!r.ok) return void toast({ title: archived ? "Couldn't archive the hub" : "Couldn't bring the hub back", description: r.data.error, variant: "destructive" });
-    toast({ title: archived ? "Hub archived" : "Hub is back on your list", description: archived ? undefined : "It's a draft: publish it when you're ready." });
+    if (!r.ok) return void toast({ title: archived ? "Couldn't archive the workspace" : "Couldn't bring the workspace back", description: r.data.error, variant: "destructive" });
+    toast({ title: archived ? "Workspace archived" : "Workspace is back on your list", description: archived ? undefined : "It's a draft: publish it when you're ready." });
     await qc.invalidateQueries({ queryKey: ["partner-hubs"] });
   };
 
@@ -428,7 +428,7 @@ export default function SalesPartnerHubs() {
           description="The shared workspace each partner gets: their plan, marketing, practices and requests in one place."
           actions={
             <Button variant="brand" className="gap-1.5" onClick={() => setCreating(true)} data-hub-new>
-              <Plus className="h-4 w-4" /> New hub
+              <Plus className="h-4 w-4" /> New workspace
             </Button>
           }
         />
@@ -436,13 +436,13 @@ export default function SalesPartnerHubs() {
         {isLoading ? (
           <Skeleton className="h-64 w-full" />
         ) : isError ? (
-          <p role="alert" className="text-sm text-destructive">Couldn't load your hubs. Refresh to try again.</p>
+          <p role="alert" className="text-sm text-destructive">Couldn't load your workspaces. Refresh to try again.</p>
         ) : hubs.length === 0 ? (
           <div className="rounded-lg border border-dashed px-6 py-14 text-center">
-            <p className="text-base font-medium">No hubs yet</p>
+            <p className="text-base font-medium">No workspaces yet</p>
             <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">Make one for an account and it arrives as a draft with the customer's team, practices and standard files filled in.</p>
             <Button variant="brand" className="mt-4 gap-1.5" onClick={() => setCreating(true)}>
-              <Plus className="h-4 w-4" /> New hub
+              <Plus className="h-4 w-4" /> New workspace
             </Button>
           </div>
         ) : (
@@ -472,7 +472,7 @@ export default function SalesPartnerHubs() {
             )}
 
             <div className="flex flex-wrap items-center gap-3">
-              <div className="inline-flex rounded-md border p-0.5 text-sm" role="tablist" aria-label="Which hubs">
+              <div className="inline-flex rounded-md border p-0.5 text-sm" role="tablist" aria-label="Which workspaces">
                 {(["mine", "all", ...(archivedCount > 0 || scope === "archived" ? (["archived"] as const) : [])] as const).map((s) => (
                   <button
                     key={s}
@@ -484,13 +484,13 @@ export default function SalesPartnerHubs() {
                     className={`rounded px-3 py-1 disabled:opacity-40 ${effectiveScope === s ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}
                     data-hub-scope={s}
                   >
-                    {s === "mine" ? "My hubs" : s === "all" ? "All hubs" : `Archived${archivedCount ? ` (${archivedCount})` : ""}`}
+                    {s === "mine" ? "My workspaces" : s === "all" ? "All workspaces" : `Archived${archivedCount ? ` (${archivedCount})` : ""}`}
                   </button>
                 ))}
               </div>
               <div className="relative w-full max-w-xs">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search hubs" className="pl-9" aria-label="Search hubs" />
+                <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search workspaces" className="pl-9" aria-label="Search workspaces" />
               </div>
               {(flaggedCount > 0 || onlyFlagged) && (
                 <button type="button" onClick={() => setOnlyFlagged((v) => !v)} aria-pressed={onlyFlagged} className={`rounded-full border px-3 py-1 text-sm ${onlyFlagged ? "border-foreground bg-foreground font-medium text-background" : "text-muted-foreground hover:text-foreground"}`} data-hub-flagged-filter>
@@ -569,10 +569,10 @@ export default function SalesPartnerHubs() {
                       </td>
                       <td className="px-3 py-2">
                         <span className="flex justify-end gap-0.5">
-                          <IconButton label={h.status === "live" ? "Open the hub as me" : "Publish the hub to open it"} disabled={h.status !== "live"} onClick={() => openAsMe(h.pageId)} data-hub-open={String(h.pageId)}>
+                          <IconButton label={h.status === "live" ? "Open the workspace as me" : "Publish the workspace to open it"} disabled={h.status !== "live"} onClick={() => openAsMe(h.pageId)} data-hub-open={String(h.pageId)}>
                             <ExternalLink className="h-4 w-4" />
                           </IconButton>
-                          <IconButton label={h.url ? "Copy the customer's link" : "Publish the hub to get its link"} disabled={!h.url} onClick={() => copyLink(h.url)}>
+                          <IconButton label={h.url ? "Copy the customer's link" : "Publish the workspace to get its link"} disabled={!h.url} onClick={() => copyLink(h.url)}>
                             <Copy className="h-4 w-4" />
                           </IconButton>
                           {/* The two things done from the list stay as buttons; the rest sit behind one menu. */}
@@ -586,9 +586,9 @@ export default function SalesPartnerHubs() {
                               <DropdownMenuItem onSelect={() => open(h.pageId, "settings")} data-hub-settings={String(h.pageId)}><Settings className="mr-2 h-4 w-4" /> Settings</DropdownMenuItem>
                               <DropdownMenuItem onSelect={() => window.open(`/builder/${h.pageId}`, "_blank", "noopener")}><Pencil className="mr-2 h-4 w-4" /> Edit content</DropdownMenuItem>
                               {h.archived ? (
-                                <DropdownMenuItem onSelect={() => void setArchived(h, false)} data-hub-restore={String(h.pageId)}><ArchiveRestore className="mr-2 h-4 w-4" /> Bring this hub back</DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => void setArchived(h, false)} data-hub-restore={String(h.pageId)}><ArchiveRestore className="mr-2 h-4 w-4" /> Bring this workspace back</DropdownMenuItem>
                               ) : (
-                                <DropdownMenuItem onSelect={() => void setArchived(h, true)} data-hub-archive={String(h.pageId)}><Archive className="mr-2 h-4 w-4" /> Archive this hub…</DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => void setArchived(h, true)} data-hub-archive={String(h.pageId)}><Archive className="mr-2 h-4 w-4" /> Archive this workspace…</DropdownMenuItem>
                               )}
                             </DropdownMenuContent>
                           </DropdownMenu>
@@ -599,7 +599,7 @@ export default function SalesPartnerHubs() {
                   })}
                   {rows.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="px-4 py-10 text-center text-sm text-muted-foreground">{q ? `No hubs match "${q}".` : effectiveScope === "archived" ? "No archived hubs." : "No hubs here."}</td>
+                      <td colSpan={6} className="px-4 py-10 text-center text-sm text-muted-foreground">{q ? `No workspaces match "${q}".` : effectiveScope === "archived" ? "No archived workspaces." : "No workspaces here."}</td>
                     </tr>
                   )}
                 </tbody>
@@ -615,7 +615,7 @@ export default function SalesPartnerHubs() {
         onOpenHub={(pageId, created) => {
           setCreating(false);
           void qc.invalidateQueries({ queryKey: ["partner-hubs"] });
-          if (created) toast({ title: "Hub created", description: "It's a draft. The checklist shows what's left." });
+          if (created) toast({ title: "Workspace created", description: "It's a draft. The checklist shows what's left." });
           open(pageId, created ? "kit" : hubLandingTab(hubs.find((h) => h.pageId === pageId) ?? {}));
         }}
       />

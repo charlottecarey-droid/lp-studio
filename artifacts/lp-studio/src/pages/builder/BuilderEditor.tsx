@@ -1229,7 +1229,7 @@ function CustomCssPanel({ value, onChange }: { value: string; onChange: (v: stri
   );
 }
 
-/** The editor, with the open page's id on hand for blocks that show the page's live data while it is edited (the Partner Hub's scorecard). */
+/** The editor, with the open page's id on hand for blocks that show the page's live data while it is edited (the Partner Workspace's scorecard). */
 export default function BuilderEditor() {
   const [, params] = useRoute("/builder/:pageId");
   const id = parseInt(params?.pageId ?? "", 10);

@@ -3,12 +3,12 @@ import { parseRoomCover, roomCoverInfo, setRoomCover } from "./partnerRoom";
 
 const blocks = [
   { id: "a", type: "hero", props: { title: "x" } },
-  { id: "w", type: "room-workspace", props: { partnerName: "MB2 Dental", eyebrow: "Partner Hub", planGroups: [{ title: "P", rows: [] }] } },
+  { id: "w", type: "room-workspace", props: { partnerName: "MB2 Dental", eyebrow: "Partner Workspace", planGroups: [{ title: "P", rows: [] }] } },
 ];
 
-describe("partner hub cover, edited from the pop-up", () => {
+describe("partner workspace cover, edited from the pop-up", () => {
   it("reads the stored cover with the default style", () => {
-    expect(roomCoverInfo(blocks)).toEqual({ headline: "", eyebrow: "Partner Hub", coverStyle: "fade", coverPhotoScrolls: false });
+    expect(roomCoverInfo(blocks)).toEqual({ headline: "", eyebrow: "Partner Workspace", coverStyle: "fade", coverPhotoScrolls: false });
     expect(roomCoverInfo([{ id: "a", type: "hero", props: {} }])).toBeNull();
   });
   it("cleans what was typed and refuses text that is too long", () => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_EMAIL_SHELL, expandEmailVars, renderEmail } from "./emailRender";
 import { readableOn, roomActionEmailBody } from "./partnerRoomEmail";
 
-describe("Partner Hub emails in the workspace's shell", () => {
+describe("Partner Workspace emails in the workspace's shell", () => {
   it("picks button text that reads on the brand colour", () => {
     expect(readableOn("#003A30")).toBe("#FFFFFF");
     expect(readableOn("#C7E738")).toBe("#14161A");
@@ -11,7 +11,7 @@ describe("Partner Hub emails in the workspace's shell", () => {
   });
 
   it("carries the headline, the link and the notes, escaped, with the brand colour on the button", () => {
-    const body = roomActionEmailBody({ headline: "You're invited to <MB2>", bodyHtml: "Hi <strong>Dana</strong>", ctaLabel: "Open the Partner Hub", ctaUrl: "https://partners.example.com/mb2?rt=a&b=1", buttonColor: "#003A30", expiryNote: "Works for 90 days.", footerNote: "You were invited." });
+    const body = roomActionEmailBody({ headline: "You're invited to <MB2>", bodyHtml: "Hi <strong>Dana</strong>", ctaLabel: "Open the Partner Workspace", ctaUrl: "https://partners.example.com/mb2?rt=a&b=1", buttonColor: "#003A30", expiryNote: "Works for 90 days.", footerNote: "You were invited." });
     expect(body).toContain("You&#39;re invited to &lt;MB2&gt;");
     expect(body).toContain("Hi <strong>Dana</strong>");
     expect(body).toContain('href="https://partners.example.com/mb2?rt=a&amp;b=1"');

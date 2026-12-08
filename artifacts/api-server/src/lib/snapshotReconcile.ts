@@ -71,7 +71,7 @@ interface PageRow {
   id: number;
   tenantId: number;
   slug: string;
-  /** An app-like page (a Partner Hub): also re-baked when the live app build changes. */
+  /** An app-like page (a Partner Workspace): also re-baked when the live app build changes. */
   isApp: boolean;
 }
 

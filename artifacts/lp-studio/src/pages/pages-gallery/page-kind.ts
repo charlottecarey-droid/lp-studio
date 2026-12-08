@@ -1,5 +1,5 @@
 /**
- * What a page is, from its blocks: a customer Partner Hub, a practice sign-up
+ * What a page is, from its blocks: a customer Partner Workspace, a practice sign-up
  * microsite, or an ordinary page. Hubs and microsites are made per account
  * (dozens at a time), so the Pages list keeps them on their own tabs instead of
  * mixing them in with marketing's pages. Mirrors the server's isPracticeSite.

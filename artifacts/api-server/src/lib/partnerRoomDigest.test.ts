@@ -82,7 +82,7 @@ describe("weekly digest", () => {
     // We already hold their 122 practices, so the practice list is not something we are waiting for.
     expect(email.html).not.toContain("Upload your practice list");
     expect(email.html).toContain("Add your team");
-    expect(email.html).toContain("Open your Partner Hub");
+    expect(email.html).toContain("Open your Partner Workspace");
     expect(email.html).toContain("Decide: Press release");
     expect(email.html).toContain("Review: Square graphic");
     expect(email.html).toContain("#003A30");

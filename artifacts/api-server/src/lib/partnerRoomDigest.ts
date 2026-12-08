@@ -71,7 +71,7 @@ export const DIGEST_MILESTONES: [string, string][] = [
   ["internal-announcement", "Partnership announced to your practices"],
   ["regional-kickoff", "Regional managers introduced"],
   ["first-wave-scheduled", "First practices and training dates confirmed"],
-  ["hub-walkthrough", "Enterprise Hub walkthrough held"],
+  ["hub-walkthrough", "Enterprise Workspace walkthrough held"],
   ["roi-review", "Results reviewed together"],
   ["first-ebr", "First Executive Business Review held"],
 ];
@@ -478,7 +478,7 @@ ${r!.liveChange && r!.liveChange > 0 ? `<div style="margin-top:12px">${pill(`${s
       row(
         `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px">${shown
           .map((x) => `<tr><td style="padding:0 0 8px"><a href="${url}" style="display:block;text-decoration:none;color:${ink}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${line};border-radius:10px"><tr><td style="padding:13px 16px;font-size:15px;line-height:1.4;color:${ink}">${esc(x)}</td><td width="34" align="right" style="padding:13px 16px 13px 0;font-size:16px;color:${soft}">&rarr;</td></tr></table></a></td></tr>`)
-          .join("")}</table>${waiting.length > shown.length ? `<div style="margin-top:6px;font-size:14px"><a href="${url}" style="color:${color};font-weight:600;text-decoration:underline">See all ${waiting.length} in your hub</a></div>` : ""}`,
+          .join("")}</table>${waiting.length > shown.length ? `<div style="margin-top:6px;font-size:14px"><a href="${url}" style="color:${color};font-weight:600;text-decoration:underline">See all ${waiting.length} in your workspace</a></div>` : ""}`,
       )
     : "";
 
@@ -518,7 +518,7 @@ ${alsoHtml}
 ${winHtml}
 ${nextHtml}
 ${waitingHtml}
-<tr><td align="center" style="padding:36px 32px 40px"><a href="${url}" style="display:inline-block;background:${color};color:#ffffff;text-decoration:none;font-size:16px;font-weight:700;line-height:1;padding:17px 34px;border-radius:12px">Open your Partner Hub</a></td></tr>
+<tr><td align="center" style="padding:36px 32px 40px"><a href="${url}" style="display:inline-block;background:${color};color:#ffffff;text-decoration:none;font-size:16px;font-weight:700;line-height:1;padding:17px 34px;border-radius:12px">Open your Partner Workspace</a></td></tr>
 <tr><td style="padding:22px 32px 26px;background:#FAFAF7;border-top:1px solid ${line};font-size:12px;line-height:1.6;color:${soft}">You're getting this weekly update as part of the ${esc(d.partnerName)} and ${esc(opts.senderName)} partnership. Reply to this email to change who receives it.</td></tr>
 </table></td></tr></table></body></html>`;
   const subject = `${d.partnerName} × ${opts.senderName}: weekly update${headline ? ` · ${headline}` : ""}`;
@@ -612,7 +612,7 @@ export function renderDigestSlack(d: DigestData, roomUrl: string, extraSections:
     blocks: [
       { type: "header", text: { type: "plain_text", text: `📬 Weekly digest · ${d.partnerName}`.slice(0, 150), emoji: true } },
       { type: "section", text: { type: "mrkdwn", text: lines.join("\n\n").slice(0, 2900) } },
-      { type: "context", elements: [{ type: "mrkdwn", text: `<${roomUrl}|Open the Partner Hub>` }] },
+      { type: "context", elements: [{ type: "mrkdwn", text: `<${roomUrl}|Open the Partner Workspace>` }] },
     ],
   };
 }

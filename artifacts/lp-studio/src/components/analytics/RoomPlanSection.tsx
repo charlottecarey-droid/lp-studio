@@ -204,7 +204,7 @@ export function RoomPlanSection({
     <section className="space-y-4" data-room-plan>
       <p className="text-xs text-muted-foreground">
         {plan.expansion
-          ? "The steps the customer sees on the Action plan tab now (the hub is in expansion; its rollout plan is kept as it was)."
+          ? "The steps the customer sees on the Action plan tab now (the workspace is in expansion; its rollout plan is kept as it was)."
           : "The steps the customer sees on the Action plan tab, with an owner on each side."}{" "}
         {steps} {steps === 1 ? "step" : "steps"} in {groups.length} {groups.length === 1 ? "phase" : "phases"}.
       </p>

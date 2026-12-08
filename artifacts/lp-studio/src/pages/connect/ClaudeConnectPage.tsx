@@ -97,13 +97,13 @@ export default function ClaudeConnectPage() {
             <ul className="space-y-3 text-sm">
               <li className="flex gap-2">
                 <BookOpen className="w-4 h-4 mt-0.5 shrink-0 text-muted-foreground" />
-                <span>Read your accounts, contacts, engagement signals, pages and Partner Hubs: the same things you can see in LP Studio.</span>
+                <span>Read your accounts, contacts, engagement signals, pages and Partner Workspaces: the same things you can see in LP Studio.</span>
               </li>
               {info.canAskForDrafts && (
                 <li className="flex gap-2">
                   <FilePlus2 className="w-4 h-4 mt-0.5 shrink-0 text-muted-foreground" />
                   <div className="space-y-2">
-                    <span>Create drafts: microsites, Partner Hubs and email drafts. Nothing gets published or sent. You review drafts in LP Studio.</span>
+                    <span>Create drafts: microsites, Partner Workspaces and email drafts. Nothing gets published or sent. You review drafts in LP Studio.</span>
                     <div className="flex items-center gap-2">
                       <Checkbox id="allow-drafts" checked={allowDrafts} onCheckedChange={(v) => setAllowDrafts(v === true)} data-testid="claude-allow-drafts" />
                       <Label htmlFor="allow-drafts" className="text-sm font-normal">

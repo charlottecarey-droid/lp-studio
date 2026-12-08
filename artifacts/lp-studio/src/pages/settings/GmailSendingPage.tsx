@@ -55,7 +55,7 @@ export function GmailSendingContent() {
   const disconnect = async () => {
     setBusy(true); setErr(""); setNote("");
     const r = await fetch("/api/lp/google/connection", { method: "DELETE" }).catch(() => null);
-    if (r?.ok) setNote("Google disconnected. Hubs that were reading your calendar through it have stopped too.");
+    if (r?.ok) setNote("Google disconnected. Workspaces that were reading your calendar through it have stopped too.");
     else setErr("Could not disconnect Google.");
     setBusy(false);
     await refetch();
@@ -90,7 +90,7 @@ export function GmailSendingContent() {
       </Card>
       {note && <p className="text-sm text-emerald-700">{note}</p>}
       {err && <p className="text-sm text-destructive">{err}</p>}
-      <p className="text-xs text-muted-foreground">Google will also ask for read-only calendar and docs access, which partner hubs use. Once connected, a Send button appears on your gift pages.</p>
+      <p className="text-xs text-muted-foreground">Google will also ask for read-only calendar and docs access, which partner workspaces use. Once connected, a Send button appears on your gift pages.</p>
     </div>
   );
 }

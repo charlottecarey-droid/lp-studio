@@ -1,5 +1,5 @@
 /**
- * Welcome gifts on a Partner Hub. Each person on the customer's side who
+ * Welcome gifts on a Partner Workspace. Each person on the customer's side who
  * signs in is offered their own gift ("Accept your welcome gift" in their
  * getting-started list) and accepts it by sending where to ship it. So the
  * step is per person, never ticked for the whole hub.

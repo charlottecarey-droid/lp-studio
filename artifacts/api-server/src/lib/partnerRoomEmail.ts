@@ -1,5 +1,5 @@
 /**
- * Partner Hub emails to the customer (the link to get in, an invitation):
+ * Partner Workspace emails to the customer (the link to get in, an invitation):
  * the body that goes inside the workspace's own email shell, so the message
  * looks like it came from the partner the customer knows, not from LP Studio.
  *

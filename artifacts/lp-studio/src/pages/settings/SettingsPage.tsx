@@ -74,7 +74,7 @@ export default function SettingsPage() {
   // A non-admin on the Email tab is forced onto the Preferences sub-tab.
   const effectiveEmailSub: EmailSubTab = canManage ? emailSub : "preferences";
 
-  // Partner Hubs are run from the Sales Console, so a plan without it has nothing to set up here.
+  // Partner Workspaces are run from the Sales Console, so a plan without it has nothing to set up here.
   const hasHubs = resolveFeatures(user).salesConsole;
   const visibleTabs = TABS.filter((t) => (canManage || !t.adminOnly) && (t.id !== "hubs" || hasHubs));
 
@@ -133,7 +133,7 @@ export default function SettingsPage() {
         {tab === "hubs" && canManage && hasHubs && (
           <div className="space-y-8" data-testid="settings-partner-hubs">
             <p className="text-sm text-muted-foreground">
-              Applies to every hub. A hub’s own settings are on its page.
+              Applies to every workspace. A workspace’s own settings are on its page.
             </p>
             <AutomaticRoomsSection />
             <StandardFilesManager />

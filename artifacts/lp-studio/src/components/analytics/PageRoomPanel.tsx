@@ -366,7 +366,7 @@ function HubShell({ view, onPick, groups, available, counts, todo, unsaved, save
   return (
     <div className="grid gap-x-8 gap-y-5 md:grid-cols-[224px_minmax(0,1fr)]" data-hub-shell>
       <style>{`[data-hub-found]{outline:2px solid hsl(var(--ring));outline-offset:4px;border-radius:6px;transition:outline-color .2s}`}</style>
-      <nav aria-label="Hub sections" className="space-y-4 md:sticky md:top-[73px] md:max-h-[calc(100vh-89px)] md:self-start md:overflow-y-auto md:pb-4 md:pr-1 [scrollbar-width:thin]" data-hub-nav>
+      <nav aria-label="Workspace sections" className="space-y-4 md:sticky md:top-[73px] md:max-h-[calc(100vh-89px)] md:self-start md:overflow-y-auto md:pb-4 md:pr-1 [scrollbar-width:thin]" data-hub-nav>
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden />
           <Input
@@ -378,7 +378,7 @@ function HubShell({ view, onPick, groups, available, counts, todo, unsaved, save
               if (e.key === "Escape") setQ("");
             }}
             className="h-9 bg-card pl-8"
-            aria-label="Search every setting in this hub"
+            aria-label="Search every setting in this workspace"
             data-hub-search
           />
         </div>
@@ -394,7 +394,7 @@ function HubShell({ view, onPick, groups, available, counts, todo, unsaved, save
           </div>
         ) : (
           <>
-            <select className="h-9 w-full rounded-md border bg-background px-2 text-sm md:hidden" value={view} onChange={(e) => go(e.target.value as HubView)} aria-label="Hub section">
+            <select className="h-9 w-full rounded-md border bg-background px-2 text-sm md:hidden" value={view} onChange={(e) => go(e.target.value as HubView)} aria-label="Workspace section">
               {shown.map((g) => (
                 <optgroup key={g.title} label={g.title}>
                   {g.items.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
@@ -426,7 +426,7 @@ function HubShell({ view, onPick, groups, available, counts, todo, unsaved, save
                   ))}
                 </div>
               ))}
-              <a href="/settings/partnerships" className="block border-t px-3 pt-3 text-sm text-muted-foreground hover:text-foreground" data-hub-all-settings>Settings for all hubs</a>
+              <a href="/settings/partnerships" className="block border-t px-3 pt-3 text-sm text-muted-foreground hover:text-foreground" data-hub-all-settings>Settings for all workspaces</a>
             </div>
           </>
         )}
@@ -651,7 +651,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
     const r = await fetch(`${base}/my-link?as=${encodeURIComponent(email)}`);
     const j = (await r.json().catch(() => ({}))) as { url?: string; error?: string };
     if (r.ok && j.url) window.open(j.url, "_blank", "noopener");
-    else setError(j.error ?? "Could not open the hub as them");
+    else setError(j.error ?? "Could not open the workspace as them");
   };
   const openRequests = (data.requests ?? []).filter((q) => q.status !== "done");
   const doneRequests = (data.requests ?? []).filter((q) => q.status === "done");
@@ -715,7 +715,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
       const r = await fetch(`/api/lp/partner-rooms/${pageId}/publish`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ publish: true }) });
       const j = (await r.json().catch(() => ({}))) as { error?: string; code?: string };
       setSetupBusy(null);
-      if (!r.ok) return setError(j.code === "fact_flags_pending" ? "Some facts on the page need a review first. Open Edit content to check them." : (j.error ?? "Couldn't publish the hub"));
+      if (!r.ok) return setError(j.code === "fact_flags_pending" ? "Some facts on the page need a review first. Open Edit content to check them." : (j.error ?? "Couldn't publish the workspace"));
       await Promise.all([refresh(), qc.invalidateQueries({ queryKey: ["partner-hub-setup", pageId] }), qc.invalidateQueries({ queryKey: ["partner-hubs"] })]);
       return;
     }
@@ -823,7 +823,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                 disabled={!(compare.practices?.missingFromRoom.length || compare.doctors?.count)}
                 onClick={async () => {
                   const r = await post(`${base}/revops-task`, { missing: compare.practices?.missingFromRoom ?? [], doctors: compare.practices ? 0 : compare.doctors?.count ?? 0, fileName: compare.fileName });
-                  if (r.ok) setRevops(r.json.mentioned ? "Posted to the hub’s Slack channel, with RevOps mentioned. It also rides in the weekly Slack digest until the gap closes." : "Posted to the hub’s Slack channel. Nobody was mentioned: add who to mention for RevOps under Connections.");
+                  if (r.ok) setRevops(r.json.mentioned ? "Posted to the workspace’s Slack channel, with RevOps mentioned. It also rides in the weekly Slack digest until the gap closes." : "Posted to the workspace’s Slack channel. Nobody was mentioned: add who to mention for RevOps under Connections.");
                 }}
               >
                 Post to Slack for RevOps
@@ -860,7 +860,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
       const by = data.practices?.byStage ?? {};
       const stageNow = data.stage?.stage ?? "rollout";
       const blob = await buildHubSummaryPdf({
-        name: data.account?.partnerName || data.kit?.partnerName || "Partner Hub",
+        name: data.account?.partnerName || data.kit?.partnerName || "Partner Workspace",
         status: data.published === false ? "Draft" : "Live",
         stage: stageNow,
         day: data.stage?.day ?? null,
@@ -961,7 +961,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-base font-semibold">
               <DoorOpen className="h-4 w-4 text-muted-foreground" />
-              Partner Hub
+              Partner Workspace
               <Badge variant="outline" className="font-normal">{data.published === false ? "Draft" : "Live"}</Badge>
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
@@ -969,7 +969,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
             </p>
           </div>
           <Button asChild size="sm" variant="brand">
-            <a href={`/sales/partnerships/${pageId}`} data-room-open-page>Open hub page</a>
+            <a href={`/sales/partnerships/${pageId}`} data-room-open-page>Open workspace page</a>
           </Button>
         </CardContent>
       </Card>
@@ -983,7 +983,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
           <>
             <CardTitle className="text-base flex items-center gap-2">
               <DoorOpen className="w-4 h-4 text-muted-foreground" />
-              Hub
+              Workspace
             </CardTitle>
             <p className="text-sm text-muted-foreground">
               What the customer has done and sent, and who has access.
@@ -1005,13 +1005,13 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                 else setOpenNote(j.error ?? "Could not make your link");
               }}
             >
-              Open the hub as me
+              Open the workspace as me
             </Button>
             <Button
               type="button"
               size="sm"
               variant="outline"
-              title="Opens the hub without anything that is your team's only"
+              title="Opens the workspace without anything that is your team's only"
               data-room-open-as-customer
               onClick={async () => {
                 setOpenNote("");
@@ -1062,7 +1062,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
         <div
           className={`flex gap-1 border-b ${isPage ? "sticky top-[57px] z-20 -mx-1 flex-nowrap overflow-x-auto bg-background px-1 pt-2 [scrollbar-width:none]" : "flex-wrap"}`}
           role="tablist"
-          aria-label="Hub sections"
+          aria-label="Workspace sections"
           onKeyDown={(e) => {
             // Left and right move between tabs, as tabs do everywhere else.
             if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
@@ -1116,12 +1116,12 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
         {isPage && rollout}
         {on("performance") && data.isWorkspace && !isPage && (
           <div className="flex flex-wrap items-center justify-between gap-2" data-room-summary>
-            <p className="text-sm text-muted-foreground">How the customer is using the hub, and what both sides have done.</p>
+            <p className="text-sm text-muted-foreground">How the customer is using the workspace, and what both sides have done.</p>
             {summaryButton}
           </div>
         )}
         {on("performance") && data.isWorkspace && (
-          <Panel title={isPage ? "How they’re using the hub" : undefined} about="Visits, people and the sections they open." actions={isPage ? summaryButton : undefined} data-room-summary={isPage || undefined}>
+          <Panel title={isPage ? "How they’re using the workspace" : undefined} about="Visits, people and the sections they open." actions={isPage ? summaryButton : undefined} data-room-summary={isPage || undefined}>
           <RoomPerformance
             pageId={pageId}
             stage={data.stage?.stage}
@@ -1295,7 +1295,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
             <div className={isPage ? "space-y-3" : "space-y-2"}>
               {/* First of the closed rows: what to do next, then the marketing plan. */}
               {data.isWorkspace && (
-                <Fold nav="todo" title="Suggested next moves" hint="Ideas worked out from this hub’s practices and what has already been sent" data-room-plays-fold>
+                <Fold nav="todo" title="Suggested next moves" hint="Ideas worked out from this workspace’s practices and what has already been sent" data-room-plays-fold>
                   <RoomPlays pageId={pageId} />
                 </Fold>
               )}
@@ -1344,7 +1344,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
               title="Practices"
               about={
                 data.practices?.total
-                  ? `${data.practices.total} in the hub · ${data.practices.byStage.live ?? 0} live · ${(data.practices.byStage.trained ?? 0) + (data.practices.byStage.live ?? 0)} trained · ${data.practices.regions.length} regions`
+                  ? `${data.practices.total} in the workspace · ${data.practices.byStage.live ?? 0} live · ${(data.practices.byStage.trained ?? 0) + (data.practices.byStage.live ?? 0)} trained · ${data.practices.regions.length} regions`
                   : "The customer’s locations and where each stands in the rollout. None yet: pick one way to add them."
               }
             >
@@ -1475,7 +1475,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
             {!!data.practices?.total && (
               <div className="mt-2 flex flex-wrap items-center justify-between gap-3 border-t pt-4" data-room-practices-clear>
                 <span className="text-sm font-medium">Remove all practices</span>
-                <Button size="sm" variant="outline" className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => window.confirm(`Remove all ${data.practices!.total} practices from this hub? Their stages, waves and welcome kit records go with them. If the list comes from a sheet or Salesforce it will be read in again; otherwise this can’t be undone.`) && run(send(`${base}/practices`, "DELETE"))}>Remove all {data.practices.total}…</Button>
+                <Button size="sm" variant="outline" className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={() => window.confirm(`Remove all ${data.practices!.total} practices from this workspace? Their stages, waves and welcome kit records go with them. If the list comes from a sheet or Salesforce it will be read in again; otherwise this can’t be undone.`) && run(send(`${base}/practices`, "DELETE"))}>Remove all {data.practices.total}…</Button>
               </div>
             )}
             </Panel>
@@ -1501,7 +1501,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
 
         {on("kit") && data.isWorkspace && (
           <>
-                <Fold nav="feed" title="News Feed posts" hint={(data.wins ?? []).length ? `${(data.wins ?? []).length} posted` : "Post a win or an update to the hub’s News Feed"} data-room-wins-fold>
+                <Fold nav="feed" title="News Feed posts" hint={(data.wins ?? []).length ? `${(data.wins ?? []).length} posted` : "Post a win or an update to the workspace’s News Feed"} data-room-wins-fold>
                   <WinsSection base={base} wins={data.wins ?? []} run={run} />
                 </Fold>
           </>
@@ -1538,7 +1538,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
               </Fold>
             )}
               {(data.contacts ?? []).length > 0 && (
-                <Fold nav="team" title="People the customer added" about="People the customer added themselves, from their side of the hub." hint={`${data.contacts!.length} · added from their side of the hub`}>
+                <Fold nav="team" title="People the customer added" about="People the customer added themselves, from their side of the hub." hint={`${data.contacts!.length} · added from their side of the workspace`}>
                   <div className="divide-y rounded-md border">
                     {data.contacts!.map((c) => (
                       <div key={c.id} className="flex items-center justify-between gap-2 px-3 py-2">
@@ -1615,9 +1615,9 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                 data-room-gifts-fold
               >
                 <label className="flex items-start gap-3 text-sm">
-                  <CheckSwitch checked={data.gifts.enabled} onChange={(e) => void setGifts({ enabled: e.target.checked })} aria-label="Offer welcome gifts on this hub" data-room-gifts-enabled />
+                  <CheckSwitch checked={data.gifts.enabled} onChange={(e) => void setGifts({ enabled: e.target.checked })} aria-label="Offer welcome gifts on this workspace" data-room-gifts-enabled />
                   <span>
-                    <span className="font-medium">Offer welcome gifts on this hub</span>
+                    <span className="font-medium">Offer welcome gifts on this workspace</span>
                     <span className="block text-xs text-muted-foreground">Turn off for a customer that doesn’t accept gifts. To skip one person, untick Gift on their row under Access or Invites.</span>
                   </span>
                 </label>
@@ -1690,7 +1690,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
 
             {data.isWorkspace && data.overviewHidden && (
               <Fold nav="overview" title="Overview sections" about="Which parts of the hub’s Overview the customer sees. Changes save straight away." hint={data.overviewHidden.length ? `${data.overviewHidden.length} hidden` : "All shown"} data-room-overview-settings>
-                {!isPage && <p className="text-xs text-muted-foreground">What the customer sees on the hub’s Overview. Changes save straight away.</p>}
+                {!isPage && <p className="text-xs text-muted-foreground">What the customer sees on the workspace’s Overview. Changes save straight away.</p>}
                 <div className="divide-y rounded-md border">
                   {ROOM_OVERVIEW_SECTIONS.map((sec) => {
                     const hidden = data.overviewHidden!.includes(sec.key);
@@ -1741,7 +1741,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                 {!isPage && <p className="text-xs text-muted-foreground">Every Monday: an email to the customer and a Slack post.</p>}
             <label className="flex items-center gap-2 text-sm">
               <CheckSwitch checked={digestOn} onChange={(e) => setDigestOn(e.target.checked)} />
-              Send it for this hub
+              Send it for this workspace
             </label>
             <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Customer emails</span><Input value={digestTo} onChange={(e) => setDigestTo(e.target.value)} /></label>
             <div className="flex flex-wrap items-center gap-2">
@@ -1811,7 +1811,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                 <>
               <div className="space-y-1" data-room-notify>
                 <label className="block max-w-sm space-y-1 text-xs">
-                  <span className="font-medium text-muted-foreground">Tell us about activity in this hub by</span>
+                  <span className="font-medium text-muted-foreground">Tell us about activity in this workspace by</span>
                   <select className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={notifyVia} onChange={(e) => setNotifyVia(e.target.value as "slack" | "email" | "both")} data-room-notify-via>
                     <option value="slack">Slack</option>
                     <option value="email">Email to the account owner</option>
@@ -1939,7 +1939,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                     <Fold nav="hub" title="Publish and archive" hint={hub.live ? "Live" : "Draft"} data-room-hub-fold>
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="text-sm font-medium">{hub.live ? "The customer can open this hub" : "Only your team can see this hub"}</p>
+                          <p className="text-sm font-medium">{hub.live ? "The customer can open this workspace" : "Only your team can see this workspace"}</p>
                           {hub.live && hub.url && <p className="truncate text-xs text-muted-foreground">{hub.url.replace(/^https?:\/\//, "")}</p>}
                         </div>
                         <span className="flex flex-wrap items-center gap-2">
@@ -1951,7 +1951,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                       </div>
                       {hub.onArchive && (
                         <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-5">
-                          <p className="text-sm font-medium">Archive this hub</p>
+                          <p className="text-sm font-medium">Archive this workspace</p>
                           <Button size="sm" variant="outline" className="text-destructive hover:bg-destructive/10 hover:text-destructive" onClick={hub.onArchive} data-room-archive>Archive…</Button>
                         </div>
                       )}
@@ -2010,7 +2010,7 @@ function RequestRow({ q, onSave }: { q: RoomDetail["requests"][number]; onSave: 
       {editing && (
         <div className="mt-2 space-y-2">
           <label className="block space-y-1 text-xs">
-            <span className="font-medium text-muted-foreground">Reply to {q.requestedBy} (they see it on this request in their hub)</span>
+            <span className="font-medium text-muted-foreground">Reply to {q.requestedBy} (they see it on this request in their workspace)</span>
             <textarea className="min-h-[72px] w-full rounded-md border bg-background px-3 py-2 text-sm" value={reply} onChange={(e) => setReply(e.target.value)} maxLength={2000} data-room-request-reply-input />
           </label>
           <div className="flex flex-wrap items-end gap-2">
@@ -2041,7 +2041,7 @@ function WinsSection({ base, wins, run }: { base: string; wins: NonNullable<Room
       >
         <label className="block space-y-1 text-xs flex-1"><span className="font-medium text-muted-foreground">Headline (optional)</span><Input value={headline} onChange={(e) => setHeadline(e.target.value)} className="h-8 text-sm" /></label>
         <label className="block space-y-1 text-xs flex-1"><span className="font-medium text-muted-foreground">Win</span><Input value={body} onChange={(e) => setBody(e.target.value)} className="h-8 text-sm" /></label>
-        <Button type="submit" size="sm" variant="brand" disabled={!body.trim()}>Post to the hub</Button>
+        <Button type="submit" size="sm" variant="brand" disabled={!body.trim()}>Post to the workspace</Button>
       </form>
       {wins.length > 0 && (
         <div className="divide-y rounded-md border">
@@ -2094,7 +2094,7 @@ function CalendarSection({ base, calendar, events, hasDomain, refresh, onAccess 
     const outcome = u.searchParams.get("google");
     if (!outcome) return;
     const msg: Record<string, string> = {
-      connected: "Google is connected. Choose “Use my calendar for this hub” to start.",
+      connected: "Google is connected. Choose “Use my calendar for this workspace” to start.",
       declined: "Google wasn’t connected: the request was cancelled.",
       missing_access: "Google wasn’t connected: both permissions (calendar and docs, read-only) need to stay ticked.",
       failed: "Google couldn’t be connected. Try again.",
@@ -2117,10 +2117,10 @@ function CalendarSection({ base, calendar, events, hasDomain, refresh, onAccess 
   };
   const disconnectGoogle = async () => {
     // The connection is the rep's own, shared by every hub (and by sending from Gmail), not this hub's.
-    if (!window.confirm("Disconnect your Google account from every hub?\n\nThis is not just for this hub: every hub that reads your calendar stops, and sending from your Gmail stops too. Meetings already in the hubs stay.")) return;
+    if (!window.confirm("Disconnect your Google account from every workspace?\n\nThis is not just for this workspace: every workspace that reads your calendar stops, and sending from your Gmail stops too. Meetings already in the workspaces stay.")) return;
     setBusy(true);
     setErr((await send("/api/lp/google/connection", "DELETE")) ?? "");
-    setNote("Google disconnected. Hubs that were reading your calendar have stopped; meetings already in them stay.");
+    setNote("Google disconnected. Workspaces that were reading your calendar have stopped; meetings already in them stay.");
     setBusy(false);
     await Promise.all([refetchGoogle(), refresh()]);
   };
@@ -2136,7 +2136,7 @@ function CalendarSection({ base, calendar, events, hasDomain, refresh, onAccess 
       const j = (await r.json().catch(() => ({}))) as { note?: string; error?: string };
       if (r.ok) setNote(j.note ?? "Calendar read.");
       else e = j.error ?? "Could not read the calendar";
-    } else if (!e) setNote("This hub stopped reading the calendar. Meetings already in the hub stay.");
+    } else if (!e) setNote("This workspace stopped reading the calendar. Meetings already in the workspace stay.");
     setErr(e ?? "");
     setBusy(false);
     await refresh();
@@ -2156,7 +2156,7 @@ function CalendarSection({ base, calendar, events, hasDomain, refresh, onAccess 
   return (
     <section className="space-y-2">
       <h4 className="text-sm font-semibold">Calendar and minutes{drafts.length > 0 ? ` · ${drafts.length} draft${drafts.length === 1 ? "" : "s"} to review` : ""}</h4>
-      <p className="text-sm text-muted-foreground">Connect your Google Calendar and meetings with this customer appear in their hub. After each one you get draft minutes to check, and nothing reaches the customer until you publish it.</p>
+      <p className="text-sm text-muted-foreground">Connect your Google Calendar and meetings with this customer appear in their workspace. After each one you get draft minutes to check, and nothing reaches the customer until you publish it.</p>
       {!hasDomain && onAccess && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 p-3" data-room-calendar-domain>
           <p className="text-sm text-amber-900">Meetings are matched by the customer’s email domain, and none is set yet.</p>
@@ -2197,11 +2197,11 @@ function CalendarSection({ base, calendar, events, hasDomain, refresh, onAccess 
               {google.connection.status !== "connected" && <span className="text-amber-700"> · needs reconnecting</span>}
             </span>
             {google.connection.status === "connected" ? (
-              <Button size="sm" variant="brand" disabled={busy} onClick={() => connect("mine")}>{calendar?.connection?.mine ? "Read my calendar now" : "Use my calendar for this hub"}</Button>
+              <Button size="sm" variant="brand" disabled={busy} onClick={() => connect("mine")}>{calendar?.connection?.mine ? "Read my calendar now" : "Use my calendar for this workspace"}</Button>
             ) : (
               <Button size="sm" variant="brand" disabled={busy} onClick={connectGoogle}>Reconnect Google</Button>
             )}
-            <Button size="sm" variant="ghost" disabled={busy} onClick={disconnectGoogle} data-room-google-disconnect>Disconnect Google from all hubs…</Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={disconnectGoogle} data-room-google-disconnect>Disconnect Google from all workspaces…</Button>
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-2">
@@ -2215,7 +2215,7 @@ function CalendarSection({ base, calendar, events, hasDomain, refresh, onAccess 
         {calendar?.connection && (
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <span>
-              This hub reads {calendar.connection.mine ? "your" : `${calendar.connection.googleEmail}’s`} calendar{calendar.id && calendar.id !== "primary" ? ` (${calendar.id})` : ""}. Last read {fmtDate(calendar.syncedAt) || "never"}{calendar.note && !domainFirst(calendar.note) ? ` · ${calendar.note}` : ""}
+              This workspace reads {calendar.connection.mine ? "your" : `${calendar.connection.googleEmail}’s`} calendar{calendar.id && calendar.id !== "primary" ? ` (${calendar.id})` : ""}. Last read {fmtDate(calendar.syncedAt) || "never"}{calendar.note && !domainFirst(calendar.note) ? ` · ${calendar.note}` : ""}
             </span>
             <button type="button" className="underline" disabled={busy} onClick={() => connect(null)}>Stop reading</button>
           </div>
@@ -2387,7 +2387,7 @@ function LaunchAssetsSection({ pageId, kit, refresh, onKitAssets, onKitLink, exp
       const asset = { key: spec.key, kind: spec.kind, title: meta?.title ?? spec.title, description: meta?.description, fileUrl, own: true };
       const r = await fetch(`/api/lp/partner-rooms/${pageId}/kit-asset`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(asset) });
       const j = (await r.json().catch(() => ({}))) as { error?: string };
-      if (!r.ok) throw new Error(j.error ?? "Could not add it to the hub");
+      if (!r.ok) throw new Error(j.error ?? "Could not add it to the workspace");
       onKitAssets?.([asset]);
       setPreviews((p) => ({ ...p, [spec.key]: fileUrl }));
       setOwn((o) => ({ ...o, [spec.key]: true }));
@@ -2403,7 +2403,7 @@ function LaunchAssetsSection({ pageId, kit, refresh, onKitAssets, onKitLink, exp
   /** The team's own file sits here: it is never made again, by a button or by itself, until it is removed. */
   const isOwn = (key: string) => !!own[key] || kit.assets.some((a) => a.key === key && a.hasFile && a.own);
   const removeOwn = async (spec: (typeof SPECS)[number]) => {
-    if (!window.confirm(`Remove your ${spec.title.toLowerCase()} from the hub? You can then create ours in its place, or upload another.`)) return;
+    if (!window.confirm(`Remove your ${spec.title.toLowerCase()} from the workspace? You can then create ours in its place, or upload another.`)) return;
     setBusy(true);
     try {
       const r = await fetch(`/api/lp/partner-rooms/${pageId}/kit-asset/${spec.key}`, { method: "DELETE" });
@@ -2434,7 +2434,7 @@ function LaunchAssetsSection({ pageId, kit, refresh, onKitAssets, onKitLink, exp
     setStdNote(
       !r.ok
         ? (j.error ?? "Could not add the standard files")
-        : [j.added?.length ? `Added: ${j.added.join(", ")}.` : "", j.kept?.length ? `Kept this hub’s own file: ${j.kept.join(", ")}.` : "", j.missing?.length ? `Not uploaded yet: ${j.missing.join(", ")}.` : ""].filter(Boolean).join(" ") || "Nothing to add.",
+        : [j.added?.length ? `Added: ${j.added.join(", ")}.` : "", j.kept?.length ? `Kept this workspace’s own file: ${j.kept.join(", ")}.` : "", j.missing?.length ? `Not uploaded yet: ${j.missing.join(", ")}.` : ""].filter(Boolean).join(" ") || "Nothing to add.",
     );
     // Tell the builder (when this panel is open inside it) which files just went into the kit.
     const added = (standard ?? []).filter((a) => a.fileUrl && (j.added ?? []).includes(a.title));
@@ -2542,7 +2542,7 @@ function LaunchAssetsSection({ pageId, kit, refresh, onKitAssets, onKitLink, exp
         <div className="min-w-0">
           <h4 className="text-sm font-semibold">{expansion ? "Marketing assets" : "Launch assets"}</h4>
           <p className="text-sm text-muted-foreground">
-            Made for {kit.partnerName || "this customer"} from the hub’s names, logos and cover photo. Have your own version? Upload it in its place: your file is kept, and never remade, until you remove it.
+            Made for {kit.partnerName || "this customer"} from the workspace’s names, logos and cover photo. Have your own version? Upload it in its place: your file is kept, and never remade, until you remove it.
           </p>
         </div>
         <Button size="sm" variant="brand" disabled={busy || !kit.partnerName} onClick={() => create(SPECS.map((a) => a.key))}>
@@ -2615,7 +2615,7 @@ function LaunchAssetsSection({ pageId, kit, refresh, onKitAssets, onKitLink, exp
         <p className="min-w-0 text-sm">
           <span className="font-medium">Standard files</span>{" "}
           <span className="text-xs text-muted-foreground">
-            {(standard ?? []).filter((a) => has(a.key)).length} of {(standard ?? []).length} in this hub · managed under <a className="underline" href="/settings/partnerships">Settings → Partnerships</a>
+            {(standard ?? []).filter((a) => has(a.key)).length} of {(standard ?? []).length} in this workspace · managed under <a className="underline" href="/settings/partnerships">Settings → Partnerships</a>
           </span>
         </p>
         <Button size="sm" variant="outline" disabled={busy || !(standard ?? []).some((a) => a.fileUrl)} title={(standard ?? []).some((a) => a.fileUrl) ? undefined : "No standard files have been uploaded for the workspace yet. Add them under Settings, Partnerships."} onClick={() => addStandard(false)}>Add standard files</Button>
@@ -2655,13 +2655,13 @@ export function StandardFilesManager() {
   const [note, setNote] = useState("");
   const save = async (key: string, fileUrl: string) => {
     const e = await send(`/api/lp/room-standard-assets/${key}`, "PUT", { fileUrl });
-    setNote(e ?? "Saved. New hubs get this file; add it to an existing hub from that hub’s Launch kit tab (Marketing, once it is past its rollout).");
+    setNote(e ?? "Saved. New workspaces get this file; add it to an existing workspace from that workspace’s Launch kit tab (Marketing, once it is past its rollout).");
     await refetch();
   };
   return (
     <section className="space-y-2">
       <h4 className="text-sm font-semibold">Standard launch files</h4>
-      <p className="text-sm text-muted-foreground">Files that are the same for every customer. Upload each one once; it is attached to every new hub, and can be added to any existing room.</p>
+      <p className="text-sm text-muted-foreground">Files that are the same for every customer. Upload each one once; it is attached to every new workspace, and can be added to any existing room.</p>
       <div className="divide-y rounded-md border">
         {(standard ?? []).map((a) => (
           <div key={a.key} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
@@ -2734,7 +2734,7 @@ export function AutomaticRoomsSection() {
       const j = (await r.json().catch(() => ({}))) as { note?: string; error?: string };
       if (r.ok) setNote(j.note ?? "Sheet read.");
       else e = j.error ?? "Could not read the sheet";
-    } else if (!e) setNote("Automatic hubs are off. Hubs already created stay.");
+    } else if (!e) setNote("Automatic workspaces are off. Workspaces already created stay.");
     setErr(e ?? "");
     setBusy(false);
     await refetch();
@@ -2743,7 +2743,7 @@ export function AutomaticRoomsSection() {
     setBusy(true);
     const r = await fetch("/api/lp/room-autocreate/create", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key }) });
     const j = (await r.json().catch(() => ({}))) as { error?: string };
-    setErr(r.ok ? "" : (j.error ?? "Could not create the hub"));
+    setErr(r.ok ? "" : (j.error ?? "Could not create the workspace"));
     setBusy(false);
     await refetch();
   };
@@ -2763,7 +2763,7 @@ export function AutomaticRoomsSection() {
         const r = await fetch("/api/lp/room-autocreate/create-missing", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ notify: bulkNotify }) });
         const j = (await r.json().catch(() => ({}))) as { created?: { name: string }[]; failed?: string[]; remaining?: number; total?: number; error?: string };
         if (!r.ok) {
-          setErr(j.error ?? "Could not create the hubs");
+          setErr(j.error ?? "Could not create the workspaces");
           break;
         }
         if (round === 0) total = j.total ?? 0;
@@ -2814,20 +2814,20 @@ export function AutomaticRoomsSection() {
       };
     };
     try {
-      const made = step("Create the draft hub");
+      const made = step("Create the draft workspace");
       const r = await fetch("/api/lp/room-autocreate/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: testAccount?.name ?? "", ...(testAccount?.salesforceId && /^[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?$/.test(testAccount.salesforceId) ? { sfdcId: testAccount.salesforceId } : {}), ...(testAccount?.owner ? { owner: testAccount.owner } : {}) }) });
       const j = (await r.json().catch(() => ({}))) as { pageId?: number; name?: string; standardFiles?: number; practicesLinked?: boolean; practices?: number; practicesNote?: string | null; practiceSite?: { title: string; existing: boolean; url: string; status: string } | null; teamFilled?: number; contacts?: number; domain?: string | null; error?: string; followUps?: { alerts: { sent: string[]; ownerMatched: boolean | null } | null; sheet: { ok: boolean; note: string } | null; sfdc: { ok: boolean; note: string } | null; asana?: { ok: boolean; note: string } | null } };
       if (!r.ok || !j.pageId) {
-        made("failed", j.error ?? "Could not create the hub");
+        made("failed", j.error ?? "Could not create the workspace");
         return;
       }
-      made("done", `“${j.name} Partner Hub (test)”, a draft`);
+      made("done", `“${j.name} Partner Workspace (test)”, a draft`);
       setTestPage(j.pageId);
       steps.push({ label: "Attach the standard files", state: j.standardFiles ? "done" : "failed", detail: j.standardFiles ? `${j.standardFiles} attached` : "None uploaded yet (see Standard launch files below)" });
       steps.push({ label: "Read the account's practices from the locations sheet", state: j.practices ? "done" : "failed", detail: j.practices ? `${j.practices} practices loaded into the Scorecard` : j.practicesNote || "No locations tab is set above, or no Salesforce ID was given to match on" });
       steps.push({ label: "Find or draft the practice microsite", state: j.practiceSite ? "done" : "failed", detail: j.practiceSite ? `${j.practiceSite.existing ? "Found" : "Drafted from your template"}: ${j.practiceSite.title} · ${j.practiceSite.url.replace(/^https?:\/\//, "")}` : "None exists for this account and no practice-microsite template was found" });
       steps.push({ label: "Fill the customer's team from the account", state: j.teamFilled ? "done" : "failed", detail: j.teamFilled ? `${j.teamFilled} people added to the Team module; ${j.contacts ?? 0} contacts can be invited` : "No account with that name (or Salesforce ID) and contacts was found under Accounts" });
-      steps.push({ label: "Set the customer's email domain", state: j.domain ? "done" : "failed", detail: j.domain ?? "Couldn't work it out; add it under the hub's Settings" });
+      steps.push({ label: "Set the customer's email domain", state: j.domain ? "done" : "failed", detail: j.domain ?? "Couldn't work it out; add it under the workspace's Settings" });
       steps.push({ label: "Tell the team in Slack", state: "done", detail: "Sent to your workspace channel with the setup checklist, marked as a test" });
       const f = j.followUps;
       if (f?.alerts) steps.push({ label: "Email alerts", state: f.alerts.sent.length ? "done" : "failed", detail: f.alerts.sent.length ? `Sent to ${f.alerts.sent.join(", ")}` : "Nobody to send to (a test has no account owner; add an email above)" });
@@ -2859,8 +2859,8 @@ export function AutomaticRoomsSection() {
   const withRoom = accounts.filter((a) => a.pageId);
   return (
     <section className="space-y-2">
-      <h4 className="text-sm font-semibold">Automatic hubs</h4>
-      <p className="text-sm text-muted-foreground">Each account added to the sheet gets a draft hub.</p>
+      <h4 className="text-sm font-semibold">Automatic workspaces</h4>
+      <p className="text-sm text-muted-foreground">Each account added to the sheet gets a draft workspace.</p>
       <div className="grid gap-2 sm:grid-cols-[1fr_220px]">
         <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Signed accounts sheet link</span><Input value={sheet} onChange={(e) => setSheet(e.target.value)} aria-label="Signed accounts sheet" /></label>
         <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Tab name</span><Input value={tab} onChange={(e) => setTab(e.target.value)} aria-label="Tab name" /></label>
@@ -2878,7 +2878,7 @@ export function AutomaticRoomsSection() {
       </div>
       {/* Closed by default: the sheet link above is the one thing most people set. */}
       <details className="rounded-md border p-3" data-room-followups>
-        <summary className="cursor-pointer text-sm font-medium">When a hub is created</summary>
+        <summary className="cursor-pointer text-sm font-medium">When a workspace is created</summary>
         <div className="mt-3 space-y-3">
         <div className="space-y-1.5">
           <p className="text-xs font-medium text-muted-foreground">Email</p>
@@ -2892,7 +2892,7 @@ export function AutomaticRoomsSection() {
           <p className="text-xs font-medium text-muted-foreground">Spreadsheet</p>
           <label className="flex items-center gap-2 text-sm">
             <CheckSwitch checked={logEnabled} onChange={(e) => setLogEnabled(e.target.checked)} />
-            Add a row for each new hub
+            Add a row for each new workspace
           </label>
           <div className="grid gap-2 sm:grid-cols-[1fr_220px]">
             <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Log sheet link</span><Input value={logSheet} onChange={(e) => setLogSheet(e.target.value)} aria-label="Log sheet" disabled={!logEnabled} /></label>
@@ -2907,18 +2907,18 @@ export function AutomaticRoomsSection() {
           </div>
         </div>
         <div className="space-y-1.5" data-room-hub-template>
-          <p className="text-xs font-medium text-muted-foreground">Template for new hubs</p>
+          <p className="text-xs font-medium text-muted-foreground">Template for new workspaces</p>
           {data?.hubTemplate ? (
             <p className="text-sm">
               <span className="font-medium">{data.hubTemplate.label}</span>{" "}
               <a className="underline" href={`/builder/${data.hubTemplate.id}`}>Edit the template</a>
             </p>
           ) : (
-            <p className="text-sm text-muted-foreground">The built-in template. To use your own, open a hub in the builder and save it as a template.</p>
+            <p className="text-sm text-muted-foreground">The built-in template. To use your own, open a workspace in the builder and save it as a template.</p>
           )}
         </div>
         <div className="space-y-1.5" data-room-asana-settings>
-          <p className="text-xs font-medium text-muted-foreground">Asana (marketing requests and welcome kits, every hub)</p>
+          <p className="text-xs font-medium text-muted-foreground">Asana (marketing requests and welcome kits, every workspace)</p>
           <div className="grid gap-2 sm:grid-cols-2">
             <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Asana project ID</span><Input value={asanaProject} onChange={(e) => setAsanaProject(e.target.value)} inputMode="numeric" aria-label="Asana project ID" /></label>
             <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Assign to (Asana user ID)</span><Input value={asanaAssignee} onChange={(e) => setAsanaAssignee(e.target.value)} inputMode="numeric" aria-label="Asana assignee ID" /></label>
@@ -2972,7 +2972,7 @@ export function AutomaticRoomsSection() {
             )}
           </div>
           <Button size="sm" variant="brand" disabled={busy || !testAccount} onClick={runTest}>{busy && testSteps.length ? "Running…" : "Run a test"}</Button>
-          {testPage && <a className="text-sm underline" href={`/sales/partnerships/${testPage}`}>Open the test hub</a>}
+          {testPage && <a className="text-sm underline" href={`/sales/partnerships/${testPage}`}>Open the test workspace</a>}
         </div>
         {testSteps.length > 0 && (
           <ul className="space-y-1 text-sm">
@@ -2989,7 +2989,7 @@ export function AutomaticRoomsSection() {
       {accounts.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 rounded-md border p-3 text-sm" data-hub-create-missing>
           <Button size="sm" disabled={busy} onClick={createMissing}>
-            {bulk?.running ? `Creating hubs… ${bulk.done}${bulk.total ? ` of ${bulk.total}` : ""}` : "Create hubs for every account without one"}
+            {bulk?.running ? `Creating workspaces… ${bulk.done}${bulk.total ? ` of ${bulk.total}` : ""}` : "Create workspaces for every account without one"}
           </Button>
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             <input type="checkbox" checked={bulkNotify} onChange={(e) => setBulkNotify(e.target.checked)} disabled={busy} />
@@ -2997,7 +2997,7 @@ export function AutomaticRoomsSection() {
           </label>
           {bulk && !bulk.running && (
             <span className="text-xs text-muted-foreground" role="status">
-              {bulk.total === 0 ? "Every account on the list has a hub." : `${bulk.done} hub${bulk.done === 1 ? "" : "s"} created as drafts.`}
+              {bulk.total === 0 ? "Every account on the list has a workspace." : `${bulk.done} workspace${bulk.done === 1 ? "" : "s"} created as drafts.`}
               {bulk.failed.length ? ` Couldn't create: ${bulk.failed.join(", ")}.` : ""}
             </span>
           )}
@@ -3005,15 +3005,15 @@ export function AutomaticRoomsSection() {
       )}
       {accounts.length > 0 && (
         <details className="text-sm" open={showAll} onToggle={(e) => setShowAll((e.currentTarget as HTMLDetailsElement).open)}>
-          <summary className="cursor-pointer text-xs text-muted-foreground">{accounts.length} accounts on the list · {withRoom.length} with a hub made here</summary>
+          <summary className="cursor-pointer text-xs text-muted-foreground">{accounts.length} accounts on the list · {withRoom.length} with a workspace made here</summary>
           <div className="mt-2 max-h-72 divide-y overflow-y-auto rounded-md border">
             {accounts.map((a) => (
               <div key={a.key} className="flex items-center justify-between gap-2 px-3 py-1.5">
                 <span className="min-w-0 truncate">{a.name}{a.signedDate ? <span className="text-xs text-muted-foreground"> · signed {a.signedDate}</span> : null}{a.sfdcId ? null : <span className="text-xs text-amber-700"> · no Salesforce ID</span>}</span>
                 {a.pageId ? (
-                  <a className="text-xs underline" href={`/sales/partnerships/${a.pageId}`}>Open hub</a>
+                  <a className="text-xs underline" href={`/sales/partnerships/${a.pageId}`}>Open workspace</a>
                 ) : (
-                  <Button size="sm" variant="outline" disabled={busy} onClick={() => createFor(a.key)}>Create hub</Button>
+                  <Button size="sm" variant="outline" disabled={busy} onClick={() => createFor(a.key)}>Create workspace</Button>
                 )}
               </div>
             ))}

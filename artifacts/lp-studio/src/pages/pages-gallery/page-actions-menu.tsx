@@ -44,7 +44,7 @@ export function PageActionsMenu({
   onSetPrivate?: (isPrivate: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
-  // A Partner Hub is run from its own page: the practices, the people, the files and every setting.
+  // A Partner Workspace is run from its own page: the practices, the people, the files and every setting.
   const isHub = !page.isTemplate && pageKind(page.blocks) === "hub";
   const [showTemplateDialog, setShowTemplateDialog] = useState(false);
   const [showEmbedDialog, setShowEmbedDialog] = useState(false);
@@ -76,7 +76,7 @@ export function PageActionsMenu({
   };
 
   const items = [
-    ...(isHub ? [{ icon: <DoorOpen className="w-3.5 h-3.5" />, label: "Manage hub", onClick: () => { setOpen(false); window.location.assign(`/sales/partnerships/${page.id}`); }, disabled: false }] : []),
+    ...(isHub ? [{ icon: <DoorOpen className="w-3.5 h-3.5" />, label: "Manage workspace", onClick: () => { setOpen(false); window.location.assign(`/sales/partnerships/${page.id}`); }, disabled: false }] : []),
     {
       icon: <Copy className="w-3.5 h-3.5" />,
       label: cloningPageId === page.id ? "Duplicating…" : "Duplicate",

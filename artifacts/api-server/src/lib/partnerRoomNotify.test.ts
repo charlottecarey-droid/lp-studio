@@ -24,8 +24,8 @@ describe("emails", () => {
     expect(plainHeadline("🗳️ Marketing plan decision")).toBe("Marketing plan decision");
   });
   it("tells the account owner what the Slack post would have", () => {
-    const m = teamNotifyEmail({ hubTitle: "Acme Partner Hub", headline: "📝 New request", lines: ["*Dana* asked: *Extra kits*", ""], hubUrl: "https://hub.example/acme" });
-    expect(m.subject).toBe("Acme Partner Hub: New request");
+    const m = teamNotifyEmail({ hubTitle: "Acme Partner Workspace", headline: "📝 New request", lines: ["*Dana* asked: *Extra kits*", ""], hubUrl: "https://hub.example/acme" });
+    expect(m.subject).toBe("Acme Partner Workspace: New request");
     expect(m.html).toContain("<b>Dana</b> asked: <b>Extra kits</b>");
     expect(m.html).toContain('href="https://hub.example/acme"');
   });

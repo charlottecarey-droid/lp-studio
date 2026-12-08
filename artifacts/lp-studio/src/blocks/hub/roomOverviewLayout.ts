@@ -1,5 +1,5 @@
 /**
- * The order of a Partner Hub's Overview: the built-in sections and the team's
+ * The order of a Partner Workspace's Overview: the built-in sections and the team's
  * own (video, Important links, pinned note), in one list a rep can rearrange.
  *
  * Saved as `overviewOrder` (unit keys) on the hub. Hubs saved before it have

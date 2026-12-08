@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cleanSavedNote, savedNoteName } from "./partnerRoomNotes";
 
-describe("saved Partner Hub notes", () => {
+describe("saved Partner Workspace notes", () => {
   it("keeps the words and the links that can open, nothing else", () => {
     const n = cleanSavedNote({
       eyebrow: " From your account team ",

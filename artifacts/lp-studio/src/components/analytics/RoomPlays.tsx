@@ -160,7 +160,7 @@ export function OutreachSetting({ pageId }: { pageId: number }) {
       />
       <span>
         <span className="font-medium">This account doesn’t allow direct outreach to its practices</span>
-        <span className="block text-xs text-muted-foreground">No welcome kits or mail go out from the hub, and moves that need them aren’t suggested.</span>
+        <span className="block text-xs text-muted-foreground">No welcome kits or mail go out from the workspace, and moves that need them aren’t suggested.</span>
         {state === "saved" && <span className="block text-xs text-muted-foreground" role="status" data-room-no-outreach-saved>Saved</span>}
         {state === "failed" && <span className="block text-xs text-destructive" role="alert" data-room-no-outreach-failed>Could not save. It is back as it was; try again.</span>}
       </span>

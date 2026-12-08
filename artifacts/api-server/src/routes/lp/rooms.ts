@@ -365,7 +365,7 @@ function postToSlack(page: RoomPage, channelId: string | null, headline: string,
   const blocks: unknown[] = [
     { type: "header", text: { type: "plain_text", text: headline, emoji: true } },
     { type: "section", text: { type: "mrkdwn", text: lines.join("\n") } },
-    { type: "context", elements: [{ type: "mrkdwn", text: `${page.title}${pageUrl ? ` · <${pageUrl}|Open the hub>` : ""}` }] },
+    { type: "context", elements: [{ type: "mrkdwn", text: `${page.title}${pageUrl ? ` · <${pageUrl}|Open the workspace>` : ""}` }] },
   ];
   void slackService.postMessage(page.tenantId, { blocks, text, channelId: channelId ?? undefined }).catch(() => {});
 }
@@ -509,7 +509,7 @@ async function rememberInvited(page: RoomPage, email: string, name: string, byEm
 async function requireWorkspaceViewer(req: Request, res: Response): Promise<{ page: RoomPage; viewer: Viewer } | null> {
   const page = await loadRoomPage(req.body?.pageId);
   if (!page || !page.isWorkspace) {
-    res.status(404).json({ error: "Hub not found" });
+    res.status(404).json({ error: "Workspace not found" });
     return null;
   }
   const viewer = await resolveViewer(page, req.body ?? {}, req.authUser);
@@ -607,7 +607,7 @@ router.post("/lp/room/state", stateLimiter, async (req: Request, res: Response):
     res.json({ viewer: viewer ? { email: viewer.email, name: viewer.name, ...(viewer.team ? { team: true } : {}) } : null, ...(viewAsEmail ? { viewAs: true } : {}), tasks, requests, ...extras, ...(props ? { props } : {}), ...(invited ? { invited } : {}), ...(gift ? { gift } : {}), ...(page.giftStep && !viewer ? { giftsEnabled: (await loadGiftSettings(page.id)).giftsEnabled } : {}) });
   } catch (err) {
     req.log.error({ err }, "room state failed");
-    res.status(500).json({ error: "Could not load the hub" });
+    res.status(500).json({ error: "Could not load the workspace" });
   }
 });
 
@@ -651,7 +651,7 @@ router.post("/lp/room/access", accessLimiter, async (req: Request, res: Response
         .insert(lpRoomMembersTable)
         .values({ tenantId: page.tenantId, pageId: page.id, email, status: "requested" })
         .onConflictDoNothing();
-      notifyTeam(page, settings, "🔑 Hub access requested", [`*${mrk(email)}* asked for access to upload files and mark tasks done.`, "Approve or decline it on the hub’s page in LP Studio, under To do."], url);
+      notifyTeam(page, settings, "🔑 Workspace access requested", [`*${mrk(email)}* asked for access to upload files and mark tasks done.`, "Approve or decline it on the workspace’s page in LP Studio, under To do."], url);
     }
     res.json({ status: "requested" });
   } catch (err) {
@@ -674,7 +674,7 @@ async function syncedMinutesTask(pageId: number, key: string): Promise<RoomTask 
 async function requireActor(req: Request, res: Response): Promise<{ page: RoomPage; viewer: Viewer; task: RoomTask } | null> {
   const page = await loadRoomPage(req.body?.pageId);
   if (!page) {
-    res.status(404).json({ error: "Hub not found" });
+    res.status(404).json({ error: "Workspace not found" });
     return null;
   }
   const viewer = await resolveViewer(page, req.body ?? {}, req.authUser);
@@ -785,7 +785,7 @@ router.post("/lp/room/upload", actionLimiter, async (req: Request, res: Response
       page,
       settings,
       logoUrl ? "🖼️ Logo received" : "📎 File received",
-      [`*${mrk(viewer.name || viewer.email)}* uploaded *${mrk(parsed.fileName)}* for *${mrk(task.title)}*.`, logoUrl ? "It is now the hub's logo. Change it or its size on the hub’s page, under Cover and branding." : "Download it from the hub’s page in LP Studio, under Requests and files."],
+      [`*${mrk(viewer.name || viewer.email)}* uploaded *${mrk(parsed.fileName)}* for *${mrk(task.title)}*.`, logoUrl ? "It is now the workspace's logo. Change it or its size on the workspace’s page, under Cover and branding." : "Download it from the workspace’s page in LP Studio, under Requests and files."],
       await roomPageUrl(req, page, req.body?.path),
     );
     // The customer hears what to fix in the file; which practices Salesforce is missing is for the team.
@@ -805,7 +805,7 @@ router.post("/lp/room/request", actionLimiter, async (req: Request, res: Respons
   try {
     const page = await loadRoomPage(req.body?.pageId);
     if (!page || !page.isWorkspace) {
-      res.status(404).json({ error: "Hub not found" });
+      res.status(404).json({ error: "Workspace not found" });
       return;
     }
     const viewer = await resolveViewer(page, req.body ?? {}, req.authUser);
@@ -1073,7 +1073,7 @@ router.post("/lp/room/practices-wave", actionLimiter, async (req: Request, res: 
       .returning({ id: lpRoomPracticesTable.id });
     res.json({ ok: true, moved: updated.length, wave: wave || null });
   } catch (err) {
-    req.log.error({ err }, "room practices wave (hub) failed");
+    req.log.error({ err }, "room practices wave (workspace) failed");
     res.status(500).json({ error: "Could not change the wave" });
   }
 });
@@ -1091,7 +1091,7 @@ async function sendKitsFromRequest(req: Request, res: Response, page: RoomPage, 
       return;
     }
     if (await hubRestrictsOutreach(page.id)) {
-      res.status(400).json({ error: "This account doesn't allow direct outreach to its practices, so welcome kits can't be sent from the hub.", sent: [], already: [], noAddress: [] });
+      res.status(400).json({ error: "This account doesn't allow direct outreach to its practices, so welcome kits can't be sent from the workspace.", sent: [], already: [], noAddress: [] });
       return;
     }
     const settings = await loadSettings(page.id);
@@ -1148,7 +1148,7 @@ router.post("/lp/room/practice-map", stateLimiter, async (req: Request, res: Res
   try {
     const page = await loadRoomPage(req.body?.pageId);
     if (!page || !page.isWorkspace) {
-      res.status(404).json({ error: "Hub not found" });
+      res.status(404).json({ error: "Workspace not found" });
       return;
     }
     const viewer = await resolveViewer(page, req.body ?? {}, req.authUser);
@@ -1220,7 +1220,7 @@ router.post("/lp/room/invite", actionLimiter, async (req: Request, res: Response
     }
     const [row] = await db.select({ status: lpPagesTable.status }).from(lpPagesTable).where(eq(lpPagesTable.id, ctx.page.id)).limit(1);
     if (row?.status !== "published") {
-      res.status(400).json({ error: "Publish the hub first. An invitation to a draft would open an empty page." });
+      res.status(400).json({ error: "Publish the workspace first. An invitation to a draft would open an empty page." });
       return;
     }
     await db
@@ -1473,7 +1473,7 @@ router.post("/lp/room/view", stateLimiter, async (req: Request, res: Response): 
           const [cfg] = await db.select({ visitAlert: lpRoomSettingsTable.visitAlert, slackChannelId: lpRoomSettingsTable.slackChannelId }).from(lpRoomSettingsTable).where(eq(lpRoomSettingsTable.pageId, page.id)).limit(1);
           if (cfg?.visitAlert) {
             previewVisitAt.set(`${page.id}:${viewer.email}`, Date.now());
-            postToSlack(page, cfg.slackChannelId, "Partner Hub visit", [`*${mrk(viewer.name || viewer.email)}* is in the hub, viewing it as the customer.`, "_A preview by your own team, not a customer visit._"], await roomPageUrl(req, page, req.body?.path).catch(() => undefined));
+            postToSlack(page, cfg.slackChannelId, "Partner Workspace visit", [`*${mrk(viewer.name || viewer.email)}* is in the workspace, viewing it as the customer.`, "_A preview by your own team, not a customer visit._"], await roomPageUrl(req, page, req.body?.path).catch(() => undefined));
           }
         }
       }
@@ -1487,7 +1487,7 @@ router.post("/lp/room/view", stateLimiter, async (req: Request, res: Response): 
               .from(lpRoomViewsTable)
               .where(and(eq(lpRoomViewsTable.pageId, page.id), eq(lpRoomViewsTable.viewerEmail, viewer.email), gte(lpRoomViewsTable.createdAt, new Date(Date.now() - VISIT_ALERT_QUIET_MS))))
               .limit(1);
-            if (!seen) postToSlack(page, cfg.slackChannelId, "Partner Hub visit", [`*${mrk(viewer.name || viewer.email)}*${viewer.name ? ` (${mrk(viewer.email)})` : ""} is in the hub.`], await roomPageUrl(req, page, req.body?.path).catch(() => undefined));
+            if (!seen) postToSlack(page, cfg.slackChannelId, "Partner Workspace visit", [`*${mrk(viewer.name || viewer.email)}*${viewer.name ? ` (${mrk(viewer.email)})` : ""} is in the workspace.`], await roomPageUrl(req, page, req.body?.path).catch(() => undefined));
           }
         }
         await db
@@ -1550,7 +1550,7 @@ router.post("/lp/room/choice", actionLimiter, async (req: Request, res: Response
       .values({ tenantId: page.tenantId, pageId: page.id, choiceKey: spec.key, value, chosenByEmail: viewer.email, chosenByName: viewer.name })
       .onConflictDoUpdate({ target: [lpRoomChoicesTable.pageId, lpRoomChoicesTable.choiceKey], set: { value, chosenByEmail: viewer.email, chosenByName: viewer.name, chosenAt: sql`now()` } });
     const settings = await loadSettings(page.id);
-    notifyTeam(page, settings, "🗳️ Marketing plan decision", [`*${mrk(viewer.name || viewer.email)}* chose *${mrk(value)}* for *${mrk(spec.title)}*.`, ...(isDeclineChoice(value) ? [] : ["It is waiting in the hub's marketing plan queue: send it to marketing from the hub’s page, under Marketing plan."])], await roomPageUrl(req, page, req.body?.path));
+    notifyTeam(page, settings, "🗳️ Marketing plan decision", [`*${mrk(viewer.name || viewer.email)}* chose *${mrk(value)}* for *${mrk(spec.title)}*.`, ...(isDeclineChoice(value) ? [] : ["It is waiting in the workspace's marketing plan queue: send it to marketing from the workspace’s page, under Marketing plan."])], await roomPageUrl(req, page, req.body?.path));
     res.json({ ok: true });
   } catch (err) {
     req.log.error({ err }, "room choice failed");
@@ -1571,7 +1571,7 @@ router.post("/lp/room/contact", actionLimiter, async (req: Request, res: Respons
     }
     const [{ n }] = (await db.execute(sql`SELECT COUNT(*)::int AS n FROM lp_room_contacts WHERE page_id = ${page.id}`)).rows as Array<{ n: number }>;
     if (n >= 100) {
-      res.status(400).json({ error: "That's the most people a hub can hold. Ask your team to tidy the list." });
+      res.status(400).json({ error: "That's the most people a workspace can hold. Ask your team to tidy the list." });
       return;
     }
     await db.insert(lpRoomContactsTable).values({ tenantId: page.tenantId, pageId: page.id, name: parsed.name, role: parsed.role, email: parsed.email, addedByEmail: viewer.email });
@@ -1836,7 +1836,7 @@ router.get("/lp/partner-rooms/:pageId", async (req: Request, res: Response): Pro
     });
   } catch (err) {
     req.log.error({ err }, "room detail failed");
-    res.status(500).json({ error: "Could not load the hub" });
+    res.status(500).json({ error: "Could not load the workspace" });
   }
 });
 
@@ -2008,7 +2008,7 @@ router.get("/lp/partner-rooms/:pageId/my-link", async (req: Request, res: Respon
     }
     const [row] = await db.select({ status: lpPagesTable.status }).from(lpPagesTable).where(eq(lpPagesTable.id, page.id)).limit(1);
     if (row?.status !== "published") {
-      res.status(400).json({ error: "This hub isn't published yet, so it has no public page. Use Preview in the builder: you're recognised there automatically." });
+      res.status(400).json({ error: "This workspace isn't published yet, so it has no public page. Use Preview in the builder: you're recognised there automatically." });
       return;
     }
     // "As the customer sees it": the same signed-in link, with a flag the hub reads to leave out everything that is the team's only.
@@ -2047,7 +2047,7 @@ router.post("/lp/partner-rooms/:pageId/practice-site", async (req: Request, res:
     const page = await ownedRoomPage(req, res);
     if (!page) return;
     if (!page.partnerName.trim() || /^\[.*\]$/.test(page.partnerName.trim())) {
-      res.status(400).json({ error: "Set the customer's name on the hub first." });
+      res.status(400).json({ error: "Set the customer's name on the workspace first." });
       return;
     }
     const [[settings], [auto], [row]] = await Promise.all([
@@ -2118,7 +2118,7 @@ router.post("/lp/partner-rooms/:pageId/invite", async (req: Request, res: Respon
     }
     const [row] = await db.select({ status: lpPagesTable.status }).from(lpPagesTable).where(eq(lpPagesTable.id, page.id)).limit(1);
     if (row?.status !== "published") {
-      res.status(400).json({ error: "Publish the hub first. An invitation to a draft would open an empty page." });
+      res.status(400).json({ error: "Publish the workspace first. An invitation to a draft would open an empty page." });
       return;
     }
     const invitedBy = req.authUser?.name?.trim() || req.authUser?.email || "Your partner team";
@@ -2305,7 +2305,7 @@ router.get("/lp/room-autocreate", async (req: Request, res: Response): Promise<v
 function canManageHubSettings(req: Request, res: Response): boolean {
   const user = req.authUser as { isAdmin?: boolean; permissions?: Record<string, boolean> } | undefined;
   if (user?.isAdmin || user?.permissions?.settings) return true;
-  res.status(403).json({ error: "Only an admin can change settings for all hubs." });
+  res.status(403).json({ error: "Only an admin can change settings for all workspaces." });
   return false;
 }
 
@@ -2354,7 +2354,7 @@ router.put("/lp/room-autocreate", async (req: Request, res: Response): Promise<v
     const kitSheetId = rawKitSheet ? sheetIdFrom(rawKitSheet) : null;
     const kitTab = typeof req.body?.kitTab === "string" ? req.body.kitTab.trim() : "";
     if (rawKitSheet && !kitSheetId) {
-      res.status(400).json({ error: "Paste the welcome kit sheet's link (or leave it blank to use the hub log workbook)." });
+      res.status(400).json({ error: "Paste the welcome kit sheet's link (or leave it blank to use the workspace log workbook)." });
       return;
     }
     if (kitTab && !SHEET_TAB_RE.test(kitTab)) {
@@ -2441,13 +2441,13 @@ router.post("/lp/room-autocreate/create", async (req: Request, res: Response): P
     }
     const pageId = await createRoomForAccount(tenantId, { key: row.accountKey, name: row.accountName, signedDate: row.signedDate, owner: row.owner, sfdcId: row.sfdcAccountId });
     if (!pageId) {
-      res.status(409).json({ error: "That hub is already being created." });
+      res.status(409).json({ error: "That workspace is already being created." });
       return;
     }
     res.json({ ok: true, pageId });
   } catch (err) {
     req.log.error({ err }, "room autocreate create failed");
-    res.status(500).json({ error: "Could not create the hub" });
+    res.status(500).json({ error: "Could not create the workspace" });
   }
 });
 
@@ -2464,8 +2464,8 @@ router.post("/lp/room-autocreate/create-missing", async (req: Request, res: Resp
     }
     res.json(result);
   } catch (err) {
-    req.log.error({ err }, "bulk hub creation failed");
-    res.status(500).json({ error: "Could not create the hubs" });
+    req.log.error({ err }, "bulk workspace creation failed");
+    res.status(500).json({ error: "Could not create the workspaces" });
   }
 });
 
@@ -2511,7 +2511,7 @@ router.post("/lp/partner-rooms/:pageId/standard-assets", async (req: Request, re
     const [row] = await db.select({ blocks: lpPagesTable.blocks }).from(lpPagesTable).where(and(eq(lpPagesTable.id, page.id), eq(lpPagesTable.tenantId, page.tenantId))).limit(1);
     const info = row ? roomKitInfo(resolveRoomBlocks(row.blocks)) : null;
     if (!row || !info) {
-      res.status(400).json({ error: "This page isn't a Partner Hub." });
+      res.status(400).json({ error: "This page isn't a Partner Workspace." });
       return;
     }
     const standard = await db.select().from(lpRoomStandardAssetsTable).where(eq(lpRoomStandardAssetsTable.tenantId, page.tenantId));
@@ -2552,7 +2552,7 @@ router.post("/lp/partner-rooms/:pageId/kit-asset", async (req: Request, res: Res
     if (!page) return;
     const asset = parseRoomKitAsset(req.body);
     if (!asset) {
-      res.status(400).json({ error: "That isn't a launch asset this hub can take." });
+      res.status(400).json({ error: "That isn't a launch asset this workspace can take." });
       return;
     }
     const [row] = await db.select({ blocks: lpPagesTable.blocks }).from(lpPagesTable).where(and(eq(lpPagesTable.id, page.id), eq(lpPagesTable.tenantId, page.tenantId))).limit(1);
@@ -2564,7 +2564,7 @@ router.post("/lp/partner-rooms/:pageId/kit-asset", async (req: Request, res: Res
     }
     const next = row ? setRoomKitAsset(row.blocks, asset) : null;
     if (!next) {
-      res.status(400).json({ error: "This page isn't a Partner Hub." });
+      res.status(400).json({ error: "This page isn't a Partner Workspace." });
       return;
     }
     await db.update(lpPagesTable).set({ blocks: next as typeof row.blocks, updatedAt: new Date() }).where(eq(lpPagesTable.id, page.id));
@@ -2588,7 +2588,7 @@ router.delete("/lp/partner-rooms/:pageId/kit-asset/:key", async (req: Request, r
     const [row] = await db.select({ blocks: lpPagesTable.blocks }).from(lpPagesTable).where(and(eq(lpPagesTable.id, page.id), eq(lpPagesTable.tenantId, page.tenantId))).limit(1);
     const next = row ? clearRoomKitAsset(row.blocks, key) : null;
     if (!next) {
-      res.status(400).json({ error: "This page isn't a Partner Hub." });
+      res.status(400).json({ error: "This page isn't a Partner Workspace." });
       return;
     }
     await db.update(lpPagesTable).set({ blocks: next as typeof row.blocks, updatedAt: new Date() }).where(eq(lpPagesTable.id, page.id));
@@ -2611,7 +2611,7 @@ router.get("/lp/partner-rooms/:pageId/plays", async (req: Request, res: Response
     if (!page) return;
     const got = await hubPlays(page);
     if (!got) {
-      res.status(400).json({ error: "This page isn't a Partner Hub." });
+      res.status(400).json({ error: "This page isn't a Partner Workspace." });
       return;
     }
     res.json({ plays: got.plays, quiet: got.quiet, noDirectOutreach: got.noDirectOutreach });
@@ -2693,7 +2693,7 @@ router.put("/lp/partner-rooms/:pageId/stage", async (req: Request, res: Response
     const ctx = parsed.value.stage === "expansion" ? await expansionPlanContext(page.id) : {};
     const next = row ? setRoomStage(row.blocks, parsed.value, new Date(), { ...ctx, decisions: expansionDecisions(req.body?.plan?.decisions) }) : null;
     if (!next) {
-      res.status(400).json({ error: "This page isn't a Partner Hub." });
+      res.status(400).json({ error: "This page isn't a Partner Workspace." });
       return;
     }
     await db.update(lpPagesTable).set({ blocks: next as typeof row.blocks, updatedAt: new Date(), updatedBy: req.authUser?.email ?? undefined }).where(eq(lpPagesTable.id, page.id));
@@ -2717,7 +2717,7 @@ router.get("/lp/partner-rooms/:pageId/stage/expansion-preview", async (req: Requ
     const [row] = await db.select({ blocks: lpPagesTable.blocks }).from(lpPagesTable).where(and(eq(lpPagesTable.id, page.id), eq(lpPagesTable.tenantId, page.tenantId))).limit(1);
     const hubProps = (Array.isArray(row?.blocks) ? (row!.blocks as { type?: string; props?: Record<string, unknown> }[]) : []).find((b) => b?.type === "room-workspace")?.props;
     if (!hubProps) {
-      res.status(400).json({ error: "This page isn't a Partner Hub." });
+      res.status(400).json({ error: "This page isn't a Partner Workspace." });
       return;
     }
     const ctx = await expansionPlanContext(page.id);
@@ -2768,7 +2768,7 @@ router.post("/lp/partner-rooms/:pageId/stage/extend", async (req: Request, res: 
     const [row] = await db.select({ blocks: lpPagesTable.blocks }).from(lpPagesTable).where(and(eq(lpPagesTable.id, page.id), eq(lpPagesTable.tenantId, page.tenantId))).limit(1);
     const next = row ? extendRoomStage(row.blocks, req.body?.days) : null;
     if (!next) {
-      res.status(400).json({ error: "This page isn't a Partner Hub." });
+      res.status(400).json({ error: "This page isn't a Partner Workspace." });
       return;
     }
     await db.update(lpPagesTable).set({ blocks: next as typeof row.blocks, updatedAt: new Date(), updatedBy: req.authUser?.email ?? undefined }).where(eq(lpPagesTable.id, page.id));
@@ -2795,7 +2795,7 @@ router.put("/lp/partner-rooms/:pageId/cover", async (req: Request, res: Response
     const [row] = await db.select({ blocks: lpPagesTable.blocks }).from(lpPagesTable).where(and(eq(lpPagesTable.id, page.id), eq(lpPagesTable.tenantId, page.tenantId))).limit(1);
     const next = row ? setRoomCover(row.blocks, parsed.cover) : null;
     if (!next) {
-      res.status(400).json({ error: "This page isn't a Partner Hub." });
+      res.status(400).json({ error: "This page isn't a Partner Workspace." });
       return;
     }
     await db.update(lpPagesTable).set({ blocks: next as typeof row.blocks, updatedAt: new Date(), updatedBy: req.authUser?.email ?? undefined }).where(eq(lpPagesTable.id, page.id));
@@ -2835,7 +2835,7 @@ router.put("/lp/partner-rooms/:pageId/account", async (req: Request, res: Respon
     const [row] = await db.select({ blocks: lpPagesTable.blocks }).from(lpPagesTable).where(and(eq(lpPagesTable.id, page.id), eq(lpPagesTable.tenantId, page.tenantId))).limit(1);
     const next = row ? setRoomProps(row.blocks, patch) : null;
     if (!next) {
-      res.status(400).json({ error: "This page isn't a Partner Hub." });
+      res.status(400).json({ error: "This page isn't a Partner Workspace." });
       return;
     }
     await db.update(lpPagesTable).set({ blocks: next as typeof row.blocks, updatedAt: new Date(), updatedBy: req.authUser?.email ?? undefined }).where(eq(lpPagesTable.id, page.id));
@@ -2857,12 +2857,12 @@ router.post("/lp/partner-rooms/:pageId/remind", async (req: Request, res: Respon
     if (!page) return;
     const digest = await buildRoomDigest(page.id);
     if (!digest) {
-      res.status(400).json({ error: "This page isn't a Partner Hub." });
+      res.status(400).json({ error: "This page isn't a Partner Workspace." });
       return;
     }
     const [row] = await db.select({ status: lpPagesTable.status }).from(lpPagesTable).where(eq(lpPagesTable.id, page.id)).limit(1);
     if (row?.status !== "published") {
-      res.status(400).json({ error: "Publish the hub first: the reminder links to it." });
+      res.status(400).json({ error: "Publish the workspace first: the reminder links to it." });
       return;
     }
     const d = digest.data;
@@ -2879,7 +2879,7 @@ router.post("/lp/partner-rooms/:pageId/remind", async (req: Request, res: Respon
     const asked: string[] = (Array.isArray(req.body?.emails) ? (req.body.emails as unknown[]) : []).filter((e): e is string => typeof e === "string").map((e) => e.trim().toLowerCase());
     const to = [...new Set(asked)].filter((e) => allowed.has(e)).slice(0, 50);
     if (to.length === 0) {
-      res.status(400).json({ error: "Pick at least one person who has access to the hub." });
+      res.status(400).json({ error: "Pick at least one person who has access to the workspace." });
       return;
     }
     const by = req.authUser?.name || req.authUser?.email || "Your account team";
@@ -2966,7 +2966,7 @@ router.put("/lp/partner-rooms/:pageId/links", async (req: Request, res: Response
     const [row] = await db.select({ blocks: lpPagesTable.blocks }).from(lpPagesTable).where(and(eq(lpPagesTable.id, page.id), eq(lpPagesTable.tenantId, page.tenantId))).limit(1);
     const next = row ? setRoomLinks(row.blocks, parsed.links) : null;
     if (!next) {
-      res.status(400).json({ error: "This page isn't a Partner Hub." });
+      res.status(400).json({ error: "This page isn't a Partner Workspace." });
       return;
     }
     await db.update(lpPagesTable).set({ blocks: next as typeof row.blocks, updatedAt: new Date(), updatedBy: req.authUser?.email ?? undefined }).where(eq(lpPagesTable.id, page.id));
@@ -2986,7 +2986,7 @@ router.put("/lp/partner-rooms/:pageId/overview", async (req: Request, res: Respo
     const [row] = await db.select({ blocks: lpPagesTable.blocks }).from(lpPagesTable).where(and(eq(lpPagesTable.id, page.id), eq(lpPagesTable.tenantId, page.tenantId))).limit(1);
     const next = row ? setRoomOverviewHidden(row.blocks, hidden) : null;
     if (!next) {
-      res.status(400).json({ error: "This page isn't a Partner Hub." });
+      res.status(400).json({ error: "This page isn't a Partner Workspace." });
       return;
     }
     await db.update(lpPagesTable).set({ blocks: next as typeof row.blocks, updatedAt: new Date(), updatedBy: req.authUser?.email ?? undefined }).where(eq(lpPagesTable.id, page.id));
@@ -3009,7 +3009,7 @@ router.put("/lp/partner-rooms/:pageId/goals", async (req: Request, res: Response
     const [row] = await db.select({ blocks: lpPagesTable.blocks }).from(lpPagesTable).where(and(eq(lpPagesTable.id, page.id), eq(lpPagesTable.tenantId, page.tenantId))).limit(1);
     const next = row ? setRoomGoals(row.blocks, parsed.goals) : null;
     if (!next) {
-      res.status(400).json({ error: "This page isn't a Partner Hub." });
+      res.status(400).json({ error: "This page isn't a Partner Workspace." });
       return;
     }
     await db.update(lpPagesTable).set({ blocks: next as typeof row.blocks, updatedAt: new Date(), updatedBy: req.authUser?.email ?? undefined }).where(eq(lpPagesTable.id, page.id));
@@ -3030,13 +3030,13 @@ router.get("/lp/partner-rooms/:pageId/content", async (req: Request, res: Respon
     const [row] = await db.select({ blocks: lpPagesTable.blocks }).from(lpPagesTable).where(and(eq(lpPagesTable.id, page.id), eq(lpPagesTable.tenantId, page.tenantId))).limit(1);
     const props = row ? roomContentInfo(row.blocks) : null;
     if (!props) {
-      res.status(400).json({ error: "This page isn't a Partner Hub." });
+      res.status(400).json({ error: "This page isn't a Partner Workspace." });
       return;
     }
     res.json({ props });
   } catch (err) {
     req.log.error({ err }, "room content load failed");
-    res.status(500).json({ error: "Could not load the hub" });
+    res.status(500).json({ error: "Could not load the workspace" });
   }
 });
 
@@ -3053,7 +3053,7 @@ router.put("/lp/partner-rooms/:pageId/content", async (req: Request, res: Respon
     const [row] = await db.select({ blocks: lpPagesTable.blocks }).from(lpPagesTable).where(and(eq(lpPagesTable.id, page.id), eq(lpPagesTable.tenantId, page.tenantId))).limit(1);
     const next = row ? setRoomProps(row.blocks, parsed.value) : null;
     if (!next) {
-      res.status(400).json({ error: "This page isn't a Partner Hub." });
+      res.status(400).json({ error: "This page isn't a Partner Workspace." });
       return;
     }
     await db.update(lpPagesTable).set({ blocks: next as typeof row.blocks, updatedAt: new Date(), updatedBy: req.authUser?.email ?? undefined }).where(eq(lpPagesTable.id, page.id));
@@ -3079,7 +3079,7 @@ router.put("/lp/partner-rooms/:pageId/plan", async (req: Request, res: Response)
     const [row] = await db.select({ blocks: lpPagesTable.blocks }).from(lpPagesTable).where(and(eq(lpPagesTable.id, page.id), eq(lpPagesTable.tenantId, page.tenantId))).limit(1);
     const next = row ? setRoomPlan(row.blocks, groups) : null;
     if (!next) {
-      res.status(400).json({ error: "This page isn't a Partner Hub." });
+      res.status(400).json({ error: "This page isn't a Partner Workspace." });
       return;
     }
     await db.update(lpPagesTable).set({ blocks: next as typeof row.blocks, updatedAt: new Date(), updatedBy: req.authUser?.email ?? undefined }).where(eq(lpPagesTable.id, page.id));
@@ -3385,7 +3385,7 @@ router.post("/lp/partner-rooms/:pageId/revops-task", async (req: Request, res: R
       .postMessage(page.tenantId, { text: `RevOps action item: ${page.partnerName || page.title}`, channelId: full?.channel ?? undefined, blocks: [{ type: "header", text: { type: "plain_text", text: "🧾 RevOps action item", emoji: true } }, { type: "section", text: { type: "mrkdwn", text: lines.join("\n\n").slice(0, 2900) } }] })
       .catch(() => false);
     if (!posted) {
-      res.status(502).json({ error: "Couldn't post to Slack. Check that Slack is connected and the hub has a channel." });
+      res.status(502).json({ error: "Couldn't post to Slack. Check that Slack is connected and the workspace has a channel." });
       return;
     }
     res.json({ ok: true, mentioned: !!slackMention(full?.mention) });
@@ -3402,7 +3402,7 @@ router.post("/lp/partner-rooms/:pageId/digest/preview", async (req: Request, res
     if (!page) return;
     const digest = await buildRoomDigest(page.id);
     if (!digest) {
-      res.status(400).json({ error: "This page isn't a Partner Hub." });
+      res.status(400).json({ error: "This page isn't a Partner Workspace." });
       return;
     }
     res.json({ subject: digest.email.subject, html: digest.email.html, recipients: digest.recipients, slackText: (digest.slack.blocks[1] as { text?: { text?: string } })?.text?.text ?? "", slackHeader: (digest.slack.blocks[0] as { text?: { text?: string } })?.text?.text ?? "", slackContext: (digest.slack.blocks[2] as { elements?: { text?: string }[] })?.elements?.[0]?.text ?? "", empty: digest.empty });
@@ -3449,12 +3449,12 @@ router.post("/lp/partner-rooms/:pageId/welcome-kits", async (req: Request, res: 
     if (!owned) return;
     const page = await loadRoomPage(owned.id);
     if (!page || !page.isWorkspace) {
-      res.status(400).json({ error: "This page isn't a Partner Hub." });
+      res.status(400).json({ error: "This page isn't a Partner Workspace." });
       return;
     }
     await sendKitsFromRequest(req, res, page, req.authUser?.name || req.authUser?.email || "The account team");
   } catch (err) {
-    req.log.error({ err }, "partner hub welcome kits failed");
+    req.log.error({ err }, "partner workspace welcome kits failed");
     if (!res.headersSent) res.status(500).json({ error: "Could not add to the welcome kit list" });
   }
 });
@@ -3636,7 +3636,7 @@ router.put("/lp/partner-rooms/:pageId/tasks/:taskKey/hidden", async (req: Reques
     const key = String(req.params.taskKey);
     const hide = req.body?.hidden === true;
     if (hide && !page.tasks.has(key)) {
-      res.status(404).json({ error: "That step is no longer on the hub." });
+      res.status(404).json({ error: "That step is no longer on the workspace." });
       return;
     }
     const [row] = await db.select({ hiddenTaskKeys: lpRoomSettingsTable.hiddenTaskKeys }).from(lpRoomSettingsTable).where(eq(lpRoomSettingsTable.pageId, page.id)).limit(1);

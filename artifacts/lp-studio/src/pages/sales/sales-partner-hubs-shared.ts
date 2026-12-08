@@ -1,4 +1,4 @@
-/** One row of the Sales Console's Partner Hubs table, as the server sends it. */
+/** One row of the Sales Console's Partner Workspaces table, as the server sends it. */
 export interface HubRow {
   pageId: number;
   title: string;

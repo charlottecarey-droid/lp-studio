@@ -327,7 +327,7 @@ function viewAsEmail(): string | null {
 }
 /** What the hub may still ask for while viewing as someone: reading, never changing. */
 const VIEW_AS_READS = new Set(["state", "practices", "practice-map", "practice-ids", "practices-export", "roster-template", "scorecard-check"]);
-export const VIEW_AS_READ_ONLY = "You’re viewing the hub as someone else, so nothing can be changed here. Close this view to act as yourself.";
+export const VIEW_AS_READ_ONLY = "You’re viewing the workspace as someone else, so nothing can be changed here. Close this view to act as yourself.";
 
 class RoomStore {
   private snap: RoomSnapshot = EMPTY;

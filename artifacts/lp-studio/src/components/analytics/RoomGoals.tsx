@@ -45,9 +45,9 @@ const STATUS_TONE: Record<HubGoalStatus, string> = { "on-track": "text-blue-700"
 
 /** How a goal's value today reads in the list. Counted goals come from the hub's own practice list. */
 export function goalTodayText(goal: HubGoal, byStage: Record<string, number> | undefined): string {
-  if (goal.metric === "practices_live") return byStage ? String(byStage.live ?? 0) : "Counted in the hub";
-  if (goal.metric === "practices_trained") return byStage ? String((byStage.trained ?? 0) + (byStage.live ?? 0)) : "Counted in the hub";
-  if (goal.metric === "plan_complete") return "Counted in the hub";
+  if (goal.metric === "practices_live") return byStage ? String(byStage.live ?? 0) : "Counted in the workspace";
+  if (goal.metric === "practices_trained") return byStage ? String((byStage.trained ?? 0) + (byStage.live ?? 0)) : "Counted in the workspace";
+  if (goal.metric === "plan_complete") return "Counted in the workspace";
   return goal.current || (typeof goal.currentValue === "number" ? String(goal.currentValue) : "");
 }
 
@@ -138,14 +138,14 @@ export function RoomGoalsSection({
   return (
     <section className="space-y-4" data-room-goals>
       <div className="space-y-1">
-        <p className="text-sm text-muted-foreground">The customer sees these in the hub. Goals with a number also show on the Scorecard.</p>
+        <p className="text-sm text-muted-foreground">The customer sees these in the workspace. Goals with a number also show on the Scorecard.</p>
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
       {state.moduleHidden && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          <span>The customer can’t see these yet: Goals is switched off in this hub.</span>
-          <Button type="button" size="sm" variant="outline" className="h-8" disabled={busy} onClick={() => save({ ...state, moduleHidden: false })} data-room-goals-show>Show it in the hub</Button>
+          <span>The customer can’t see these yet: Goals is switched off in this workspace.</span>
+          <Button type="button" size="sm" variant="outline" className="h-8" disabled={busy} onClick={() => save({ ...state, moduleHidden: false })} data-room-goals-show>Show it in the workspace</Button>
         </div>
       )}
 
@@ -158,7 +158,7 @@ export function RoomGoalsSection({
             </>
           ) : (
             <>
-              <Badge variant="outline">Not agreed yet</Badge> <span className="text-muted-foreground">The customer is asked to agree in the hub.</span>
+              <Badge variant="outline">Not agreed yet</Badge> <span className="text-muted-foreground">The customer is asked to agree in the workspace.</span>
             </>
           )}
         </div>
@@ -231,7 +231,7 @@ export function RoomGoalsSection({
         </label>
         <label className="flex items-center gap-2 text-sm">
           <CheckSwitch checked={!state.moduleHidden} disabled={busy} onChange={(e) => save({ ...state, moduleHidden: !e.target.checked })} />
-          Show the Goals section in the hub
+          Show the Goals section in the workspace
         </label>
       </div>
     </section>
@@ -292,7 +292,7 @@ function GoalEditor({ goal, busy, byStage, isNew = false, onSave, onCancel, onRe
           </label>
         ) : (
           <p className="self-end pb-2 text-xs text-muted-foreground">
-            Updates by itself from the hub{g.metric === "plan_complete" ? "’s action plan" : "’s practice list"}
+            Updates by itself from the workspace{g.metric === "plan_complete" ? "’s action plan" : "’s practice list"}
             {g.metric !== "plan_complete" && byStage ? ` (today: ${goalTodayText(g, byStage)})` : ""}.
           </p>
         )}

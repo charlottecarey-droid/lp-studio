@@ -1,5 +1,5 @@
 /**
- * Partner Hub map, reading side: pull the city, state and ZIP out of an
+ * Partner Workspace map, reading side: pull the city, state and ZIP out of an
  * address written on one line, and read a "Using Dandy" column. Pure text
  * work; the ZIP → map position table lives in `zipCentroids.ts`.
  */

@@ -48,8 +48,8 @@ export function summarySections(i: HubSummaryInput): SummarySection[] {
     out.push({
       title: `Customer engagement, last ${e.windowDays} days`,
       lines: e.visits
-        ? [`${e.visits} ${e.visits === 1 ? "visit" : "visits"} by ${e.people} ${e.people === 1 ? "person" : "people"}${mins ? `, ${mins} min in the hub` : ""}`, ...(e.lastAt ? [`Last visit ${day(new Date(e.lastAt))}`] : []), ...(e.top.length ? [`Most opened: ${e.top.slice(0, 3).map((t) => `${t.label} (${t.opens})`).join(", ")}`] : [])]
-        : ["Nobody from the customer has opened the hub in this period"],
+        ? [`${e.visits} ${e.visits === 1 ? "visit" : "visits"} by ${e.people} ${e.people === 1 ? "person" : "people"}${mins ? `, ${mins} min in the workspace` : ""}`, ...(e.lastAt ? [`Last visit ${day(new Date(e.lastAt))}`] : []), ...(e.top.length ? [`Most opened: ${e.top.slice(0, 3).map((t) => `${t.label} (${t.opens})`).join(", ")}`] : [])]
+        : ["Nobody from the customer has opened the workspace in this period"],
     });
   }
   out.push({ title: "Open with us", lines: i.openRequests.length ? i.openRequests.slice(0, 8).map((r) => `${r.subject} (${r.status})`).concat(i.openRequests.length > 8 ? [`and ${i.openRequests.length - 8} more`] : []) : ["No open requests"] });

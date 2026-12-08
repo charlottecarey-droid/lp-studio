@@ -67,7 +67,7 @@ export function buildScheduledPrompt(opts: { ownPrompt: string; channel: string;
   return [
     `Every ${opts.day} at ${opts.time || "8:00 AM"}, write my weekly update for the last 7 days.`,
     "",
-    "Use LP Studio: call weekly_summary first for my accounts' engagement, page and microsite visits, and Partner Hub activity. Include links back to LP Studio.",
+    "Use LP Studio: call weekly_summary first for my accounts' engagement, page and microsite visits, and Partner Workspace activity. Include links back to LP Studio.",
     "Also use my other connected tools (Salesforce, Attention, Slack and anything else connected) for deal movement, calls and conversations from the same week.",
     "",
     own ? `Write it like this:\n${own}` : "Write it as a short update: highlights, accounts heating up, what customers engaged with, and next steps.",
@@ -118,7 +118,7 @@ export function ClaudeConnectorContent() {
       <section>
         <SettingsSectionHeader
           title="Use LP Studio in Claude"
-          description="Let your own Claude read your LP Studio accounts, page engagement and Partner Hubs, and create drafts for you. If you allow it, Claude can also edit pages and publish them when you say so. It acts as you, in this workspace, and never sends anything."
+          description="Let your own Claude read your LP Studio accounts, page engagement and Partner Workspaces, and create drafts for you. If you allow it, Claude can also edit pages and publish them when you say so. It acts as you, in this workspace, and never sends anything."
         />
         <Card className="p-4 mt-3 space-y-4">
           <div>

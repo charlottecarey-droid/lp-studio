@@ -991,7 +991,7 @@ function cleanGoals(raw: unknown): { goals: RoomGoalsInput; error: string | null
   const list = Array.isArray(b.items) ? b.items : [];
   const items: RoomGoalInput[] = [];
   const used = new Set<string>();
-  let error: string | null = list.length > ROOM_GOALS_MAX ? `A hub can have up to ${ROOM_GOALS_MAX} goals.` : null;
+  let error: string | null = list.length > ROOM_GOALS_MAX ? `A workspace can have up to ${ROOM_GOALS_MAX} goals.` : null;
   for (const entry of list.slice(0, ROOM_GOALS_MAX)) {
     const g = (entry && typeof entry === "object" ? entry : {}) as Record<string, unknown>;
     const title = cleanText(g.title, 160);
@@ -1173,7 +1173,7 @@ export function parseRoomLinks(raw: unknown): { ok: true; links: RoomLinkInput[]
     if (description.length > 200) return { ok: false, error: "Keep link descriptions under 200 characters." };
     const fileUrl = typeof r.fileUrl === "string" ? r.fileUrl.trim() : "";
     if (fileUrl) {
-      if (!isStoredFileUrl(fileUrl)) return { ok: false, error: `“${title}” isn't a file this hub can show. Upload it again.` };
+      if (!isStoredFileUrl(fileUrl)) return { ok: false, error: `“${title}” isn't a file this workspace can show. Upload it again.` };
       links.push({ ...(typeof r.key === "string" && r.key.trim() ? { key: r.key.trim().slice(0, 80) } : {}), title, ...(description ? { description } : {}), url: fileUrl, fileUrl, kind: r.kind === "image" ? "image" : "pdf", ...linkViewKey(r.viewKey), ...(r.hidden === true ? { hidden: true } : {}) });
       continue;
     }
@@ -1315,7 +1315,7 @@ export function roomOgCardCopy(blocks: unknown, brandName: string): { headline: 
   const brand = brandName.trim();
   const fallback = [partner, brand].filter(Boolean).join(" × ");
   return {
-    headline: text(props.headline) || `${fallback} Partnership Hub`.trim(),
+    headline: text(props.headline) || `${fallback} Partnership Workspace`.trim(),
     subheadline: text(props.lede),
   };
 }

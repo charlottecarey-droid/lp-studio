@@ -43,7 +43,7 @@ export function GiftToggle({ email, gifts, onChange }: { email: string; gifts: H
   if (gifts.accepted.includes(e)) return <Badge variant="secondary" className="gap-1 whitespace-nowrap" data-room-gift-accepted={e}><Gift className="h-3 w-3" /> Gift accepted</Badge>;
   const on = gifts.enabled && !gifts.off.includes(e);
   return (
-    <label className={`flex shrink-0 items-center gap-1.5 text-xs ${gifts.enabled ? "cursor-pointer text-foreground" : "cursor-not-allowed text-muted-foreground"}`} title={gifts.enabled ? (on ? "They are offered a welcome gift in the hub" : "No welcome gift for this person") : "Welcome gifts are off for this hub"}>
+    <label className={`flex shrink-0 items-center gap-1.5 text-xs ${gifts.enabled ? "cursor-pointer text-foreground" : "cursor-not-allowed text-muted-foreground"}`} title={gifts.enabled ? (on ? "They are offered a welcome gift in the workspace" : "No welcome gift for this person") : "Welcome gifts are off for this workspace"}>
       <input type="checkbox" checked={on} disabled={!gifts.enabled} onChange={(ev) => onChange(e, ev.target.checked)} aria-label={`Welcome gift for ${email}`} data-room-gift-toggle={e} />
       <Gift className="h-3.5 w-3.5" aria-hidden /> Gift
     </label>
@@ -53,7 +53,7 @@ export function GiftToggle({ email, gifts, onChange }: { email: string; gifts: H
 /** "View as": open the hub as this person sees it (read only). */
 export function ViewAsButton({ email, name, onViewAs }: { email: string; name?: string | null; onViewAs: (email: string) => void }) {
   return (
-    <Button type="button" size="sm" variant="ghost" className="h-7 shrink-0 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground" onClick={() => onViewAs(email)} title={`Open the hub as ${name || email} sees it. Read only.`} aria-label={`View the hub as ${name || email}`} data-room-view-as-open={email.toLowerCase()}>
+    <Button type="button" size="sm" variant="ghost" className="h-7 shrink-0 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground" onClick={() => onViewAs(email)} title={`Open the workspace as ${name || email} sees it. Read only.`} aria-label={`View the workspace as ${name || email}`} data-room-view-as-open={email.toLowerCase()}>
       <Eye className="h-3.5 w-3.5" /> View as
     </Button>
   );
@@ -123,7 +123,7 @@ export function RoomInviteSection({ pageId, onInvited, hideIntro = false, gifts,
 
   return (
     <div className="space-y-3" data-room-invite>
-      {!hideIntro && <p className="text-xs text-muted-foreground">Each person gets an email with their own link. The hub must be published first.</p>}
+      {!hideIntro && <p className="text-xs text-muted-foreground">Each person gets an email with their own link. The workspace must be published first.</p>}
       {contacts === null ? (
         <p className="text-sm text-muted-foreground">Loading the account's contacts…</p>
       ) : contacts.length === 0 ? (

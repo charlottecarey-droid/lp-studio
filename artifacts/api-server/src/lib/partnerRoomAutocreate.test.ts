@@ -65,7 +65,7 @@ describe("signed accounts from the sheet", () => {
   });
 });
 
-describe("a hub made from the workspace's own template", () => {
+describe("a workspace made from the workspace's own template", () => {
   const template = [
     { id: "hero", type: "hub-hero", props: { headline: "x" } },
     {
@@ -100,7 +100,7 @@ describe("a hub made from the workspace's own template", () => {
     expect((template[1].props as any).planGroups[0].rows[0].status).toBe("done");
   });
 
-  it("is what a new hub starts from when given, with the workspace's files and links and the practice site added as usual", () => {
+  it("is what a new workspace starts from when given, with the workspace's files and links and the practice site added as usual", () => {
     const blocks = roomBlocksForAccount("Southeast Dental Partners", "southeast-hub", [{ assetKey: "dandy-logos", fileUrl: "https://drive.example/logos" }], "https://partners.example.com/southeast-practices", template);
     const room = (blocks as { type: string; props: Record<string, any> }[]).find((b) => b.type === "room-workspace")!.props;
     expect(room.planGroups[0].rows.map((r: any) => r.task)).toEqual(["Our own step", "Another"]);
@@ -113,8 +113,8 @@ describe("a hub made from the workspace's own template", () => {
   });
 });
 
-describe("a pinned note on the hub template", () => {
-  it("comes into every new hub, pinned the day the hub is made; other sections and the order come as they are", () => {
+describe("a pinned note on the workspace template", () => {
+  it("comes into every new workspace, pinned the day the workspace is made; other sections and the order come as they are", () => {
     const template = [{ type: "room-workspace", props: { partnerName: "Template", overviewOrder: ["n1", "progress"], overviewExtras: [
       { key: "n1", kind: "text", title: "Book your kickoff call", body: "Hi {first name}", pinnedAt: "2026-01-02T00:00:00.000Z", signedBy: "Someone Else", items: [{ title: "Book", url: "{booking link}" }] },
       { key: "v1", kind: "video", title: "Welcome", videos: [{ title: "Welcome", url: "https://youtu.be/dQw4w9WgXcQ" }] },
@@ -161,7 +161,7 @@ describe("after a room is created", () => {
   });
   it("writes the alert email with the edit link, escaped, and marks a test", () => {
     const mail = roomCreatedEmail(account, links);
-    expect(mail.subject).toBe("New Partner Hub: MB2 <Dental>");
+    expect(mail.subject).toBe("New Partner Workspace: MB2 <Dental>");
     expect(mail.html).toContain("MB2 &lt;Dental&gt;");
     expect(mail.html).not.toContain("<Dental>");
     expect(mail.html).toContain('href="https://app.example.com/builder/42"');
@@ -177,11 +177,11 @@ describe("after a room is created", () => {
     ];
     expect(signedAccountsFromSheet(tab)).toEqual([{ key: "southeast-dental-partners", name: "Southeast Dental Partners", signedDate: "1/13/2026", owner: "Samantha Mackinnon", sfdcId: "0015d00003OioNlAAJ" }]);
   });
-  it("writes the QA task for a new hub with the DSO's name and both links", () => {
+  it("writes the QA task for a new workspace with the DSO's name and both links", () => {
     const task = hubQaTask(account, links);
     expect(task.name).toBe("QA marketing materials and set-up - MB2 <Dental>");
     expect(task.notes).toContain("DSO: MB2 <Dental>");
-    expect(task.notes).toContain("Open the hub (edit): https://app.example.com/builder/42");
+    expect(task.notes).toContain("Open the workspace (edit): https://app.example.com/builder/42");
     expect(task.notes).toContain("Customer link (works once published): https://partners.example.com/mb2-dental-hub");
     expect(task.notes).toContain("Account owner: Molly Reilly");
     expect(hubQaTask({ ...account, owner: null, signedDate: null }, links).notes).not.toContain("Account owner");
@@ -195,8 +195,8 @@ describe("after a room is created", () => {
   });
 });
 
-describe("a hub past its rollout saved as a template", () => {
-  it("gives new hubs the launch plan, not its later one", () => {
+describe("a workspace past its rollout saved as a template", () => {
+  it("gives new workspaces the launch plan, not its later one", () => {
     const launch = [{ title: "Days 0–5", rows: [{ key: "a", task: "A", status: "done" }, { key: "b", task: "B", status: "not-started" }] }];
     const moved = setRoomStage([{ type: "room-workspace", props: { partnerName: "MB2", planGroups: launch } }], { stage: "expansion", timelineView: "practices", waves: [] }, new Date("2026-11-22T15:00:00Z"), { decisions: { b: "retire" } })!;
     const fresh = hubBlocksFromTemplate(moved, "Next DSO") as { props: Record<string, unknown> }[];

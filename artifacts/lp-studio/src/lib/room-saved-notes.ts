@@ -1,5 +1,5 @@
 /**
- * The workspace's saved Partner Hub notes, for the builder: pinned notes a
+ * The workspace's saved Partner Workspace notes, for the builder: pinned notes a
  * rep saved to add to any hub ("Book your kickoff call", "Lab tour invite").
  * One shared copy for the whole builder window (the preview's Add section
  * menu and the side panel see the same list), loaded once and kept current

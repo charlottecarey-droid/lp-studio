@@ -400,7 +400,7 @@ function AppRouter() {
         <Route path="/sales/pages">{() => <PermRoute perm="sales_accounts" fallback="/sales"><SalesPages /></PermRoute>}</Route>
         <Route path="/sales/accounts/:id">{() => <PermRoute perm="sales_accounts" fallback="/"><SalesAccounts /></PermRoute>}</Route>
         <Route path="/sales/accounts">{() => <PermRoute perm="sales_accounts" fallback="/"><SalesAccounts /></PermRoute>}</Route>
-        {/* The product was "Partner Hubs": its old addresses (bookmarks, links in Slack) go to the new ones, tab and all. */}
+        {/* The product was "Partner Workspaces": its old addresses (bookmarks, links in Slack) go to the new ones, tab and all. */}
         <Route path="/sales/partner-hubs/:id">{(params) => <Redirect to={`/sales/partnerships/${params.id}${typeof window !== "undefined" ? window.location.search : ""}`} replace />}</Route>
         <Route path="/sales/partner-hubs">{() => <Redirect to="/sales/partnerships" replace />}</Route>
         <Route path="/sales/partnerships/:id">{() => <PermRoute perm="sales_accounts" fallback="/sales"><SalesPartnerHubs /></PermRoute>}</Route>

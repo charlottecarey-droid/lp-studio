@@ -141,7 +141,7 @@ describe("room-workspace — registry + default render", () => {
     expect(html).toContain("Doctors by practice, so training reaches the right people");
     expect(html).toContain("A joint announcement for trade press.");
   });
-  it("calls the launch sections Marketing once the hub is past its rollout", () => {
+  it("calls the launch sections Marketing once the workspace is past its rollout", () => {
     expect(roomMarketingNames(undefined)).toEqual({ module: "Launch & marketing", kit: "Launch kit", ready: "Ready for launch" });
     expect(roomMarketingNames("rollout").kit).toBe("Launch kit");
     expect(roomMarketingNames("expansion")).toEqual({ module: "Marketing", kit: "Marketing", ready: "Ready to use" });
@@ -169,10 +169,10 @@ describe("room-workspace — registry + default render", () => {
   });
   it("renders the cover with both names, a single h1, the module list and the overview", () => {
     const html = render();
-    expect(html).toContain("Acme Group × Northwind Partnership Hub</");
+    expect(html).toContain("Acme Group × Northwind Partnership Workspace</");
     expect(render({ headline: "Welcome, {{account}}" })).toContain("Welcome, Acme Group</");
-    expect(roomHeadline("", "Acme", "")).toBe("Acme Partnership Hub");
-    expect(roomHeadlineDefault("Northwind")).toBe("{{account}} × Northwind Partnership Hub");
+    expect(roomHeadline("", "Acme", "")).toBe("Acme Partnership Workspace");
+    expect(roomHeadlineDefault("Northwind")).toBe("{{account}} × Northwind Partnership Workspace");
     expect((html.match(/<h1/g) ?? []).length).toBe(1);
     expect(html).toContain("data-room-request-button");
     expect((html.match(/data-room-nav="/g) ?? []).length).toBe(9); // the launch kit lives inside Launch & marketing, meeting notes inside Calendar
@@ -482,10 +482,10 @@ describe("room-workspace — welcome banner and needs your attention", () => {
   });
   it("the account name is a variable: one template reads right for any customer, and edits still reach the stored props", () => {
     const base = structuredClone(ROOM_WORKSPACE_DEFAULT_PROPS);
-    const raw = { ...base, partnerName: "MB2 Dental", partnerShort: "MB2", eyebrow: "Partner Hub for [Partner]", kitIntro: "Made for {{account}}.", hiddenModules: ["overview", "practices", "wins", "goals"] as never };
+    const raw = { ...base, partnerName: "MB2 Dental", partnerShort: "MB2", eyebrow: "Partner Workspace for [Partner]", kitIntro: "Made for {{account}}.", hiddenModules: ["overview", "practices", "wins", "goals"] as never };
     const html = renderToStaticMarkup(createElement(BlockRoomWorkspace, { props: raw, brand: BRAND }));
-    expect(html).toContain("Partner Hub for MB2");
-    expect(html).toContain("MB2 Dental × Northwind Partner Hub");
+    expect(html).toContain("Partner Workspace for MB2");
+    expect(html).toContain("MB2 Dental × Northwind Partner Workspace");
     expect(html).not.toContain("[Partner]");
     const { props, rawOf } = resolveRoomProps(raw);
     expect(props.kitIntro).toBe("Made for MB2 Dental.");
@@ -693,14 +693,14 @@ describe("room-workspace — welcome banner and needs your attention", () => {
     expect(kitOnly).toContain('data-room-launch="ready"');
     expect(kitOnly).not.toContain('data-room-launch="decide"');
   });
-  it("a hub that asks for an email shows a stranger the cover and one question, and nothing else", () => {
+  it("a workspace that asks for an email shows a stranger the cover and one question, and nothing else", () => {
     // What the server sends a stranger: the cover only, marked as gated.
     const html = render({ requireEmail: true, gated: true, partnerName: "MB2 Dental", title: "launch plan", lede: "The plan we run together." } as never);
     expect(html).toContain("data-room-gate");
-    expect(html).toMatch(/<h1[^>]*>MB2 Dental × Northwind Partnership Hub<\/h1>/);
+    expect(html).toMatch(/<h1[^>]*>MB2 Dental × Northwind Partnership Workspace<\/h1>/);
     expect(html).not.toContain("The plan we run together.");
-    expect(coverLabel("Northwind Partner Hub", "Northwind")).toBe("Partner Hub");
-    expect(coverLabel("Partner Hub", "Northwind")).toBe("Partner Hub");
+    expect(coverLabel("Northwind Partner Workspace", "Northwind")).toBe("Partner Workspace");
+    expect(coverLabel("Partner Workspace", "Northwind")).toBe("Partner Workspace");
     expect(coverLabel("Northwind", "Northwind")).toBe("Northwind");
     expect(html).toContain("data-room-gate-card");
     expect(html).not.toContain("data-room-nav="); // no tabs
@@ -753,7 +753,7 @@ describe("the customer's logo on the action plan", () => {
   });
 });
 
-describe("the hub's top-bar button", () => {
+describe("the workspace's top-bar button", () => {
   it("is a link by default, and only when there is a real address", () => {
     expect(roomScheduleCta({ scheduleUrl: "https://calendly.com/sam" })).toEqual({ action: "url", url: "https://calendly.com/sam" });
     expect(roomScheduleCta({ scheduleUrl: "" })).toBeNull();

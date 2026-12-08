@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { pageKind } from "./page-kind";
 
 describe("pageKind", () => {
-  it("a page with the hub block is a Partner Hub", () => {
+  it("a page with the hub block is a Partner Workspace", () => {
     expect(pageKind([{ type: "hero" }, { type: "room-workspace" }])).toBe("hub");
   });
   it("a practice sign-up page is a microsite", () => {

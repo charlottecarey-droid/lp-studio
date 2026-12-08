@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 
 /**
- * On an account: open its Partner Hub, or make one. Making one is the same
- * creation the Partner Hubs page runs, and an account never gets two.
+ * On an account: open its Partner Workspace, or make one. Making one is the same
+ * creation the Partner Workspaces page runs, and an account never gets two.
  */
 export function AccountHubButton({ accountId }: { accountId: number }) {
   const [, navigate] = useLocation();
@@ -28,7 +28,7 @@ export function AccountHubButton({ accountId }: { accountId: number }) {
     return (
       <Button variant="outline" size="sm" className="gap-2 shrink-0" onClick={() => navigate(`/sales/partnerships/${data.hubPageId}`)} data-account-hub="open">
         <DoorOpen className="w-3.5 h-3.5" />
-        Partner Hub
+        Partner Workspace
       </Button>
     );
   }
@@ -42,13 +42,13 @@ export function AccountHubButton({ accountId }: { accountId: number }) {
       void qc.invalidateQueries({ queryKey: ["partner-hubs"] });
       navigate(`/sales/partnerships/${j.pageId}`);
     } else {
-      toast({ title: "Couldn't create the hub", description: j.error ?? "Try again in a moment.", variant: "destructive" });
+      toast({ title: "Couldn't create the workspace", description: j.error ?? "Try again in a moment.", variant: "destructive" });
     }
   };
   return (
     <Button variant="outline" size="sm" className="gap-2 shrink-0" onClick={create} disabled={busy} data-account-hub="create">
       <DoorOpen className="w-3.5 h-3.5" />
-      {busy ? "Creating the hub…" : "Create Partner Hub"}
+      {busy ? "Creating the workspace…" : "Create Partner Workspace"}
     </Button>
   );
 }

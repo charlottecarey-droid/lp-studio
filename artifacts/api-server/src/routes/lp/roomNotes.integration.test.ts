@@ -1,5 +1,5 @@
 /**
- * Saved Partner Hub notes (Nov 2026): GET / POST (a name in use updates that
+ * Saved Partner Workspace notes (Nov 2026): GET / POST (a name in use updates that
  * note) / DELETE /lp/room-notes, workspace-scoped. Runs on ephemeral Postgres,
  * or on a test database via LP_IT_DATABASE_URL (marker-guarded).
  */
@@ -104,7 +104,7 @@ afterAll(async () => {
   epg?.stop();
 });
 
-describe.skipIf(!localPg)("saved Partner Hub notes API", () => {
+describe.skipIf(!localPg)("saved Partner Workspace notes API", () => {
   const kickoff = { title: "Let's book your kickoff call", body: "Hi {first name},\n\nPick a time.", items: [{ title: "Book your kickoff call", url: "{booking link}" }] };
 
   it("saves a note, lists it, and saving the same name again (any case) updates it", async () => {

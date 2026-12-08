@@ -184,7 +184,7 @@ const s = (v: string | null | undefined): string => (typeof v === "string" ? v.t
  *  onto the image as literal tags. Every card captured before this carries the
  *  raw text, so they all need re-capturing, not just newly-created pages.
  *
- *  v4 — Partner Hub cards say the hub's cover headline with no second logo
+ *  v4 — Partner Workspace cards say the hub's cover headline with no second logo
  *  (they used to read "launch plan" beside the customer's logo). */
 export const CURRENT_OG_CARD_VERSION = 4;
 

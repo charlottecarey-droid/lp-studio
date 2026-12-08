@@ -30,7 +30,7 @@ describe("post-rollout timeline", () => {
     expect(partnerSince("soon")).toBe("");
   });
 
-  it("the Partner Hubs list shows the day during the rollout and practices live after it", () => {
+  it("the Partner Workspaces list shows the day during the rollout and practices live after it", () => {
     expect(hubStageText({ day: 48, stage: "rollout", practices: { total: 60, live: 28 } })).toBe("Day 48");
     expect(hubStageText({ day: null, practices: null })).toBe("Not started");
     expect(hubStageText({ day: 120, stage: "expansion", practices: { total: 60, live: 28 } })).toBe("28 of 60 live");

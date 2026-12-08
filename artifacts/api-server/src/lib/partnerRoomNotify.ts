@@ -1,5 +1,5 @@
 /**
- * Partner Hub, for the account team: what needs a rep across a hub, the email
+ * Partner Workspace, for the account team: what needs a rep across a hub, the email
  * that tells the account owner about activity (for hubs set to email instead
  * of, or as well as, Slack), and the reminder a rep sends the customer. Pure
  * functions: no database, no sending.
@@ -53,10 +53,10 @@ const hex = (c: string | undefined) => (/^#[0-9a-f]{6}$/i.test(c ?? "") ? (c as 
 export function teamNotifyEmail(input: { hubTitle: string; headline: string; lines: string[]; hubUrl?: string; brandColor?: string }): { subject: string; html: string } {
   const color = hex(input.brandColor);
   const head = plainHeadline(input.headline);
-  const body = `<tr><td style="padding:28px 32px 0;font-size:15px;line-height:1.6;color:#0E1A16">${input.lines.filter((l) => l.trim()).map((l) => `<div style="margin:0 0 10px">${slackLineToHtml(l)}</div>`).join("")}</td></tr>${input.hubUrl ? `<tr><td style="padding:18px 32px 32px">${button(color, input.hubUrl, "Open the hub")}</td></tr>` : `<tr><td style="padding:0 0 28px"></td></tr>`}`;
+  const body = `<tr><td style="padding:28px 32px 0;font-size:15px;line-height:1.6;color:#0E1A16">${input.lines.filter((l) => l.trim()).map((l) => `<div style="margin:0 0 10px">${slackLineToHtml(l)}</div>`).join("")}</td></tr>${input.hubUrl ? `<tr><td style="padding:18px 32px 32px">${button(color, input.hubUrl, "Open the workspace")}</td></tr>` : `<tr><td style="padding:0 0 28px"></td></tr>`}`;
   return {
     subject: `${input.hubTitle}: ${head}`,
-    html: shell(color, "Partner Hub", head, body, `You're getting this because you own this account and the hub is set to email you about activity. Change it in the hub's Settings, under Notifications. To act on it, open Partner Hubs in the Sales Console.`),
+    html: shell(color, "Partner Workspace", head, body, `You're getting this because you own this account and the workspace is set to email you about activity. Change it in the workspace's Settings, under Notifications. To act on it, open Partner Workspaces in the Sales Console.`),
   };
 }
 
@@ -68,9 +68,9 @@ export function reminderEmail(input: { partnerName: string; senderName: string; 
   const rows = shown.map((x) => `<tr><td style="padding:0 0 8px"><a href="${esc(input.hubUrl)}" style="display:block;text-decoration:none;color:#0E1A16"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #E7E7E0;border-radius:10px"><tr><td style="padding:13px 16px;font-size:15px;line-height:1.4;color:#0E1A16">${esc(x)}</td><td width="34" align="right" style="padding:13px 16px 13px 0;font-size:16px;color:#5C6B61">&rarr;</td></tr></table></a></td></tr>`).join("");
   const note = (input.note ?? "").trim();
   const body = `${note ? `<tr><td style="padding:28px 32px 0;font-size:15px;line-height:1.6;color:#0E1A16">${esc(note).replace(/\n/g, "<br>")}<div style="margin-top:6px;font-size:13px;color:#5C6B61">${esc(input.by)}</div></td></tr>` : ""}
-<tr><td style="padding:${note ? 22 : 28}px 32px 0;font-size:15px;line-height:1.6;color:#0E1A16">${shown.length === 1 ? "One thing is" : `${input.items.length} things are`} waiting on you in your Partner Hub. Each takes a minute or two.</td></tr>
+<tr><td style="padding:${note ? 22 : 28}px 32px 0;font-size:15px;line-height:1.6;color:#0E1A16">${shown.length === 1 ? "One thing is" : `${input.items.length} things are`} waiting on you in your Partner Workspace. Each takes a minute or two.</td></tr>
 <tr><td style="padding:14px 32px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>${more > 0 ? `<div style="margin-top:4px;font-size:14px;color:#5C6B61">and ${more} more</div>` : ""}</td></tr>
-<tr><td align="center" style="padding:26px 32px 34px">${button(color, input.hubUrl, "Open your Partner Hub")}</td></tr>`;
+<tr><td align="center" style="padding:26px 32px 34px">${button(color, input.hubUrl, "Open your Partner Workspace")}</td></tr>`;
   return {
     subject: `${input.partnerName} × ${input.senderName}: ${input.items.length === 1 ? "one thing is" : `${input.items.length} things are`} waiting on you`,
     html: shell(color, `${input.partnerName} × ${input.senderName}`, "A quick reminder", body, `Sent by ${esc(input.by)} as part of the ${esc(input.partnerName)} and ${esc(input.senderName)} partnership. Reply to this email to reach them.`),

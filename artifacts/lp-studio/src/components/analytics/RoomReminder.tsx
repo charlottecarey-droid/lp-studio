@@ -53,13 +53,13 @@ export function RoomReminderSection({ pageId, waiting, people, lastAt, published
           </ul>
         </div>
         {!open && (
-          <Button size="sm" variant="outline" className="gap-1" onClick={() => setOpen(true)} disabled={!published || people.length === 0} title={!published ? "Publish the hub first: the reminder links to it" : people.length === 0 ? "Nobody has access yet: invite the customer's team under Invites" : undefined} data-room-reminder-open>
+          <Button size="sm" variant="outline" className="gap-1" onClick={() => setOpen(true)} disabled={!published || people.length === 0} title={!published ? "Publish the workspace first: the reminder links to it" : people.length === 0 ? "Nobody has access yet: invite the customer's team under Invites" : undefined} data-room-reminder-open>
             <BellRing className="h-3.5 w-3.5" /> Send a reminder
           </Button>
         )}
       </div>
       {lastAt && !open && <p className="text-xs text-muted-foreground">Last reminder sent {day(lastAt)}.</p>}
-      {!open && (!published || people.length === 0) && <p className="text-xs text-muted-foreground">{!published ? "Publish the hub to send a reminder." : "Invite the customer’s team under Invites to send a reminder."}</p>}
+      {!open && (!published || people.length === 0) && <p className="text-xs text-muted-foreground">{!published ? "Publish the workspace to send a reminder." : "Invite the customer’s team under Invites to send a reminder."}</p>}
       {open && (
         <div className="space-y-3 rounded-md border p-3">
           <div>
@@ -74,7 +74,7 @@ export function RoomReminderSection({ pageId, waiting, people, lastAt, published
             </div>
           </div>
           <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Add a line (optional)</span><Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={600} /></label>
-          <p className="text-xs text-muted-foreground">The email lists the next few things waiting on them and links to the hub.</p>
+          <p className="text-xs text-muted-foreground">The email lists the next few things waiting on them and links to the workspace.</p>
           <div className="flex items-center gap-2">
             <Button size="sm" variant="brand" disabled={busy || picked.size === 0} onClick={send} data-room-reminder-send>{busy ? "Sending…" : `Send to ${picked.size} ${picked.size === 1 ? "person" : "people"}`}</Button>
             <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>

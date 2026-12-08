@@ -589,7 +589,7 @@ const httpServer = app.listen(port, (err) => {
   setTimeout(() => {
     void runSnapshotReconcile();
   }, LP_SNAPSHOT_RECONCILE_BOOT_DELAY_MS).unref();
-  // A second pass a little later: Partner Hubs follow the live app build
+  // A second pass a little later: Partner Workspaces follow the live app build
   // (appBuild.ts), and during a rollout the first pass can still read the
   // previous build from the site. Cheap when nothing is behind (HEADs only).
   setTimeout(() => {

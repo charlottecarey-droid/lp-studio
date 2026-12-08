@@ -143,6 +143,6 @@ describe("acting on a play", () => {
     expect(req.subject).toBe("Dandy After Hours roadshow in Charlotte, NC (requested 2026-11-20)");
     expect(req.notes).toContain("Requested by: Rae Rep");
     expect(req.notes).toContain("Playbook play: Roadshows");
-    expect(req.notes).toContain("Hub: https://partners.example.com/southeast");
+    expect(req.notes).toContain("Workspace: https://partners.example.com/southeast");
   });
 });

@@ -18,8 +18,8 @@ export function activityLabel(method: string, rest: string, body: Record<string,
   const m = method.toUpperCase();
   const path = rest.replace(/^\/+|\/+$/g, "");
   if (m === "GET") return null;
-  if (path === "publish") return b.publish === false ? "Unpublished the hub" : "Published the hub";
-  if (path === "archive") return b.archived === false ? "Brought the hub back from the archive" : "Archived the hub";
+  if (path === "publish") return b.publish === false ? "Unpublished the workspace" : "Published the workspace";
+  if (path === "archive") return b.archived === false ? "Brought the workspace back from the archive" : "Archived the workspace";
   if (path === "remind") return "Sent the customer a reminder";
   if (path === "invite") return "Invited people from the customer’s team";
   if (path === "members") return "Changed who has access";
@@ -64,7 +64,7 @@ export function recordHubActivity(req: Request, res: Response, next: NextFunctio
       const [last] = await db.select({ actor: lpRoomActivityTable.actor, action: lpRoomActivityTable.action, createdAt: lpRoomActivityTable.createdAt }).from(lpRoomActivityTable).where(and(eq(lpRoomActivityTable.pageId, pageId), eq(lpRoomActivityTable.tenantId, user.tenantId!))).orderBy(desc(lpRoomActivityTable.createdAt)).limit(1);
       if (last && last.actor === actor && last.action === action && Date.now() - last.createdAt.getTime() < ACTIVITY_QUIET_MS) return;
       await db.insert(lpRoomActivityTable).values({ tenantId: user.tenantId!, pageId, actor, action });
-    })().catch((err) => req.log?.warn?.({ err }, "hub activity note failed"));
+    })().catch((err) => req.log?.warn?.({ err }, "workspace activity note failed"));
   });
   next();
 }

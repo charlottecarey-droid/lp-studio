@@ -991,9 +991,9 @@ export function groupLaunch(assets: RoomAsset[], programs: RoomProgram[], choice
 
 export const ROOM_GOALS_AGREED_KEY = "goals-agreed";
 
-/** The one line under the hub: "Signature Dental Partners × Dandy Partner Hub". */
+/** The one line under the hub: "Signature Dental Partners × Dandy Partner Workspace". */
 export function roomFooterLine(partnerName: string | undefined, brandName: string | undefined): string {
-  return `${[(partnerName ?? "").trim(), (brandName ?? "").trim()].filter(Boolean).join(" × ")} Partner Hub`.trim();
+  return `${[(partnerName ?? "").trim(), (brandName ?? "").trim()].filter(Boolean).join(" × ")} Partner Workspace`.trim();
 }
 export const ROOM_PRACTICE_STAGE_LABEL: Record<string, string> = { not_started: "Not started", scheduling: "Scheduling", training_booked: "Training booked", trained: "Trained", live: "Live" };
 
@@ -2626,7 +2626,7 @@ export function BlockRoomWorkspace({ props: sentProps, brand, blockId, onFieldCh
           <div className="prw-mod" data-room-view={active}>
             {snapshot.asCustomer && (
               <div className="prw-preview" role="status" data-room-as-customer>
-                You are seeing this hub as the customer does. Anything you tick or upload here is saved.
+                You are seeing this workspace as the customer does. Anything you tick or upload here is saved.
               </div>
             )}
             {snapshot.viewAs && (
@@ -3625,7 +3625,7 @@ function MilestoneAction({ row, snapshot, store, isEditor, onNeedEmail, onGo }: 
         </button>
       )}
       {takesLogo && logoAs === "button" && (
-        <button type="button" className="prw-btn pri" onClick={pickLogo} disabled={busy} title="Upload your logo (PNG or JPG). It goes on the hub and on everything we make for you." aria-label="Upload your logo" data-room-action="logo">
+        <button type="button" className="prw-btn pri" onClick={pickLogo} disabled={busy} title="Upload your logo (PNG or JPG). It goes on the workspace and on everything we make for you." aria-label="Upload your logo" data-room-action="logo">
           {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Upload aria-hidden />} {busy ? "Saving" : logoLabel}
         </button>
       )}
@@ -3837,7 +3837,7 @@ const SHIPPING_FORM: RequestForm = {
 /** What the headline says when nobody typed one, with the customer's name left as a variable. */
 export function roomHeadlineDefault(brandName: string | undefined): string {
   const brand = (brandName ?? "").trim();
-  return brand ? `{{account}} × ${brand} Partnership Hub` : "{{account}} Partnership Hub";
+  return brand ? `{{account}} × ${brand} Partnership Workspace` : "{{account}} Partnership Workspace";
 }
 
 /** The cover headline: what was typed, else "Customer × Us Partnership Hub". */
@@ -3847,7 +3847,7 @@ export function roomHeadline(headline: string | undefined, partnerName: string |
   return roomHeadlineDefault(brandName).replace("{{account}}", (partnerName ?? "").trim()).trim();
 }
 
-/** The small label above the customer's name. The logos already say who we are, so a leading brand name is dropped ("Dandy Partner Hub" reads "Partner Hub"). */
+/** The small label above the customer's name. The logos already say who we are, so a leading brand name is dropped ("Dandy Partner Workspace" reads "Partner Workspace"). */
 export function coverLabel(eyebrow: string | undefined, brandName: string | undefined): string {
   const label = (eyebrow ?? "").trim();
   const brand = (brandName ?? "").trim();
@@ -4013,7 +4013,7 @@ function RoomGate({ store, loading, partner, brandName }: { store: RoomStoreHand
       ) : (
         <form onSubmit={submit}>
           <h2 style={{ fontFamily: BRAND_DISPLAY_STACK }}>Enter your work email to get started</h2>
-          <p>We’ll email you a link that opens the hub.</p>
+          <p>We’ll email you a link that opens the workspace.</p>
           <div className="row">
             <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Work email" data-room-gate-email />
             <button type="submit" className="prw-btn pri" disabled={busy || !store}>{busy ? "Sending…" : "Continue"}</button>
@@ -4096,7 +4096,7 @@ function InviteButton({ person, invite }: { person: { email: string; name: strin
       type="button"
       className="prw-inv"
       disabled={busy}
-      title={error || `Email ${person.name} a link to this hub`}
+      title={error || `Email ${person.name} a link to this workspace`}
       data-room-invite
       onClick={async () => {
         setBusy(true);

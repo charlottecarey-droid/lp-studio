@@ -1,5 +1,5 @@
 /**
- * Recommended plays for a Partner Hub's account team.
+ * Recommended plays for a Partner Workspace's account team.
  *
  * Each play is a rule over numbers the team can see for themselves (where the
  * practices are, which are live, who looks after them, what has been sent,
@@ -244,7 +244,7 @@ export function recommendPlays(input: PlayInput, now: Date = new Date()): Play[]
   if (input.published && started) {
     const quiet = input.lastCustomerVisit ? daysBetween(input.lastCustomerVisit, now) : null;
     if (quiet === null ? d >= 14 || past : quiet >= 21) {
-      add({ key: "quiet-customer", title: "Exec engagement has gone quiet: offer a lab tour or vendor day", why: `${quiet === null ? `Nobody at ${input.customer} has signed in to the hub yet` : `Nobody at ${input.customer} has signed in to the hub in ${quiet} days`}. The playbook's play for stalled exec engagement is structured facetime: a lab tour, a vendor day, or the Dandy exec buddy.`, source: "Playbook: when exec engagement stalls", score: 70, action: { kind: "request" } });
+      add({ key: "quiet-customer", title: "Exec engagement has gone quiet: offer a lab tour or vendor day", why: `${quiet === null ? `Nobody at ${input.customer} has signed in to the workspace yet` : `Nobody at ${input.customer} has signed in to the workspace in ${quiet} days`}. The playbook's play for stalled exec engagement is structured facetime: a lab tour, a vendor day, or the Dandy exec buddy.`, source: "Playbook: when exec engagement stalls", score: 70, action: { kind: "request" } });
     }
   }
 
@@ -280,7 +280,7 @@ export function recommendPlays(input: PlayInput, now: Date = new Date()): Play[]
     const then = [...trend].reverse().find((t) => t.day <= twoWeeks) ?? trend[0];
     const gained = trend[trend.length - 1].live - then.live;
     if (gained > 0 && (!input.lastWin || daysBetween(input.lastWin, now) >= 14)) {
-      add({ key: "share-win", title: `Post a win: ${plural(gained, "more practice")} live`, why: `${plural(gained, "practice")} went live since ${then.day} and nothing has been posted to the hub's Feed ${input.lastWin ? `in ${daysBetween(input.lastWin, now)} days` : "yet"}. A short post keeps their leadership seeing progress.`, source: null, score: 50, action: { kind: "none" } });
+      add({ key: "share-win", title: `Post a win: ${plural(gained, "more practice")} live`, why: `${plural(gained, "practice")} went live since ${then.day} and nothing has been posted to the workspace's Feed ${input.lastWin ? `in ${daysBetween(input.lastWin, now)} days` : "yet"}. A short post keeps their leadership seeing progress.`, source: null, score: 50, action: { kind: "none" } });
     }
   }
   const outOfScope = notLive.filter((p) => p.officeType && !/general/i.test(p.officeType));
@@ -317,7 +317,7 @@ export function playRequest(customer: string, play: Play, by: string, date: stri
       `Requested: ${date}`,
       `Requested by: ${by}`,
       ...(shown.length ? ["", "Practices:", ...shown.map((n) => `- ${n}`), ...(play.practices.length > shown.length ? [`…and ${play.practices.length - shown.length} more`] : [])] : []),
-      ...(hubUrl ? ["", `Hub: ${hubUrl}`] : []),
+      ...(hubUrl ? ["", `Workspace: ${hubUrl}`] : []),
     ].join("\n"),
   };
 }

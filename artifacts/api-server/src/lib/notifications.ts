@@ -450,7 +450,7 @@ export async function sendMagicLinkEmail(payload: {
 }
 
 /**
- * A Partner Hub email to the customer, in the workspace's own email shell
+ * A Partner Workspace email to the customer, in the workspace's own email shell
  * (its logo, header colour and footer) rather than LP Studio's: the customer
  * knows the partner, not the tool. Falls back to the LP Studio frame when the
  * workspace has no brand to draw from, or when the shell renders to nothing
@@ -471,7 +471,7 @@ async function buildRoomActionEmailHtml(tenantId: number, opts: { headline: stri
     if (!rendered.includes(escapeHtml(opts.ctaUrl))) throw new Error("room email rendered without its link");
     return rendered;
   } catch (err) {
-    logger.error({ err, tenantId }, "Partner Hub email: tenant shell failed; using the platform frame");
+    logger.error({ err, tenantId }, "Partner Workspace email: tenant shell failed; using the platform frame");
     return fallback;
   }
 }
@@ -490,12 +490,12 @@ export async function sendRoomAccessEmail(payload: {
 }): Promise<boolean> {
   const { recipientEmail, roomUrl, roomTitle, tenantId } = payload;
   const html = await buildRoomActionEmailHtml(tenantId, {
-    headline: "Your link to the Partner Hub",
+    headline: "Your link to the Partner Workspace",
     bodyHtml: `Use the button below to open <strong>${escapeHtml(roomTitle)}</strong> as yourself. From there you can upload files and mark tasks done.`,
-    ctaLabel: "Open the Partner Hub",
+    ctaLabel: "Open the Partner Workspace",
     ctaUrl: roomUrl,
     expiryNote: "This link works on this address for 90 days. If you didn't ask for it, you can safely ignore this email.",
-    footerNote: "You're receiving this because someone entered this email address to get access to a shared Partner Hub.",
+    footerNote: "You're receiving this because someone entered this email address to get access to a shared Partner Workspace.",
   });
   // From the workspace that owns the room (its sending identity), not the platform.
   const sender = await resolveTenantSenderSafe(tenantId, "notifications");
@@ -529,11 +529,11 @@ export async function sendRoomInviteEmail(payload: {
   const note = (payload.note ?? "").trim();
   const html = await buildRoomActionEmailHtml(tenantId, {
     headline: `You're invited to ${roomTitle}`,
-    bodyHtml: `${first ? `Hi ${escapeHtml(first)}, ` : ""}${escapeHtml(payload.invitedBy)} invited you to <strong>${escapeHtml(roomTitle)}</strong>: the shared Partner Hub for our partnership, with the plan, the launch kit, upcoming dates and the team on both sides.${note ? `<br><br>${escapeHtml(note).replace(/\n/g, "<br>")}` : ""}`,
-    ctaLabel: "Open the Partner Hub",
+    bodyHtml: `${first ? `Hi ${escapeHtml(first)}, ` : ""}${escapeHtml(payload.invitedBy)} invited you to <strong>${escapeHtml(roomTitle)}</strong>: the shared Partner Workspace for our partnership, with the plan, the launch kit, upcoming dates and the team on both sides.${note ? `<br><br>${escapeHtml(note).replace(/\n/g, "<br>")}` : ""}`,
+    ctaLabel: "Open the Partner Workspace",
     ctaUrl: roomUrl,
     expiryNote: "This link is yours and works for 90 days. Please don't forward it: anyone who opens it acts as you.",
-    footerNote: "You're receiving this because a member of your partner's team invited you to a shared Partner Hub.",
+    footerNote: "You're receiving this because a member of your partner's team invited you to a shared Partner Workspace.",
   });
   const sender = await resolveTenantSenderSafe(tenantId, "notifications");
   return sendAuthActionEmail({

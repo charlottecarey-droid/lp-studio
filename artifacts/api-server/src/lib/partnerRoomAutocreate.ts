@@ -176,7 +176,7 @@ export function hubBlocksFromTemplate(template: unknown[], name: string): unknow
   });
 }
 
-/** The workspace's own hub template: the newest page saved as a template that is a Partner Hub. Null = none saved, so the built-in one is used. */
+/** The workspace's own hub template: the newest page saved as a template that is a Partner Workspace. Null = none saved, so the built-in one is used. */
 export async function hubTemplate(tenantId: number): Promise<{ id: number; label: string; blocks: unknown[] } | null> {
   const [row] = await db
     .select({ id: lpPagesTable.id, title: lpPagesTable.title, label: lpPagesTable.templateLabel, blocks: lpPagesTable.blocks })
@@ -192,7 +192,7 @@ export function roomBlocksForAccount(name: string, slug: string, standard: { ass
   // The cover photo is the one on the model room; the "Next up" line on it follows the plan (the first milestone still open).
   let blocks: unknown[] = template
     ? (signupUrl ? (setRoomPracticeLink(hubBlocksFromTemplate(template, name), { url: signupUrl, short: signupUrl.replace(/^https?:\/\//, "") }) ?? hubBlocksFromTemplate(template, name)) : hubBlocksFromTemplate(template, name))
-    : buildPartnerWorkspaceBlocks({ slug, partner: "[Partner name]", partnerShort: "[Partner]", heroImageUrl: DEFAULT_ROOM_COVER, ...(signupUrl ? { signupUrl } : {}) }).map((b) => (b.type === "room-workspace" ? { ...b, props: { ...b.props, partnerName: name, partnerShort: "", eyebrow: "Partner Hub", requireEmail: true } } : b));
+    : buildPartnerWorkspaceBlocks({ slug, partner: "[Partner name]", partnerShort: "[Partner]", heroImageUrl: DEFAULT_ROOM_COVER, ...(signupUrl ? { signupUrl } : {}) }).map((b) => (b.type === "room-workspace" ? { ...b, props: { ...b.props, partnerName: name, partnerShort: "", eyebrow: "Partner Workspace", requireEmail: true } } : b));
   for (const spec of ROOM_STANDARD_ASSETS) {
     const file = standard.find((s) => s.assetKey === spec.key);
     const next = file ? setRoomKitAsset(blocks, { key: spec.key, kind: "pdf", title: spec.title, description: spec.description, fileUrl: file.fileUrl }) : null;
@@ -391,11 +391,11 @@ export async function createRoom(tenantId: number, account: SignedAccount, opts:
     const blocks = roomBlocksForAccount(account.name, slug, standard, siteUrl, template?.blocks ?? null);
     const [page] = await db
       .insert(lpPagesTable)
-      .values({ tenantId, title: `${account.name} Partner Hub${opts.test ? " (test)" : ""}`, slug, blocks: blocks as never, status: "draft", createdBy: "automatic rooms" })
+      .values({ tenantId, title: `${account.name} Partner Workspace${opts.test ? " (test)" : ""}`, slug, blocks: blocks as never, status: "draft", createdBy: "automatic rooms" })
       .returning({ id: lpPagesTable.id });
     await db.update(lpRoomAutocreateAccountsTable).set({ pageId: page.id }).where(and(eq(lpRoomAutocreateAccountsTable.tenantId, tenantId), eq(lpRoomAutocreateAccountsTable.accountKey, account.key)));
     // The News Feed opens with a welcome from the brand. Best effort: the hub exists either way.
-    await postWelcome(tenantId, page.id, account.name).catch((err) => logger.warn({ err, pageId: page.id }, "welcome post for a new hub failed"));
+    await postWelcome(tenantId, page.id, account.name).catch((err) => logger.warn({ err, pageId: page.id }, "welcome post for a new workspace failed"));
     // Its practices come from the workbook's locations tab, by the account's Salesforce id. Best effort: the room exists either way.
     const [cfg] = await db.select({ sheetId: lpRoomAutocreateTable.sheetId, practicesTab: lpRoomAutocreateTable.practicesTab }).from(lpRoomAutocreateTable).where(eq(lpRoomAutocreateTable.tenantId, tenantId)).limit(1);
     const filled = await fillRoomFromAccount(tenantId, page.id, account, blocks, people).catch((err) => {
@@ -436,9 +436,9 @@ export function roomCreatedEmail(account: SignedAccount, links: { room: string; 
     .map((i) => `<tr><td style="padding:3px 8px 3px 0;vertical-align:top">${i.done ? "✅" : "◻️"}</td><td style="padding:3px 0;${i.done ? "color:#68726c" : ""}">${escHtml(i.text)}</td></tr>`)
     .join("");
   return {
-    subject: `${opts.test ? "[Test] " : ""}New Partner Hub: ${account.name}`,
+    subject: `${opts.test ? "[Test] " : ""}New Partner Workspace: ${account.name}`,
     html: `<div style="font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.55;color:#18201c;max-width:560px">
-<p style="margin:0 0 12px"><strong>A Partner Hub was created for ${name}.</strong>${opts.test ? " This is a test run." : ""}</p>
+<p style="margin:0 0 12px"><strong>A Partner Workspace was created for ${name}.</strong>${opts.test ? " This is a test run." : ""}</p>
 <p style="margin:0 0 12px">It is a draft: nobody outside your team can see it yet. Here is what was done for you and what is left:</p>
 <table style="margin:0 0 16px;border-collapse:collapse;font-size:14px">${list}</table>
 <p style="margin:0 0 16px"><a href="${escHtml(links.edit)}" style="display:inline-block;background:#18201c;color:#fff;text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:600">Open the room</a></p>
@@ -459,10 +459,10 @@ export function hubQaTask(account: Pick<SignedAccount, "name" | "owner" | "signe
   return {
     name: `QA marketing materials and set-up - ${account.name}`,
     notes: [
-      `A new Partner Hub was created for ${account.name}. It is a draft: check the marketing materials and the set-up before it is published.`,
+      `A new Partner Workspace was created for ${account.name}. It is a draft: check the marketing materials and the set-up before it is published.`,
       "",
       `DSO: ${account.name}`,
-      `Open the hub (edit): ${links.edit}`,
+      `Open the workspace (edit): ${links.edit}`,
       `Customer link (works once published): ${links.room}`,
       ...(account.owner ? [`Account owner: ${account.owner}`] : []),
       ...(account.signedDate ? [`Contract signed: ${account.signedDate}`] : []),
@@ -576,15 +576,15 @@ export async function afterRoomCreated(tenantId: number, account: SignedAccount,
   }
 
   // 4. An Asana task for the person hub requests are assigned to: check the materials and the set-up.
-  // Only when the workspace named that person (Settings → Partner Hubs → Asana). Never on a test run.
+  // Only when the workspace named that person (Settings → Partner Workspaces → Asana). Never on a test run.
   const asana = await hubAsanaTarget(tenantId, null).catch(() => ({ projectGid: null, assigneeGid: null }));
   if (asana.assigneeGid) {
-    if (opts.test) out.asana = { ok: true, note: "Skipped on a test. A real hub opens a QA task for the person hub requests are assigned to" };
+    if (opts.test) out.asana = { ok: true, note: "Skipped on a test. A real workspace opens a QA task for the person workspace requests are assigned to" };
     else {
       const task = hubQaTask(account, links);
       const made = await createIntakeTask({ tenantId, pageId, name: task.name, notes: task.notes, projectGid: asana.projectGid, assigneeGid: asana.assigneeGid, noStatus: true });
       out.asana = made.ok ? { ok: true, note: "Opened a QA task in Asana" } : { ok: false, note: made.warning ?? "Could not create the Asana task" };
-      if (!made.ok) logger.warn({ tenantId, pageId, warning: made.warning }, "hub QA task in Asana failed");
+      if (!made.ok) logger.warn({ tenantId, pageId, warning: made.warning }, "workspace QA task in Asana failed");
     }
   }
   return out;
@@ -645,10 +645,10 @@ export async function syncRoomAutocreate(tenantId: number): Promise<{ ok: boolea
       created.push({ name: a.name, pageId: room.pageId });
       // One message per room: where to open it, what was done, and what the team still has to set up.
       const links = await roomLinks(tenantId, room.pageId).catch(() => ({ edit: "", room: "" }));
-      await slackService.postMessage(tenantId, { text: `Partner Hub created: ${a.name}`, blocks: roomCreatedSlackBlocks(a.name, links, room.facts) }).catch(() => false);
+      await slackService.postMessage(tenantId, { text: `Partner Workspace created: ${a.name}`, blocks: roomCreatedSlackBlocks(a.name, links, room.facts) }).catch(() => false);
     }
     const waiting = fresh.length - created.length;
-    return finish(true, `${accounts.length} accounts on the list${ownersMoved ? ` · ${ownersMoved} hub owner${ownersMoved === 1 ? "" : "s"} updated` : ""}${created.length ? ` · created ${created.length} room${created.length === 1 ? "" : "s"}: ${created.map((c) => c.name).join(", ")}` : " · nothing new"}${waiting > 0 ? ` · ${waiting} more will be created on the next reads` : ""}.${ownersNote}`, created);
+    return finish(true, `${accounts.length} accounts on the list${ownersMoved ? ` · ${ownersMoved} workspace owner${ownersMoved === 1 ? "" : "s"} updated` : ""}${created.length ? ` · created ${created.length} room${created.length === 1 ? "" : "s"}: ${created.map((c) => c.name).join(", ")}` : " · nothing new"}${waiting > 0 ? ` · ${waiting} more will be created on the next reads` : ""}.${ownersNote}`, created);
   } catch (err) {
     logger.error({ err, tenantId }, "room autocreate sync failed");
     return finish(false, "Couldn't reach Google Sheets.");
@@ -699,7 +699,7 @@ export async function createMissingHubs(tenantId: number, opts: { limit?: number
     // A hub that was deleted: free the account so it can be claimed again.
     await db.update(lpRoomAutocreateAccountsTable).set({ pageId: null }).where(and(eq(lpRoomAutocreateAccountsTable.tenantId, tenantId), eq(lpRoomAutocreateAccountsTable.accountKey, a.key), sql`${lpRoomAutocreateAccountsTable.pageId} > 0`));
     const room = await createRoom(tenantId, a, { quiet: opts.quiet }).catch((err) => {
-      logger.error({ err, tenantId, account: a.name }, "bulk hub creation failed");
+      logger.error({ err, tenantId, account: a.name }, "bulk workspace creation failed");
       return null;
     });
     if (room) created.push({ name: a.name, pageId: room.pageId });
@@ -821,7 +821,7 @@ export async function testRoomAutocreate(tenantId: number, rawName: string, sfdc
   if (!room) return null;
   const { pageId, facts } = room;
   const links = await roomLinks(tenantId, pageId).catch(() => ({ edit: "", room: "" }));
-  await slackService.postMessage(tenantId, { text: `Test: Partner Hub created for ${name}`, blocks: roomCreatedSlackBlocks(name, links, facts, { test: true }) }).catch(() => false);
+  await slackService.postMessage(tenantId, { text: `Test: Partner Workspace created for ${name}`, blocks: roomCreatedSlackBlocks(name, links, facts, { test: true }) }).catch(() => false);
   const followUps = await afterRoomCreated(tenantId, account, pageId, { test: true, facts }).catch((): RoomFollowUps => ({ alerts: null, sheet: null, sfdc: null, asana: null }));
   const [[count], [settings]] = await Promise.all([
     db.select({ n: sql<number>`COUNT(*)::int` }).from(lpRoomPracticesTable).where(eq(lpRoomPracticesTable.pageId, pageId)),

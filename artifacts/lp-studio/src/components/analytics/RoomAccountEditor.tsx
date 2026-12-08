@@ -219,7 +219,7 @@ export function RoomAccountFields({ props, update, team, brandName, note, groups
           <Field label="What they call a location"><Input value={props.locationsNoun ?? ""} onChange={(e) => update({ locationsNoun: e.target.value })} className="h-8 text-xs" maxLength={40} data-room-account-locations /></Field>
           <Field label="What they call regional managers"><Input value={props.regionalsNoun ?? ""} onChange={(e) => update({ regionalsNoun: e.target.value })} className="h-8 text-xs" maxLength={40} data-room-account-regionals /></Field>
         </div>
-        <p className="text-[11px] text-muted-foreground">Plural, as they say it: “offices”, “DBOs”, “RDOs”, “RDs”, “regional directors”. The hub uses these words everywhere it would say “locations” or “regional managers”.</p>
+        <p className="text-[11px] text-muted-foreground">Plural, as they say it: “offices”, “DBOs”, “RDOs”, “RDs”, “regional directors”. The workspace uses these words everywhere it would say “locations” or “regional managers”.</p>
         <div className="flex items-start gap-3">
           <ThumbButton value={props.partnerLogoUrl ?? ""} onChange={(url) => update({ partnerLogoUrl: url })} label="Customer logo" />
           <div className="min-w-0 flex-1 space-y-2">
@@ -253,7 +253,7 @@ export function RoomAccountFields({ props, update, team, brandName, note, groups
         </div>
       </Group>}
 
-      {has("cover") && <Group title="Cover" hint="The top of the hub.">
+      {has("cover") && <Group title="Cover" hint="The top of the workspace.">
         <Field label="Headline"><Input value={props.headline?.trim() ? props.headline : roomHeadlineDefault(brandName)} onChange={(e) => update({ headline: e.target.value })} className="h-8 text-xs" /></Field>
         <p className="-mt-1.5 text-[11px] text-muted-foreground">{"{{account}}"} is replaced with the customer’s name.</p>
         <Field label="Small label above the headline"><Input value={props.eyebrow ?? ""} onChange={(e) => update({ eyebrow: e.target.value })} className="h-8 text-xs" /></Field>
@@ -267,13 +267,13 @@ export function RoomAccountFields({ props, update, team, brandName, note, groups
         <Field label="Cover style"><Choice name="cover" value={coverStyle} options={COVER_STYLES} onChange={(id) => update({ coverStyle: id })} /></Field>
         {coverStyle === "fade" && <Toggle checked={!props.coverPhotoScrolls} onChange={(v) => update({ coverPhotoScrolls: !v })} title="Photo stays in place while the page scrolls" />}
         <div data-room-look-setting>
-          <Field label="Look of the whole hub"><Choice name="look" value={roomLook(props.look)} options={ROOM_LOOKS} onChange={(id) => update({ look: id })} /></Field>
+          <Field label="Look of the whole workspace"><Choice name="look" value={roomLook(props.look)} options={ROOM_LOOKS} onChange={(id) => update({ look: id })} /></Field>
         </div>
       </Group>}
 
       {groups?.includes("feed") && <Group title={t("News Feed photo")} hint="Shown beside the News Feed highlight on the Overview.">{feedPhoto}</Group>}
 
-      {has("button") && <Group title="Top-bar button" hint="A button in the hub’s top bar. Usually it books time with one of your team; it can also open a link, a form or a video." data-room-schedule-settings="">
+      {has("button") && <Group title="Top-bar button" hint="A button in the workspace’s top bar. Usually it books time with one of your team; it can also open a link, a form or a video." data-room-schedule-settings="">
         <Field label="What it does">
           <Select
             value={scheduleMode}

@@ -1,5 +1,5 @@
 /**
- * Partner Hub: the marketing plan queue. Pure functions, no database.
+ * Partner Workspace: the marketing plan queue. Pure functions, no database.
  *
  * When a customer says yes to a program in the hub's marketing plan, nothing
  * used to happen beyond a Slack line. Now every yes lands in a queue the
@@ -85,7 +85,7 @@ export function planRequest(customer: string, items: PlanQueueItem[], by: string
     subject,
     // What the customer reads under Requests: the programs, no internals.
     details: items.map(line).join("\n"),
-    notes: [`${customer} said yes to ${items.length === 1 ? "this program" : `these ${items.length} programs`} in their Partner Hub's marketing plan.`, `Sent by: ${by}`, `Sent: ${date}`, "", ...brief, ...(note.trim() ? ["", `Note from ${by}: ${note.trim()}`] : []), ...(hubUrl ? ["", `Hub: ${hubUrl}`] : [])].join("\n"),
+    notes: [`${customer} said yes to ${items.length === 1 ? "this program" : `these ${items.length} programs`} in their Partner Workspace's marketing plan.`, `Sent by: ${by}`, `Sent: ${date}`, "", ...brief, ...(note.trim() ? ["", `Note from ${by}: ${note.trim()}`] : []), ...(hubUrl ? ["", `Workspace: ${hubUrl}`] : [])].join("\n"),
     assetKey: `${PLAN_REQUEST_PREFIX}${items.map((i) => i.key).join(",")}`,
   };
 }

@@ -1,8 +1,8 @@
 /**
- * Where a Partner Hub's marketing requests go in Asana, and who gets them.
+ * Where a Partner Workspace's marketing requests go in Asana, and who gets them.
  *
  * In order: the hub's own project (set in its pop-up) → the workspace's
- * project for all hubs (Settings → Partner Hubs) → the project of the
+ * project for all hubs (Settings → Partner Workspaces) → the project of the
  * workspace's Asana connection. The assignee is the workspace's choice for
  * hubs; none set = unassigned.
  */

@@ -591,7 +591,7 @@ async function renderAndStore(opts: TriggerPublishedRenderOpts): Promise<RenderO
           // reconcile can tell whether this snapshot reflects the current
           // rendering code or is stale and needs re-baking.
           renderVersion: CURRENT_RENDER_VERSION,
-          // And the app build it loads, so app-like pages (Partner Hubs)
+          // And the app build it loads, so app-like pages (Partner Workspaces)
           // are re-baked when a deploy changes it (appBuild.ts).
           appBuild: extractAppBuildId(hostHtml),
         });

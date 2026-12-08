@@ -107,7 +107,7 @@ export function RoomLinksSection({ pageId, links, views = [], onSaved, moduleNam
     <section className="space-y-2" data-room-links>
       <div>
         <h4 className="text-sm font-semibold">Important links</h4>
-        <p className="text-sm text-muted-foreground">Resources the customer sees at the top of {moduleName}. Files open in the hub’s viewer.</p>
+        <p className="text-sm text-muted-foreground">Resources the customer sees at the top of {moduleName}. Files open in the workspace’s viewer.</p>
       </div>
       {list.length > 0 && (
         <div className="divide-y rounded-md border">

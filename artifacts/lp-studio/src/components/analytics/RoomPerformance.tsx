@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ROOM_MODULES, roomMarketingNames } from "@/blocks/BlockRoomWorkspace";
 
 /**
- * How a Partner Hub is doing: who came, when, for how long, and which
+ * How a Partner Workspace is doing: who came, when, for how long, and which
  * sections they opened. The account team's own visits are never counted.
  * Section tracking starts the day it was switched on, so older visits only
  * show in the page-view total.
@@ -169,7 +169,7 @@ export function RoomPerformance({ pageId, stage, invited = [], onRemind }: { pag
     },
   });
   if (isLoading) return <Skeleton className="h-40 w-full" />;
-  if (!data) return <p className="text-sm text-muted-foreground">Could not load how this hub is doing.</p>;
+  if (!data) return <p className="text-sm text-muted-foreground">Could not load how this workspace is doing.</p>;
   const maxOpens = Math.max(1, ...data.modules.map((m) => m.opens));
   const recent = allVisits ? data.recent : data.recent.slice(0, 5);
   const missing = notVisited(invited, data.people);
@@ -195,16 +195,16 @@ export function RoomPerformance({ pageId, stage, invited = [], onRemind }: { pag
         <Stat label="Last visit" value={fmtWhen(data.lastAt)} />
         <Stat label={`Visits, last ${data.windowDays} days`} value={String(data.visits)} />
         <Stat label="People" value={String(data.named)} note={data.anonymous ? `plus ${data.anonymous} not signed in` : undefined} />
-        <Stat label="Time in the hub" value={data.seconds ? fmtDuration(data.seconds) : "None yet"} />
+        <Stat label="Time in the workspace" value={data.seconds ? fmtDuration(data.seconds) : "None yet"} />
       </div>
 
       {data.visits === 0 ? (
         <p className="rounded-md border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
           {data.trackedSince
-            ? `Nobody from the customer has opened the hub in the last ${data.windowDays} days.`
+            ? `Nobody from the customer has opened the workspace in the last ${data.windowDays} days.`
             : data.pageViews
               ? `The page was opened ${data.pageViews} time${data.pageViews === 1 ? "" : "s"} in the last ${data.windowDays} days, before visits were recorded by person and section. New visits will show here.`
-              : "Nobody from the customer has opened the hub yet. Visits show here as soon as they do. Your own team's visits are never counted."}
+              : "Nobody from the customer has opened the workspace yet. Visits show here as soon as they do. Your own team's visits are never counted."}
         </p>
       ) : null}
       {data.visits === 0 ? (

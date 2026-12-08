@@ -48,14 +48,14 @@ export function FiltersBar({
                 ? "bg-foreground/10 text-foreground"
                 : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
             )}
-            title={status === "Mine" ? "Pages you authored or last updated" : status === "Hubs" ? "Customer Partner Hubs (kept out of the other tabs)" : status === "Microsites" ? "Practice sign-up microsites (kept out of the other tabs)" : undefined}
+            title={status === "Mine" ? "Pages you authored or last updated" : status === "Hubs" ? "Customer Partner Workspaces (kept out of the other tabs)" : status === "Microsites" ? "Practice sign-up microsites (kept out of the other tabs)" : undefined}
             data-pages-filter={status}
           >
             {status === "Mine" && <User className="w-3 h-3" />}
             {status === "Templates" && <Star className="w-3 h-3" />}
             {status === "Hubs" && <LayoutDashboard className="w-3 h-3" />}
             {status === "Microsites" && <Store className="w-3 h-3" />}
-            {status === "Mine" ? "My Pages" : status === "Hubs" ? "Partner Hubs" : status}
+            {status === "Mine" ? "My Pages" : status === "Hubs" ? "Partner Workspaces" : status}
           </button>
         ))}
       </div>

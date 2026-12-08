@@ -1,5 +1,5 @@
 /**
- * Saved Partner Hub notes for the builder: list, save (a name already in
+ * Saved Partner Workspace notes for the builder: list, save (a name already in
  * use updates that note), delete. Workspace-scoped; any signed-in member of
  * the workspace can use them.
  */

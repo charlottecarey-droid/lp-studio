@@ -1,5 +1,5 @@
 /**
- * Saved Partner Hub notes (lp_room_saved_notes): the words and links of a
+ * Saved Partner Workspace notes (lp_room_saved_notes): the words and links of a
  * pinned note, kept to add to any hub. Who signs it and its date belong to
  * the hub it lands in, so they are never stored here.
  */

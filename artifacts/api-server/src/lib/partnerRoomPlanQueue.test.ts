@@ -51,7 +51,7 @@ describe("marketing plan queue", () => {
     expect(r.notes).toContain("Acme Group said yes to these 2 programs");
     expect(r.notes).toContain("2. Welcome event\n   Choice: Onsite training (changed since it was last sent)\n   Chosen by: Kai Lee on 2026-11-15");
     expect(r.notes).toContain("Note from Sam Rep: Kits by Dec 1 please");
-    expect(r.notes).toContain("Hub: https://hub.example/acme");
+    expect(r.notes).toContain("Workspace: https://hub.example/acme");
     expect(planRequest("Acme Group", q.slice(0, 1), "Sam", "2026-11-16", "", "").subject).toBe("Marketing plan: Welcome kits");
   });
 });

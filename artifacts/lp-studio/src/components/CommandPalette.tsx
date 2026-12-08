@@ -100,7 +100,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const sales: Item[] = [
     { label: "Sales dashboard", icon: <LayoutDashboard className="w-4 h-4" />, href: "/sales", perm: "sales_dashboard" },
     { label: "Sales accounts", icon: <Users className="w-4 h-4" />, href: "/sales/accounts", perm: "sales_accounts" },
-    { label: "Partnerships", icon: <Users className="w-4 h-4" />, href: "/sales/partnerships", perm: "sales_accounts", keywords: "partner hubs hub dso rollout launch" },
+    { label: "Partnerships", icon: <Users className="w-4 h-4" />, href: "/sales/partnerships", perm: "sales_accounts", keywords: "partner workspaces hub dso rollout launch" },
     { label: "Sales contacts", icon: <Users className="w-4 h-4" />, href: "/sales/contacts", perm: "sales_contacts" },
     { label: "Draft email", icon: <Mail className="w-4 h-4" />, href: "/sales/draft-email", perm: "sales_outreach" },
     { label: "Pages", icon: <Globe className="w-4 h-4" />, href: "/sales/pages", perm: "sales_accounts" },

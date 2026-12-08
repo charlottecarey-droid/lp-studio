@@ -1138,7 +1138,7 @@ describe.skipIf(!dbAvailable)("partner rooms", () => {
     const second = (await sync()).json as { created: { name: string; pageId: number }[] };
     expect(second.created.map((c) => c.name)).toEqual(["Southeast Dental Partners"]);
     const made = await pool.query<{ title: string; slug: string; status: string; blocks: { type: string; props: { partnerName: string; assets: { key: string; fileUrl?: string }[] } }[] }>(`SELECT title, slug, status, blocks FROM lp_pages WHERE id = $1 AND tenant_id = $2`, [second.created[0].pageId, tenantId]);
-    expect(made.rows[0]).toMatchObject({ title: "Southeast Dental Partners Partner Hub", slug: "southeast-dental-partners-hub", status: "draft" });
+    expect(made.rows[0]).toMatchObject({ title: "Southeast Dental Partners Partner Workspace", slug: "southeast-dental-partners-hub", status: "draft" });
     const room = made.rows[0].blocks.find((b) => b.type === "room-workspace")!;
     expect(room.props.partnerName).toBe("Southeast Dental Partners");
     expect(room.props.assets.find((a) => a.key === "practice-welcome-guide")?.fileUrl).toBe("/api/storage/objects/uploads/std-welcome");
@@ -1153,7 +1153,7 @@ describe.skipIf(!dbAvailable)("partner rooms", () => {
     const test = (await inject(app, { method: "POST", url: `/lp/room-autocreate/test`, headers: asTenant(tenantId), body: { name: "Riverbend Dental Group - HQ" } })).json as { pageId: number; name: string; standardFiles: number };
     expect(test).toMatchObject({ name: "Riverbend Dental Group", standardFiles: 1 });
     const testPage = await pool.query<{ title: string; slug: string; status: string }>(`SELECT title, slug, status FROM lp_pages WHERE id = $1 AND tenant_id = $2`, [test.pageId, tenantId]);
-    expect(testPage.rows[0]).toMatchObject({ title: "Riverbend Dental Group Partner Hub (test)", slug: "riverbend-dental-group-test-hub", status: "draft" });
+    expect(testPage.rows[0]).toMatchObject({ title: "Riverbend Dental Group Partner Workspace (test)", slug: "riverbend-dental-group-test-hub", status: "draft" });
     expect(((await auto()).json as { accounts: unknown[] }).accounts).toHaveLength(listBefore);
     const kitOfTest = (await inject(app, { method: "GET", url: `/lp/partner-rooms/${test.pageId}`, headers: asTenant(tenantId) })).json as { kit: { automatic: boolean; partnerName: string } };
     expect(kitOfTest.kit).toMatchObject({ automatic: true, partnerName: "Riverbend Dental Group" });
@@ -1169,7 +1169,7 @@ describe.skipIf(!dbAvailable)("partner rooms", () => {
     connectorCalls.length = 0;
     const withFollowUps = (await inject(app, { method: "POST", url: `/lp/room-autocreate/test`, headers: asTenant(tenantId), body: { name: "Follow Up Dental" } })).json as { followUps: { alerts: { sent: string[] }; sheet: { ok: boolean; note: string }; sfdc: { ok: boolean; note: string } } };
     expect(withFollowUps.followUps.alerts.sent).toEqual(["ops@vendor-team.com"]);
-    expect(digestEmails[0]).toMatchObject({ recipientEmail: "ops@vendor-team.com", subject: "[Test] New Partner Hub: Follow Up Dental" });
+    expect(digestEmails[0]).toMatchObject({ recipientEmail: "ops@vendor-team.com", subject: "[Test] New Partner Workspace: Follow Up Dental" });
     expect(withFollowUps.followUps.sheet).toEqual({ ok: true, note: "Added to “Digital Sales Rooms”" });
     const writes = connectorCalls.filter((c) => c.connector === "google-sheet" && c.method !== "GET");
     expect(writes.some((c) => c.path.endsWith(":batchUpdate") && c.body.includes("Digital Sales Rooms"))).toBe(true); // the tab is created
@@ -1272,7 +1272,7 @@ describe.skipIf(!dbAvailable)("partner rooms", () => {
     expect(viaKit.json).toMatchObject({ ok: true, pageId: made.practiceSite.pageId, existing: true, link: { key: "practice-site", url: made.practiceSite.url } });
     expect((await inject(app, { method: "POST", url: `/lp/partner-rooms/${test.pageId}/practice-site`, headers: asTenant(otherTenantId), body: {} })).status).toBe(404);
     const idPage = await pool.query<{ title: string }>(`SELECT title FROM lp_pages WHERE id = $1`, [(byId.json as { pageId: number }).pageId]);
-    expect(idPage.rows[0].title).toBe("Cedar Dental Partner Hub (test)");
+    expect(idPage.rows[0].title).toBe("Cedar Dental Partner Workspace (test)");
     expect((await inject(app, { method: "POST", url: `/lp/room-autocreate/test`, headers: asTenant(tenantId), body: { sfdcId: "0015d00000NOBODY" } })).status).toBe(400);
     expect((await inject(app, { method: "POST", url: `/lp/room-autocreate/test`, headers: asTenant(tenantId), body: { sfdcId: "not-an-id" } })).status).toBe(400);
     expect((await inject(app, { method: "POST", url: `/lp/room-autocreate/test`, headers: asTenant(otherTenantId), body: { sfdcId: "0015d00000CEDAR" } })).status).toBe(400); // another workspace doesn't know this account
@@ -1361,7 +1361,7 @@ describe.skipIf(!dbAvailable)("partner rooms", () => {
     const again = await inject(app, { method: "POST", url: `/lp/partner-rooms`, headers: rep, body: { accountId } });
     expect(again.json).toMatchObject({ pageId, existed: true });
     const row = await pool.query<{ status: string; account_id: number; sfdc_account_id: string; updated_by: string; title: string }>(`SELECT status, account_id, sfdc_account_id, updated_by, title FROM lp_pages WHERE id = $1`, [pageId]);
-    expect(row.rows[0]).toMatchObject({ status: "draft", account_id: accountId, sfdc_account_id: "0015d00000BIRCHAAA", updated_by: "rep@dandy.example", title: "Birch Dental Partners Partner Hub" });
+    expect(row.rows[0]).toMatchObject({ status: "draft", account_id: accountId, sfdc_account_id: "0015d00000BIRCHAAA", updated_by: "rep@dandy.example", title: "Birch Dental Partners Partner Workspace" });
     expect((await find(rep, `id=${accountId}`))[0].hubPageId).toBe(pageId);
 
     // The list: the rep's own, a draft, nothing waiting on us. The owner sees it as theirs too; a third person does not.
@@ -1405,8 +1405,8 @@ describe.skipIf(!dbAvailable)("partner rooms", () => {
     await view({ rt, viewId: "view-birch-0002", module: "practices", seconds: 0 });
     await view({ rt, viewId: "view-birch-0002", module: "practices", seconds: 90 });
     const slackTexts = vi.mocked(slackService.postMessage).mock.calls.map((c) => JSON.stringify(c[1]));
-    expect(slackTexts.filter((t) => t.includes("Partner Hub visit"))).toHaveLength(1);
-    expect(slackTexts.find((t) => t.includes("Partner Hub visit"))).toContain("Ana Ruiz");
+    expect(slackTexts.filter((t) => t.includes("Partner Workspace visit"))).toHaveLength(1);
+    expect(slackTexts.find((t) => t.includes("Partner Workspace visit"))).toContain("Ana Ruiz");
     // The page's own team is never counted, and junk is dropped.
     expect((await inject(app, { method: "POST", url: `/lp/room/view`, headers: rep, body: { pageId, sessionId: "sess-team-01", viewId: "view-team-0001", module: "overview", seconds: 5 } })).status).toBe(204);
     expect((await view({ rt, viewId: "bad id", module: "overview" })).status).toBe(204);

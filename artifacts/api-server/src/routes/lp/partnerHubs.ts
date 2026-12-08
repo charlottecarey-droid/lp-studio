@@ -1,5 +1,5 @@
 /**
- * Partner Hubs for the Sales Console: the list of a workspace's hubs, making
+ * Partner Workspaces for the Sales Console: the list of a workspace's hubs, making
  * one for an account, and how a hub is performing.
  *
  * All auth-gated (the /lp/partner-rooms prefix). The hub's own working state
@@ -155,8 +155,8 @@ router.get("/lp/partner-rooms", async (req: Request, res: Response): Promise<voi
     );
     res.json({ hubs, archived: archivedIds.size });
   } catch (err) {
-    req.log.error({ err }, "partner hubs list failed");
-    res.status(500).json({ error: "Could not load your hubs" });
+    req.log.error({ err }, "partner workspaces list failed");
+    res.status(500).json({ error: "Could not load your workspaces" });
   }
 });
 
@@ -178,7 +178,7 @@ router.post("/lp/partner-rooms", async (req: Request, res: Response): Promise<vo
     const name = cleanAccountName(account.displayName || account.name);
     const key = accountKey(name);
     if (!key) {
-      res.status(400).json({ error: "That account has no name to build a hub from." });
+      res.status(400).json({ error: "That account has no name to build a workspace from." });
       return;
     }
     const pages = (await hubPages(req, tenantId)).filter((p) => !/\(test\)\s*$/.test(p.title));
@@ -198,14 +198,14 @@ router.post("/lp/partner-rooms", async (req: Request, res: Response): Promise<vo
         return;
       }
       if (row?.pageId === -1) {
-        res.status(409).json({ error: "That hub is being created right now. Give it a minute." });
+        res.status(409).json({ error: "That workspace is being created right now. Give it a minute." });
         return;
       }
       // The hub this account once had was deleted: free the account and make a new one.
       await db.update(lpRoomAutocreateAccountsTable).set({ pageId: null }).where(and(eq(lpRoomAutocreateAccountsTable.tenantId, tenantId), eq(lpRoomAutocreateAccountsTable.accountKey, key)));
       const again = await createRoom(tenantId, { key, name, signedDate: null, owner: account.owner, sfdcId: account.salesforceId });
       if (!again) {
-        res.status(409).json({ error: "That hub is being created right now. Give it a minute." });
+        res.status(409).json({ error: "That workspace is being created right now. Give it a minute." });
         return;
       }
       await linkHub(again.pageId, account, req.authUser?.email ?? null);
@@ -215,8 +215,8 @@ router.post("/lp/partner-rooms", async (req: Request, res: Response): Promise<vo
     await linkHub(room.pageId, account, req.authUser?.email ?? null);
     res.json({ ok: true, pageId: room.pageId, checklist: room.facts });
   } catch (err) {
-    req.log.error({ err }, "partner hub create failed");
-    res.status(500).json({ error: "Could not create the hub" });
+    req.log.error({ err }, "partner workspace create failed");
+    res.status(500).json({ error: "Could not create the workspace" });
   }
 });
 
@@ -250,8 +250,8 @@ router.get("/lp/partner-rooms/:pageId/performance", async (req: Request, res: Re
     ]);
     res.json({ windowDays: days, ...summarizeRoomViews(rows, { days }), pageViews: pageViews?.views ?? 0, pageVisitors: pageViews?.uniques ?? 0, trackedSince: first?.at ? new Date(first.at).toISOString() : null });
   } catch (err) {
-    req.log.error({ err }, "partner hub performance failed");
-    res.status(500).json({ error: "Could not load the hub's performance" });
+    req.log.error({ err }, "partner workspace performance failed");
+    res.status(500).json({ error: "Could not load the workspace's performance" });
   }
 });
 
@@ -301,8 +301,8 @@ router.get("/lp/partner-rooms/:pageId/setup", async (req: Request, res: Response
       account: account ? { id: account.id, owner: sheetOwner ?? account.owner, salesforceUrl: account.salesforceId ? await salesforceRecordUrl(tenantId, account.salesforceId) : null } : null,
     });
   } catch (err) {
-    req.log.error({ err }, "partner hub setup failed");
-    res.status(500).json({ error: "Could not load the hub" });
+    req.log.error({ err }, "partner workspace setup failed");
+    res.status(500).json({ error: "Could not load the workspace" });
   }
 });
 
@@ -337,8 +337,8 @@ router.post("/lp/partner-rooms/:pageId/publish", async (req: Request, res: Respo
     await db.update(lpPagesTable).set({ status: publish ? "published" : "draft", updatedAt: new Date(), updatedBy: req.authUser?.email ?? undefined }).where(and(eq(lpPagesTable.id, page.id), eq(lpPagesTable.tenantId, page.tenantId)));
     res.json({ ok: true, status: publish ? "live" : "draft", url: publish ? await publicPageUrl(page.tenantId, page.slug).catch(() => "") : "" });
   } catch (err) {
-    req.log.error({ err }, "partner hub publish failed");
-    if (!res.headersSent) res.status(500).json({ error: "Could not change the hub's status" });
+    req.log.error({ err }, "partner workspace publish failed");
+    if (!res.headersSent) res.status(500).json({ error: "Could not change the workspace's status" });
   }
 });
 
@@ -358,11 +358,11 @@ router.post("/lp/partner-rooms/:pageId/archive", async (req: Request, res: Respo
       .values({ pageId: page.id, tenantId: page.tenantId, allowedDomains: [], archivedAt: at, ...(archive ? { digestEnabled: false } : {}) })
       .onConflictDoUpdate({ target: lpRoomSettingsTable.pageId, set: { archivedAt: at, ...(archive ? { digestEnabled: false } : {}), updatedAt: sql`now()` } });
     if (archive && page.status === "published") await db.update(lpPagesTable).set({ status: "draft", updatedAt: new Date(), updatedBy: req.authUser?.email ?? undefined }).where(and(eq(lpPagesTable.id, page.id), eq(lpPagesTable.tenantId, page.tenantId)));
-    req.log.info({ pageId: page.id, archive, by: req.authUser?.email }, "partner hub archive changed");
+    req.log.info({ pageId: page.id, archive, by: req.authUser?.email }, "partner workspace archive changed");
     res.json({ ok: true, archived: archive });
   } catch (err) {
-    req.log.error({ err }, "partner hub archive failed");
-    res.status(500).json({ error: "Could not change the hub" });
+    req.log.error({ err }, "partner workspace archive failed");
+    res.status(500).json({ error: "Could not change the workspace" });
   }
 });
 
@@ -391,7 +391,7 @@ router.get("/lp/partner-hub-accounts", async (req: Request, res: Response): Prom
     }
     res.json({ accounts: accounts.map((a) => ({ id: a.id, name: a.displayName || a.name, owner: a.owner, locations: a.numLocations, salesforceId: a.salesforceId, hubPageId: hubOf.get(a.id) ?? null })) });
   } catch (err) {
-    req.log.error({ err }, "partner hub accounts failed");
+    req.log.error({ err }, "partner workspace accounts failed");
     res.status(500).json({ error: "Could not search accounts" });
   }
 });

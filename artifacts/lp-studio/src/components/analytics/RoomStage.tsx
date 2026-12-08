@@ -66,7 +66,7 @@ export function RoomStagePrompt({ pageId, stage, onSaved }: { pageId: number; st
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm" data-room-stage-prompt>
       <div className="min-w-0 flex-1">
-        <span className="font-semibold">{stage.dayFrom === "contract" ? `Contract signed ${stage.day} days ago.` : `Day ${stage.day} of ${stage.rolloutDays}.`}</span> Move this hub to Expansion?
+        <span className="font-semibold">{stage.dayFrom === "contract" ? `Contract signed ${stage.day} days ago.` : `Day ${stage.day} of ${stage.rolloutDays}.`}</span> Move this workspace to Expansion?
         {err && <span className="ml-2 text-destructive">{err}</span>}
       </div>
       <Button size="sm" variant="brand" disabled={busy} onClick={() => setReviewing(true)} data-room-stage-move>Move to Expansion</Button>
@@ -121,7 +121,7 @@ export function RoomStageSection({ pageId, stage, onSaved }: { pageId: number; s
         </label>
       </div>
       <p className="text-xs text-muted-foreground">
-        Only your team sees the stage name. The customer’s hub always says “Partnership”.
+        Only your team sees the stage name. The customer’s workspace always says “Partnership”.
         {stage.stage === "expansion" && draft.stage === "rollout" && " Moving back brings the launch plan back as it was; changes made to the plan since are not kept."}
       </p>
       <div className="space-y-2">
@@ -192,7 +192,7 @@ export function ExpansionReview({ pageId, busy, error, onConfirm, onCancel }: { 
   return (
     <section className="space-y-4 rounded-xl border bg-card p-5 shadow-sm" data-room-expansion-review>
       <div>
-        <h4 className="text-base font-semibold">Move this hub to Expansion</h4>
+        <h4 className="text-base font-semibold">Move this workspace to Expansion</h4>
         <p className="mt-1 text-sm text-muted-foreground">The action plan changes from the launch checklist to the plan for the rest of the partnership. Finished steps stay as a record.</p>
       </div>
       {loadErr && <p className="text-sm text-destructive">{loadErr}</p>}

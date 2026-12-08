@@ -1,5 +1,5 @@
 /**
- * Where a Partner Hub is in the partnership, for the team: "rollout" (the
+ * Where a Partner Workspace is in the partnership, for the team: "rollout" (the
  * first 90 days) or "expansion" (after it). The names are INTERNAL: the
  * customer's hub only ever says "Partnership".
  *
@@ -76,7 +76,7 @@ function waves(raw: unknown): RoomWave[] {
 export function parseRoomStage(raw: unknown): { ok: true; value: RoomStageInput } | { ok: false; error: string } {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   if (r.stage !== undefined && !(ROOM_STAGES as readonly unknown[]).includes(r.stage)) return { ok: false, error: "Unknown stage." };
-  if (Array.isArray(r.waves) && r.waves.length > 24) return { ok: false, error: "A hub can have up to 24 waves." };
+  if (Array.isArray(r.waves) && r.waves.length > 24) return { ok: false, error: "A workspace can have up to 24 waves." };
   const list = waves(r.waves);
   for (const w of list) if (w.start && w.target && w.target < w.start) return { ok: false, error: `${w.name} ends before it starts.` };
   return { ok: true, value: { stage: r.stage === "expansion" ? "expansion" : "rollout", timelineView: r.timelineView === "waves" ? "waves" : "practices", waves: list } };

@@ -16,7 +16,7 @@ const base: HubSummaryInput = {
   today: new Date("2026-11-21T12:00:00Z"),
 };
 
-describe("a hub's summary", () => {
+describe("a workspace's summary", () => {
   it("says where the rollout stands, with the pace", () => {
     const first = summarySections(base)[0];
     expect(first.title).toBe("Where it stands");
@@ -25,10 +25,10 @@ describe("a hub's summary", () => {
   it("lists goals with where each stands", () => {
     expect(summarySections(base).find((s) => s.title === "Goals")?.lines).toEqual(["Practices live: On track (today 9, target 40 by Day 90)", "Launch plan complete: Needs attention"]);
   });
-  it("is honest about a quiet customer and an empty hub", () => {
+  it("is honest about a quiet customer and an empty workspace", () => {
     const quiet = summarySections({ ...base, practices: { total: 0, live: 0, trained: 0, scheduling: 0, notStarted: 0 }, pace: null, goals: [], engagement: { ...base.engagement!, visits: 0 }, openRequests: [], waitingOnCustomer: [] });
     expect(quiet[0].lines).toContain("No practices loaded yet");
-    expect(quiet.find((s) => s.title.startsWith("Customer engagement"))?.lines).toEqual(["Nobody from the customer has opened the hub in this period"]);
+    expect(quiet.find((s) => s.title.startsWith("Customer engagement"))?.lines).toEqual(["Nobody from the customer has opened the workspace in this period"]);
     expect(quiet.find((s) => s.title === "Open with us")?.lines).toEqual(["No open requests"]);
     expect(quiet.some((s) => s.title === "Goals")).toBe(false);
   });

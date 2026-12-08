@@ -1,5 +1,5 @@
 /**
- * A Partner Hub's mutual action plan (MAP), edited from the hub's Settings:
+ * A Partner Workspace's mutual action plan (MAP), edited from the hub's Settings:
  * read it, save it, and bring one in from a spreadsheet.
  *
  * The plan is the room block's `planGroups` (what the hub's Action plan tab
@@ -78,14 +78,14 @@ export function cleanPlanGroups(raw: unknown): PlanGroup[] {
 const roomBlock = (blocks: unknown): { props?: Record<string, unknown> } | null =>
   (Array.isArray(blocks) ? blocks : []).find((b) => (b as { type?: string })?.type === "room-workspace") as { props?: Record<string, unknown> } | null;
 
-/** The hub's plan as stored. Null when the page isn't a Partner Hub. */
+/** The hub's plan as stored. Null when the page isn't a Partner Workspace. */
 export function roomPlanInfo(blocks: unknown): { groups: PlanGroup[]; expansion: boolean } | null {
   const props = roomBlock(blocks)?.props;
   if (!props) return null;
   return { groups: cleanPlanGroups(props.planGroups), expansion: props.stage === "expansion" };
 }
 
-/** Replace the hub's plan. New blocks, or null when the page isn't a Partner Hub. Nothing else on the page changes. */
+/** Replace the hub's plan. New blocks, or null when the page isn't a Partner Workspace. Nothing else on the page changes. */
 export function setRoomPlan(blocks: unknown, groups: PlanGroup[]): unknown[] | null {
   const block = roomBlock(blocks);
   if (!block || !Array.isArray(blocks)) return null;

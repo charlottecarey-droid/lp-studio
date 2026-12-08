@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { hubNextStep, filterHubs, hubFlags, hubLandingTab, needsLine, sortHubRows, sortHubs, type HubRow } from "./sales-partner-hubs-shared";
 
-const hub = (o: Partial<HubRow>): HubRow => ({ pageId: 1, title: "A Partner Hub", name: "A", slug: "a-hub", status: "draft", url: "", account: null, day: null, waitingOnCustomer: 0, waitingOnUs: 0, views30: 0, people30: 0, lastVisitAt: null, mine: false, test: false, updatedAt: "2026-11-01T00:00:00.000Z", ...o });
+const hub = (o: Partial<HubRow>): HubRow => ({ pageId: 1, title: "A Partner Workspace", name: "A", slug: "a-hub", status: "draft", url: "", account: null, day: null, waitingOnCustomer: 0, waitingOnUs: 0, views30: 0, people30: 0, lastVisitAt: null, mine: false, test: false, updatedAt: "2026-11-01T00:00:00.000Z", ...o });
 
-describe("partner hubs table", () => {
+describe("partner workspaces table", () => {
   const hubs = [
     hub({ pageId: 1, name: "Old other", updatedAt: "2026-11-01T00:00:00.000Z" }),
     hub({ pageId: 2, name: "New other", updatedAt: "2026-11-10T00:00:00.000Z" }),

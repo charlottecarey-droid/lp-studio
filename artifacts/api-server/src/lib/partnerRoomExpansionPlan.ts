@@ -1,5 +1,5 @@
 /**
- * The customer's action plan once a Partner Hub moves past its rollout.
+ * The customer's action plan once a Partner Workspace moves past its rollout.
  *
  * The rollout plan is a 90-day launch checklist ("Days 0–5 · Get set up").
  * After it, the plan is about the practices not live yet and the product

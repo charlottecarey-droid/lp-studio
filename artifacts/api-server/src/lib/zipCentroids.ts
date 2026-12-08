@@ -1,5 +1,5 @@
 /**
- * Partner Hub map: where a practice sits, worked out from its ZIP code.
+ * Partner Workspace map: where a practice sits, worked out from its ZIP code.
  *
  * Nothing leaves the server: a ZIP is looked up in a table that ships with
  * the code, so no address is ever sent to a geocoding service. A pin lands at

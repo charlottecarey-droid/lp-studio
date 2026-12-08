@@ -747,7 +747,7 @@ export async function buildMediaKit(input: LaunchAssetInput): Promise<Blob> {
   };
   if (files.length) {
     const linked = files.some((f) => absolute(f.url));
-    sectionTitle("Files", linked ? "Click a file to download it." : "Download each one from the launch kit in your Partner Hub.");
+    sectionTitle("Files", linked ? "Click a file to download it." : "Download each one from the launch kit in your Partner Workspace.");
     rows(files.map((f) => ({ title: f.title, url: absolute(f.url) || undefined, action: "Download" })));
     y += SECTION_GAP;
   }

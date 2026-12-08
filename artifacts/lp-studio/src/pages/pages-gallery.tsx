@@ -704,7 +704,7 @@ export default function PagesGallery() {
       if (filterStatus === "Published" && page.status !== "published") return false;
       if (filterStatus === "Running" && !runningTests.some(t => t.slug === page.slug)) return false;
       if (filterStatus === "Templates" && !page.isTemplate) return false;
-      // Partner Hubs and practice microsites live on their own tabs so they don't bury marketing's pages.
+      // Partner Workspaces and practice microsites live on their own tabs so they don't bury marketing's pages.
       // Templates (any kind) stay on Templates, and a search still finds everything.
       const kind = pageKind(page.blocks);
       if (filterStatus === "Hubs" && kind !== "hub") return false;

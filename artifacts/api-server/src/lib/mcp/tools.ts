@@ -8,7 +8,7 @@
  * Three scopes:
  *   - lpstudio:read   — everything that only reads.
  *   - lpstudio:drafts — makes drafts the rep reviews in LP Studio (microsite,
- *                       Partner Hub) or text Claude hands back (email draft).
+ *                       Partner Workspace) or text Claude hands back (email draft).
  *   - lpstudio:pages  — reads and edits pages, versions and restores them, and
  *                       publishes/unpublishes on the rep's say-so (pageTools.ts).
  * Nothing is ever sent by any tool.
@@ -48,7 +48,7 @@ export function compact(value: unknown, depth = 0): unknown {
 
 type Row = Record<string, unknown>;
 
-/** Is this account the rep's? Same rule as Partner Hubs: owner name, or on the account team by email. */
+/** Is this account the rep's? Same rule as Partner Workspaces: owner name, or on the account team by email. */
 function accountIsMine(user: AuthUser, a: Row): boolean {
   const name = norm(user.name);
   const email = norm(user.email);
@@ -126,7 +126,7 @@ export const TOOLS: ToolDef[] = [
     name: "weekly_summary",
     title: "My week in LP Studio",
     description:
-      "One-call digest for a rep's weekly update: engagement signals on MY accounts (page views, email opens/clicks, form fills) grouped by account, MY pages that had visits, MY Partner Hubs with recent activity and what they're waiting on, and email campaigns sent in the window. 'Mine' = accounts where I'm the owner or on the account team, pages I created/edited or tied to my accounts, hubs I own/made/am on the team of.",
+      "One-call digest for a rep's weekly update: engagement signals on MY accounts (page views, email opens/clicks, form fills) grouped by account, MY pages that had visits, MY Partner Workspaces with recent activity and what they're waiting on, and email campaigns sent in the window. 'Mine' = accounts where I'm the owner or on the account team, pages I created/edited or tied to my accounts, workspaces I own/made/am on the team of.",
     scope: SCOPE_READ,
     readOnly: true,
     input: { days: days(7, 31) },
@@ -193,7 +193,7 @@ export const TOOLS: ToolDef[] = [
         campaignsSent: campaigns,
         notes: [
           "Page view/uniques/dwell figures on pages are 30-day totals; lastVisitAt is within the window.",
-          "Partner Hub views30/people30 are 30-day totals.",
+          "Partner Workspace views30/people30 are 30-day totals.",
           accounts.length === 0 ? `No accounts matched this rep as owner or account-team member (owner name '${ctx.user.name}').` : null,
         ].filter(Boolean),
       };
@@ -340,8 +340,8 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "list_partner_hubs",
-    title: "List Partner Hubs",
-    description: "Partner Hubs (customer workspaces) with stage, setup state, 30-day views/people, last visit, and what each is waiting on from us or the customer. mineOnly default true.",
+    title: "List Partner Workspaces",
+    description: "Partner Workspaces (customer workspaces) with stage, setup state, 30-day views/people, last visit, and what each is waiting on from us or the customer. mineOnly default true.",
     scope: SCOPE_READ,
     readOnly: true,
     input: { mineOnly: z.boolean().optional(), includeArchived: z.boolean().optional() },
@@ -360,8 +360,8 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "get_partner_hub_activity",
-    title: "Get Partner Hub activity",
-    description: "Who visited one Partner Hub, when, for how long, and which sections they opened (the hub's own team is excluded).",
+    title: "Get Partner Workspace activity",
+    description: "Who visited one Partner Workspace, when, for how long, and which sections they opened (the workspace's own team is excluded).",
     scope: SCOPE_READ,
     readOnly: true,
     input: { pageId: z.number().int().positive() },
@@ -428,9 +428,9 @@ export const TOOLS: ToolDef[] = [
   },
   {
     name: "create_partner_hub",
-    title: "Create a Partner Hub",
+    title: "Create a Partner Workspace",
     description:
-      "Create a DRAFT Partner Hub for an account (same as New hub in the Sales Console: team, practices, standard files). If the account already has a hub, returns that one instead. The rep reviews, sets up and publishes it in LP Studio.",
+      "Create a DRAFT Partner Workspace for an account (same as New workspace in the Sales Console: team, practices, standard files). If the account already has a workspace, returns that one instead. The rep reviews, sets up and publishes it in LP Studio.",
     scope: SCOPE_DRAFTS,
     readOnly: false,
     input: { accountId: z.number().int().positive() },
@@ -441,7 +441,7 @@ export const TOOLS: ToolDef[] = [
         alreadyExisted: !!res.existed,
         link: links(ctx).hub(res.pageId),
         ...(res.checklist ? { setupChecklist: compact(res.checklist) } : {}),
-        note: res.existed ? "This account already had a hub." : "Created as a draft. Finish setup and publish it in LP Studio.",
+        note: res.existed ? "This account already had a workspace." : "Created as a draft. Finish setup and publish it in LP Studio.",
       };
     },
   },

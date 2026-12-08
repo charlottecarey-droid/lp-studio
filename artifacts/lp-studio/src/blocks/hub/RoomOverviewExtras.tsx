@@ -177,7 +177,7 @@ function noteLinks(extra: RoomOverviewExtra, booking?: string | null): RoomOverv
 /** What still needs filling in, for the builder's placeholder. */
 export function overviewExtraMissing(extra: RoomOverviewExtra): string {
   if (extra.kind === "video") return overviewVideos(extra).some((v) => (v.url ?? "").trim()) ? "This link can’t be played here. Use a YouTube, Vimeo, Loom or Wistia link, or a video file." : "Add a video link in the panel on the right.";
-  if (extra.kind === "links") return "This hub has no Important links yet. Add them under Marketing → Links.";
+  if (extra.kind === "links") return "This workspace has no Important links yet. Add them under Marketing → Links.";
   if (extra.kind === "resources") return "Add a resource (a name and a link) in the panel on the right.";
   return "Add the text in the panel on the right.";
 }
@@ -790,7 +790,7 @@ export function SaveNoteTool({ defaultName, existing, onSave }: { defaultName: s
           setState("idle");
           setOpen((o) => !o);
         }}
-        title="Save this note to use on any hub"
+        title="Save this note to use on any workspace"
         aria-label="Save this note to your saved notes"
         aria-expanded={open}
         data-room-note-save
@@ -816,7 +816,7 @@ export function SaveNoteTool({ defaultName, existing, onSave }: { defaultName: s
               data-room-note-save-name
             />
           </label>
-          <span className="m">{state === "saved" ? "Saved. Add it from + Add section on any hub." : state === "updated" ? `Updated “${clash ?? name}”.` : state === "error" ? "Couldn't save. Try again." : clash ? `Replaces the saved note “${clash}”.` : "Its words and links are saved; each hub keeps its own signer and date."}</span>
+          <span className="m">{state === "saved" ? "Saved. Add it from + Add section on any workspace." : state === "updated" ? `Updated “${clash ?? name}”.` : state === "error" ? "Couldn't save. Try again." : clash ? `Replaces the saved note “${clash}”.` : "Its words and links are saved; each workspace keeps its own signer and date."}</span>
           <button type="button" className="go" onClick={() => void save()} disabled={!name.trim() || state === "saving"} data-room-note-save-go>
             {state === "saving" ? "Saving…" : clash ? "Update" : "Save"}
           </button>

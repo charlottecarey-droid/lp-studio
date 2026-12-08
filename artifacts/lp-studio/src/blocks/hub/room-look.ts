@@ -9,7 +9,7 @@
 export type RoomLook = "classic" | "polished";
 
 export const ROOM_LOOKS: { id: RoomLook; label: string; hint: string }[] = [
-  { id: "classic", label: "Classic", hint: "The hub as it looks today" },
+  { id: "classic", label: "Classic", hint: "The workspace as it looks today" },
   { id: "polished", label: "Polished", hint: "Same layout, with the brand font on headings and numbers, softer tables and pill buttons" },
 ];
 

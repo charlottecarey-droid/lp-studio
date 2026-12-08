@@ -64,7 +64,7 @@ describe("the setup checklist for a new room", () => {
     expect(bare.map((i) => i.text).join("\n")).toMatch(/Connect your calendar[\s\S]*Slack channel[\s\S]*invite the customer's team/);
     const full = roomSetupChecklist({ standardFiles: 2, teamFilled: 8, contacts: 79, domain: "mb2dental.com", practicesLinked: true, ownerNamed: true });
     expect(full.filter((i) => i.done).map((i) => i.text)).toEqual([
-      "Draft Partner Hub created with 2 standard guides",
+      "Draft Partner Workspace created with 2 standard guides",
       "Customer team filled in from the account (8 people). Check it is the right group",
       "Customer email domain set to mb2dental.com",
       "Practice list linked to the locations sheet",

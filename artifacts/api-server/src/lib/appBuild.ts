@@ -10,7 +10,7 @@
  *
  * For an ordinary landing page that is fine (and re-baking the whole fleet
  * on every deploy would be expensive — see renderVersion.ts). For an
- * app-like page — a Partner Hub, which reads live data and whose sections
+ * app-like page — a Partner Workspace, which reads live data and whose sections
  * the team keeps adding — running stale code is visible: a section saved
  * with the new code is drawn by the old one (Nov 2026: a new "Important
  * links" section showed as an empty card until the hub was re-saved).
