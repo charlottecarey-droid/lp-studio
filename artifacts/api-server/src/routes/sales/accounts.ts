@@ -23,6 +23,7 @@ import {
 } from "../../lib/sales/account-search";
 
 import { syncAccountsFromSheet } from "../../lib/accountSheetSync";
+import { ACCOUNT_STATUSES, isClosedWon } from "../../lib/sales/account-status";
 import {
   findDuplicateGroups,
   mergedAccountFields,
@@ -459,7 +460,6 @@ const EDITABLE_TEXT_FIELDS = [
   "notes", "abmTier", "abmStage", "practiceSegment", "dsoSize",
   "privateEquityFirm", "address", "city", "state", "zip", "country",
 ] as const;
-const ACCOUNT_STATUSES = ["prospect", "qualified", "active", "churned"];
 
 router.patch("/accounts/:id", async (req, res): Promise<void> => {
   try {
@@ -480,7 +480,7 @@ router.patch("/accounts/:id", async (req, res): Promise<void> => {
       updates[field] = v === null || v.trim() === "" ? null : v.trim();
     }
     if (body.status !== undefined) {
-      if (typeof body.status !== "string" || !ACCOUNT_STATUSES.includes(body.status)) {
+      if (typeof body.status !== "string" || !(ACCOUNT_STATUSES as readonly string[]).includes(body.status)) {
         res.status(400).json({ error: "Unknown status" }); return;
       }
       updates.status = body.status;
@@ -521,6 +521,16 @@ router.patch("/accounts/:id", async (req, res): Promise<void> => {
 
     if (!updated) {
       res.status(404).json({ error: "Account not found" });
+      return;
+    }
+    // A Closed - Won account is a customer, whichever field this edit touched.
+    if (isClosedWon(updated.abmStage) && updated.status !== "customer") {
+      const [fixed] = await db
+        .update(salesAccountsTable)
+        .set({ status: "customer" })
+        .where(and(eq(salesAccountsTable.tenantId, tenantId), eq(salesAccountsTable.id, id)))
+        .returning();
+      res.json(fixed ?? updated);
       return;
     }
     res.json(updated);

@@ -31,6 +31,7 @@ const STATUSES = [
   { value: "prospect", label: "Prospect" },
   { value: "qualified", label: "Qualified" },
   { value: "active", label: "Active" },
+  { value: "customer", label: "Customer" },
   { value: "churned", label: "Churned" },
 ];
 const NONE = "__none__";
@@ -75,7 +76,11 @@ export function AccountEditDialog<T extends EditableAccount>({
     if (open) { setDraft(toDraft(account)); setError(null); }
   }, [open, account]);
 
-  const set = (key: keyof Draft) => (value: string) => setDraft((d) => ({ ...d, [key]: value }));
+  // A Closed - Won account is a customer (the server holds the same rule).
+  const set = (key: keyof Draft) => (value: string) => setDraft((d) => ({
+    ...d, [key]: value,
+    ...(key === "abmStage" && /^\s*closed\s*[-–—]?\s*won\s*$/i.test(value) ? { status: "customer" } : {}),
+  }));
   const original = toDraft(account);
   const changed = (Object.keys(draft) as (keyof Draft)[]).filter((k) => draft[k].trim() !== original[k].trim());
 

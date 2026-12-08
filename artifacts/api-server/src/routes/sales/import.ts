@@ -5,6 +5,7 @@ import rateLimit from "express-rate-limit";
 import { eq } from "drizzle-orm";
 import { db, pool } from "@workspace/db";
 import { cleanAccountDisplayName } from "@workspace/lead-utils";
+import { statusForStage } from "../../lib/sales/account-status";
 import { salesAccountsTable, salesContactsTable } from "@workspace/db";
 
 const router = Router();
@@ -174,7 +175,7 @@ router.post("/import/contacts", importLimiter, async (req, res): Promise<void> =
           const cleaned = cleanAccountDisplayName(name);
           return cleaned && cleaned !== (name ?? "").trim() ? cleaned : null;
         })(),
-          status: "prospect",
+          status: statusForStage(rep.accountAbmStage, "prospect"),
           ...(rep.accountDomain ? { domain: rep.accountDomain } : {}),
           ...(rep.accountSegment ? { segment: rep.accountSegment } : {}),
           ...(rep.accountIndustry ? { industry: rep.accountIndustry } : {}),

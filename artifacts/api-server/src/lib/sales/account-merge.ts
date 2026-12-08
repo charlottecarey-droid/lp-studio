@@ -11,6 +11,7 @@
 import { cleanAccountDisplayName } from "@workspace/lead-utils";
 import type { AccountTeam, AccountTeamMember } from "@workspace/db";
 import { normalizeCompanyKey, normalizeDomain } from "./account-search";
+import { isClosedWon } from "./account-status";
 
 /** The account fields these helpers read. A subset of the table row. */
 export interface MergeAccount {
@@ -241,6 +242,9 @@ export function mergedAccountFields(primary: MergeAccount, others: MergeAccount[
     if (field === "parentAccountId" && mergedIds.has(donor.parentAccountId!)) continue;
     out[field] = donor[field];
   }
+
+  // A Closed - Won account is a customer.
+  if (isClosedWon(out.abmStage ?? primary.abmStage) && primary.status !== "customer") out.status = "customer";
 
   const notes = [primary, ...others].map((a) => a.notes?.trim()).filter((n): n is string => Boolean(n));
   const uniqueNotes = notes.filter((n, i) => notes.indexOf(n) === i);
