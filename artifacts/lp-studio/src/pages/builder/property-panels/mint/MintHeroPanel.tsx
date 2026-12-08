@@ -106,7 +106,7 @@ export function MintHeroPanel({ props, onChange, ctaSource }: Props) {
         {props.mediaKind === "dashboard" ? (
           <>
             <TextField label="Address bar text" value={props.dashboardUrl} onChange={(v) => update({ dashboardUrl: v })} placeholder="app/dashboard" />
-            <p className="text-[11px] text-muted-foreground">The dashboard is the same simulated Insights app as the “DSO Insights Dashboard” block: tabs for overview, locations, providers and trends, clickable on the live page. Floating cards are not shown over it.</p>
+            <p className="text-[11px] text-muted-foreground">The dashboard is the same simulated Insights app as the “Insights Dashboard” block: tabs for overview, locations, providers and trends, clickable on the live page. Floating cards are not shown over it.</p>
           </>
         ) : (
           <>

@@ -63,7 +63,7 @@ export function ForestStoryPanel({ props, onChange, ctaSource }: Props) {
         </Field>
         <TextField label="Alt text" value={props.posterAlt} onChange={(v) => update({ posterAlt: v })} />
         <TextField label="Caption title" value={props.posterTitle} onChange={(v) => update({ posterTitle: v })} placeholder="Northwind Health" />
-        <TextField label="Caption line" value={props.posterSub} onChange={(v) => update({ posterSub: v })} placeholder="How a mobile dental group rebuilt dentures around two appointments" />
+        <TextField label="Caption line" value={props.posterSub} onChange={(v) => update({ posterSub: v })} placeholder="How a growing team cut its turnaround in half" />
         <div className="grid grid-cols-2 gap-2">
           <TextField label="Tag pill (blank = “Film · duration”)" value={props.tag} onChange={(v) => update({ tag: v })} placeholder="Film · 3:40" />
           <TextField label="Duration" value={props.duration} onChange={(v) => update({ duration: v })} placeholder="3:40" />
@@ -87,7 +87,7 @@ export function ForestStoryPanel({ props, onChange, ctaSource }: Props) {
             <ItemHeader label={s.value || `Number ${i + 1}`} index={i} total={stats.length} onMove={(d) => setStats(moveItem(stats, i, d))} onRemove={() => setStats(stats.filter((_, idx) => idx !== i))} />
             <div className="grid grid-cols-2 gap-1.5">
               <Input value={s.value} onChange={(e) => setStats(stats.map((x, idx) => idx === i ? { ...x, value: e.target.value } : x))} placeholder="40%" className="h-7 text-xs" />
-              <Input value={s.label} onChange={(e) => setStats(stats.map((x, idx) => idx === i ? { ...x, label: e.target.value } : x))} placeholder="faster denture turnaround" className="h-7 text-xs" />
+              <Input value={s.label} onChange={(e) => setStats(stats.map((x, idx) => idx === i ? { ...x, label: e.target.value } : x))} placeholder="faster turnaround" className="h-7 text-xs" />
             </div>
           </div>
         ))}

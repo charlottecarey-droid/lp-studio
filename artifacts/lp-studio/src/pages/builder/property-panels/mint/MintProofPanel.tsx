@@ -76,7 +76,7 @@ export function MintProofPanel({ props, onChange }: Props) {
               <Field label="Caption under the number"><Input value={c.valueNote ?? ""} onChange={(e) => patchCard(i, { valueNote: e.target.value })} placeholder="fewer remakes, and 100+ labs reduced to about ten" className="h-7 text-xs" /></Field>
             </div>
             <Field label="Paragraph">
-              <Textarea value={c.text ?? ""} onChange={(e) => patchCard(i, { text: e.target.value })} rows={2} className="text-xs" placeholder="Denture appointments cut in half. Volume that finally buys leverage." />
+              <Textarea value={c.text ?? ""} onChange={(e) => patchCard(i, { text: e.target.value })} rows={2} className="text-xs" placeholder="Turnaround cut in half. Volume that finally buys leverage." />
             </Field>
             <div className="grid grid-cols-[minmax(0,1fr)_72px] gap-1.5">
               <Field label="Bar chart (0–100, up to 8, comma-separated; blank = none)">

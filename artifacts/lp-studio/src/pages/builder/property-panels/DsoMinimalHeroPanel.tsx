@@ -131,7 +131,7 @@ export function DsoMinimalHeroPanel({ props, onChange, ctaSource }: Props) {
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               <Input value={s.value} onChange={(e) => setStats(stats.map((x, idx) => idx === i ? { ...x, value: e.target.value } : x))} placeholder="50%" className="h-7 text-xs" />
-              <Input value={s.label} onChange={(e) => setStats(stats.map((x, idx) => idx === i ? { ...x, label: e.target.value } : x))} placeholder="Fewer denture appointments" className="h-7 text-xs" />
+              <Input value={s.label} onChange={(e) => setStats(stats.map((x, idx) => idx === i ? { ...x, label: e.target.value } : x))} placeholder="Fewer repeat visits" className="h-7 text-xs" />
             </div>
           </div>
         ))}

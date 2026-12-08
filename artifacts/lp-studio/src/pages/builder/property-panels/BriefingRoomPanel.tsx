@@ -321,7 +321,7 @@ export function BriefingRoomPanel({ props, onChange }: Props) {
         <KitField label="Logo">
           <ImagePicker value={props.logoUrl ?? ""} onChange={(v) => set({ logoUrl: v })} label="Logo" aiHint="Logo" placeholder="Upload, pick from the library, or paste a URL" previewClassName="h-10 w-auto object-contain bg-muted/30" />
         </KitField>
-        <KitField label="Name line (next to the logo)"><Input value={props.brandLine ?? ""} onChange={(e) => set({ brandLine: e.target.value })} className="h-8 text-xs" placeholder="The DSO Briefing Room" /></KitField>
+        <KitField label="Name line (next to the logo)"><Input value={props.brandLine ?? ""} onChange={(e) => set({ brandLine: e.target.value })} className="h-8 text-xs" placeholder="The Briefing Room" /></KitField>
         <KitField label="Eyebrow"><Input value={props.eyebrow ?? ""} onChange={(e) => set({ eyebrow: e.target.value })} className="h-8 text-xs" /></KitField>
         <KitField label="Headline (new line = new line; the last line takes the accent colour)">
           <Textarea rows={3} value={props.headline ?? ""} onChange={(e) => set({ headline: e.target.value })} className="text-xs" />
