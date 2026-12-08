@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fixCountCopy, heroPhotoForGifts, recountGiftBlocks, setGiftOptionsOnPage, SINGLE_GIFT_PICKER_COPY } from "./gift-copy";
+import { fixCountCopy, heroPhotoForGifts, recountGiftBlocks, setGiftOptionsOnPage, SINGLE_GIFT_PICKER_COPY, giftGridCols } from "./gift-copy";
 
 const page = (names: string[]) => [
   { id: "h", type: "gift-hero", props: { headline: "Wishing you a\nwonderful new year.", subheadline: "Choose one of three, tell us where to send it.", ctaText: "See the three gifts", chooseGiftText: "Choose your gift", facts: [{ label: "Three to choose from" }, { label: "No strings attached" }] } },
@@ -75,5 +75,19 @@ describe("the hero's big photo is a gift the page offers", () => {
     expect(props(swapped, "h")).toMatchObject({ heroImageUrl: "/hoodie.webp", heroImageAlt: "Zip hoodie" });
     const custom = setGiftOptionsOnPage(pageWith("/my-own-photo.webp"), "p", [gifts[1]]);
     expect(props(custom, "h").heroImageUrl).toBe("/my-own-photo.webp");
+  });
+});
+
+describe("up to eight gifts", () => {
+  it("rewrites counts past four", () => {
+    expect(fixCountCopy("Pick one of four gifts", 7)).toBe("Pick one of seven gifts");
+    expect(fixCountCopy("Eight gifts to choose from", 5)).toBe("Five gifts to choose from");
+    expect(fixCountCopy("Choose one of six", 1)).toBe("Choose your gift");
+  });
+  it("never leaves a lone card on the last row", () => {
+    expect(giftGridCols(5)).toContain("lg:grid-cols-3");
+    expect(giftGridCols(6)).toContain("lg:grid-cols-3");
+    expect(giftGridCols(7)).toContain("lg:grid-cols-4");
+    expect(giftGridCols(8)).toContain("lg:grid-cols-4");
   });
 });

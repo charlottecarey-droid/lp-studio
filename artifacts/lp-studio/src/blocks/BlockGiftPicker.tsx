@@ -8,7 +8,7 @@ import { INVITE_BODY, INVITE_PILL_CLASS, displayStyle, pillStyle } from "@/lib/i
 import { KitProductTile, type KitTileFit } from "./kit/KitProductTile";
 import { GIFT_CSS, GIFT_TILE, GiftKicker, SparkleField, resolveGiftPalette } from "./gift/gift-theme";
 import { isGiftSoldOut, selectGift, useGiftSelection, liveFallbackOptions } from "./gift/gift-selection";
-import { DEFAULT_LIMITED_NOTE, SINGLE_GIFT_PICKER_COPY } from "@/lib/gift-copy";
+import { DEFAULT_LIMITED_NOTE, SINGLE_GIFT_PICKER_COPY, giftGridCols } from "@/lib/gift-copy";
 import { useRegisterGiftOptions } from "./gift/use-register-gift-options";
 import { cn } from "@/lib/utils";
 import { AtelierGiftPicker } from "./gift/AtelierGiftPicker";
@@ -135,7 +135,7 @@ function ClassicGiftPicker({ props, brand, onFieldChange }: Props) {
   }, [single, shown[0]?.name]);
   const claimText = narrowedToOne ? SINGLE_GIFT_PICKER_COPY.chooseText : props.chooseText && props.chooseText !== "Choose this one" ? props.chooseText : "Claim this gift";
 
-  const cols = shown.length >= 4 ? "md:grid-cols-2 lg:grid-cols-4" : shown.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2";
+  const cols = giftGridCols(shown.length);
 
   return (
     <section id={props.anchorId || "gifts"} className="relative overflow-hidden" style={{ background: pal.bg, color: pal.text, fontFamily: INVITE_BODY }}>

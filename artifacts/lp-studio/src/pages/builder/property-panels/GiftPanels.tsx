@@ -23,7 +23,7 @@ import { ColorField } from "./BlockSettingsPanel";
 import { Field, ItemHeader, PanelSection, moveItem } from "./glow/GlowPanelKit";
 import { InviteColorFields } from "./invite/InviteColorFields";
 import { Copy, Gift, Library, Plus } from "lucide-react";
-import { GIFT_TIERS, allGifts, type GiftSourceBlocks, type GiftTierId, type PickableGift } from "@/lib/gift-wizard";
+import { GIFT_TIERS, MAX_PICKED_GIFTS, allGifts, type GiftSourceBlocks, type GiftTierId, type PickableGift } from "@/lib/gift-wizard";
 import { DEFAULT_LIMITED_NOTE } from "@/lib/gift-copy";
 import { useEffect, useState } from "react";
 
@@ -360,7 +360,7 @@ function GiftLibrary({ taken, full, onAdd }: { taken: string[]; full: boolean; o
           </div>
         );
       })}
-      {full && <p className="text-[10px] text-muted-foreground">A page shows up to 4 gifts. Remove one to add another.</p>}
+      {full && <p className="text-[10px] text-muted-foreground">A page shows up to {MAX_PICKED_GIFTS} gifts. Remove one to add another.</p>}
     </div>
   );
 }
@@ -382,7 +382,7 @@ export function GiftPickerPanel({ props, onChange, onApplyLayoutToAll, onSetOpti
     <div className="space-y-3">
       <LayoutField value={props.layout} onChange={(v) => update({ layout: v })} onApplyToAll={onApplyLayoutToAll} />
       <HeaderFields props={props} update={update} blockType="gift-picker" />
-      <PanelSection title={`Gifts (${options.length})`} hint="2–4 cards. The form on this page uses these names." defaultOpen>
+      <PanelSection title={`Gifts (${options.length})`} hint="2–8 cards. The form on this page uses these names." defaultOpen>
         <div className="space-y-2">
           {options.map((it, i) => (
             <div key={i} className="rounded-lg border border-border bg-card p-3 space-y-2">
@@ -403,10 +403,10 @@ export function GiftPickerPanel({ props, onChange, onApplyLayoutToAll, onSetOpti
           ))}
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <Button variant="outline" size="sm" className="h-8 text-xs" disabled={options.length >= 4} onClick={() => setShowLibrary((v) => !v)}><Library className="w-3 h-3 mr-1" /> {showLibrary ? "Hide library" : "From library"}</Button>
-          <Button variant="outline" size="sm" className="h-8 text-xs" disabled={options.length >= 4} onClick={() => set([...options, { name: "New gift", caption: "", imageUrl: "", imageAlt: "", fit: "contain" }])}><Plus className="w-3 h-3 mr-1" /> Blank gift</Button>
+          <Button variant="outline" size="sm" className="h-8 text-xs" disabled={options.length >= MAX_PICKED_GIFTS} onClick={() => setShowLibrary((v) => !v)}><Library className="w-3 h-3 mr-1" /> {showLibrary ? "Hide library" : "From library"}</Button>
+          <Button variant="outline" size="sm" className="h-8 text-xs" disabled={options.length >= MAX_PICKED_GIFTS} onClick={() => set([...options, { name: "New gift", caption: "", imageUrl: "", imageAlt: "", fit: "contain" }])}><Plus className="w-3 h-3 mr-1" /> Blank gift</Button>
         </div>
-        {showLibrary && <GiftLibrary taken={options.map((o) => (o.name ?? "").trim().toLowerCase())} full={options.length >= 4} onAdd={addFromLibrary} />}
+        {showLibrary && <GiftLibrary taken={options.map((o) => (o.name ?? "").trim().toLowerCase())} full={options.length >= MAX_PICKED_GIFTS} onAdd={addFromLibrary} />}
         <p className="text-[10px] leading-relaxed text-muted-foreground">Adding or removing a gift updates the page's wording ("three gifts", "one of two") to match.</p>
       </PanelSection>
       <PanelSection title="Limited quantities">

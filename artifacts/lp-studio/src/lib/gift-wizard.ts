@@ -157,7 +157,7 @@ export function allGifts(sources: Partial<Record<GiftTierId, { blocks: GiftSourc
   return out;
 }
 
-export const MAX_PICKED_GIFTS = 4;
+export const MAX_PICKED_GIFTS = 8;
 const SINGLE_HERO_SUB: Record<GiftAudience, string> = {
   customer: "A thank-you from your Dandy team. Tell us where to send it, and we'll take care of the rest.",
   prospect: "For your commitment to the industry. Tell us where to send it, and we'll take care of the rest.",

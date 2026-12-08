@@ -9,7 +9,7 @@ import type { GiftOption, GiftPickerBlockProps } from "../BlockGiftPicker";
 import { ATELIER_BODY, ATELIER_CSS, ATELIER_LINK_CLASS, ATELIER_SERIF, AtelierEyebrow, GiftBoxArt, LeatherTag, SatinBand, SatinBow, resolveAtelierPalette } from "./atelier-theme";
 import { AtelierHeadline } from "./AtelierHeadline";
 import { isGiftSoldOut, selectGift, useGiftSelection, liveFallbackOptions } from "./gift-selection";
-import { DEFAULT_LIMITED_NOTE, SINGLE_GIFT_PICKER_COPY } from "@/lib/gift-copy";
+import { DEFAULT_LIMITED_NOTE, SINGLE_GIFT_PICKER_COPY, giftGridCols } from "@/lib/gift-copy";
 import { useRegisterGiftOptions } from "./use-register-gift-options";
 import { cn } from "@/lib/utils";
 import { GiftFlip } from "./GiftFlip";
@@ -68,7 +68,7 @@ export function AtelierGiftPicker({ props, brand, onFieldChange }: { props: Gift
   }, [single, shown[0]?.name]);
   const claimText = narrowedToOne ? SINGLE_GIFT_PICKER_COPY.chooseText : props.chooseText && props.chooseText !== "Choose this one" ? props.chooseText : "Claim this gift";
 
-  const cols = shown.length >= 4 ? "md:grid-cols-2 lg:grid-cols-4" : shown.length === 3 ? "md:grid-cols-3" : "md:grid-cols-2";
+  const cols = giftGridCols(shown.length);
   const count = shown.length;
 
   return (

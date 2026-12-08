@@ -3,27 +3,38 @@
  * gifting wizard bakes it in when a rep picks fewer than three gifts, and the
  * live page re-applies it when sold-out gifts are hidden.
  */
-const COUNT_WORD = ["", "one", "two", "three", "four"];
+const COUNT_WORD = ["", "one", "two", "three", "four", "five", "six", "seven", "eight"];
+const NUM = "two|three|four|five|six|seven|eight";
 
 const cased = (from: string, to: string) => (from[0] === from[0].toUpperCase() ? to[0].toUpperCase() + to.slice(1) : to);
 
 /**
  * Swap "one of three" / "three gifts" style copy for the real number of gifts.
- * Reads whatever number the text says now (two, three or four), so it works
+ * Reads whatever number the text says now (two to eight), so it works
  * again after a gift is added or removed, and keeps a leading capital.
  */
 export function fixCountCopy(text: unknown, n: number): unknown {
   if (typeof text !== "string" || n < 1) return text;
   if (n === 1) {
     return text
-      .replace(/\b(choose|pick) one of (three|two|four)\b/gi, "$1 your gift")
-      .replace(/\bthe (three|two|four) gifts\b/gi, "your gift")
-      .replace(/\b(three|two|four) gifts\b/gi, "your gift");
+      .replace(new RegExp(`\\b(choose|pick) one of (${NUM})\\b`, "gi"), "$1 your gift")
+      .replace(new RegExp(`\\bthe (${NUM}) gifts\\b`, "gi"), "your gift")
+      .replace(new RegExp(`\\b(${NUM}) gifts\\b`, "gi"), "your gift");
   }
   const w = COUNT_WORD[n] ?? String(n);
   return text
-    .replace(/\b(one of )(two|three|four)\b/gi, (_m, lead: string) => lead + w)
-    .replace(/\b(two|three|four)( gifts| to choose from)\b/gi, (_m, num: string, rest: string) => cased(num, w) + rest);
+    .replace(new RegExp(`\\b(one of )(${NUM})\\b`, "gi"), (_m, lead: string) => lead + w)
+    .replace(new RegExp(`\\b(${NUM})( gifts| to choose from)\\b`, "gi"), (_m, num: string, rest: string) => cased(num, w) + rest);
+}
+
+/**
+ * Picker grid columns for n cards: 4 per row at most, and 5–6 cards sit in
+ * rows of 3 so the last row is never a lone card.
+ */
+export function giftGridCols(n: number): string {
+  if (n >= 7 || n === 4) return "md:grid-cols-2 lg:grid-cols-4";
+  if (n >= 5) return "md:grid-cols-2 lg:grid-cols-3";
+  return n === 3 ? "md:grid-cols-3" : "md:grid-cols-2";
 }
 
 /** The picker's header when one gift is left: a featured gift, not a choice. */
