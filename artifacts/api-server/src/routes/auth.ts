@@ -183,11 +183,15 @@ function domainCtxSet(domain: string, entry: DomainCtxEntry) {
  * Called by /api/admin/tenant-settings after a PATCH so a change to
  * `rootRedirectUrl` / `vanityLinks` is reflected on the next microsite load
  * instead of waiting up to 5 minutes for the entry to expire.
+ *
+ * Also drops every cached "not-found" host: when a tenant moves to a new
+ * domain, that host may have been looked up (and cached as unknown) before
+ * the change, and it would keep showing "Site not found" for 5 minutes.
  */
 export function invalidateDomainContextForTenant(tenantId: number): void {
   for (const [key, val] of domainCtxCache) {
     const t = (val.data as { tenantId?: number | null }).tenantId;
-    if (t === tenantId) domainCtxCache.delete(key);
+    if (t === tenantId || t == null) domainCtxCache.delete(key);
   }
 }
 
@@ -1454,7 +1458,10 @@ router.get("/auth/domain-context", async (req, res): Promise<void> => {
     // Serve from in-memory cache if still fresh
     const cached = domainCtxCache.get(domain);
     if (cached && cached.expiresAt > Date.now()) {
-      res.set("Cache-Control", "public, max-age=300, stale-while-revalidate=60");
+      // Same browser caching as a fresh answer (below). A "not-found" is never
+      // kept by the browser: a host can become a tenant's at any moment (a
+      // domain change), and a kept 404 would outlive the server's cache.
+      res.set("Cache-Control", cached.data.mode === "not-found" ? "no-store" : "private, max-age=60, must-revalidate");
       res.json(cached.data);
       return;
     }
@@ -1546,7 +1553,7 @@ router.get("/auth/domain-context", async (req, res): Promise<void> => {
     // header keeps shared caches out of the way and bounds browser
     // staleness to 60s so settings PATCHes show up quickly without a
     // hard reload.
-    res.set("Cache-Control", "private, max-age=60, must-revalidate");
+    res.set("Cache-Control", data.mode === "not-found" ? "no-store" : "private, max-age=60, must-revalidate");
     res.json(data);
   } catch (err) {
     console.error("[auth] /domain-context error:", err);

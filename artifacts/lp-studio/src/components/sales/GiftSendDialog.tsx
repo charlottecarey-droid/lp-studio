@@ -78,7 +78,7 @@ export function GiftSendDialog({ page, previews, onClose, onSent }: {
           <div className="flex justify-center py-10"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
         ) : (
           <div className="space-y-3">
-            <label className="block space-y-1 text-xs font-medium text-muted-foreground">To<Input type="email" value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} placeholder="name@practice.com" /></label>
+            <label className="block space-y-1 text-xs font-medium text-muted-foreground">To<Input type="email" value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} placeholder="name@company.com" /></label>
             <label className="block space-y-1 text-xs font-medium text-muted-foreground">Subject<Input value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} maxLength={200} /></label>
             <label className="block space-y-1 text-xs font-medium text-muted-foreground">Message<Textarea value={draft.message} onChange={(e) => setDraft({ ...draft, message: e.target.value })} rows={8} maxLength={5000} /></label>
             <div className="rounded-lg border bg-muted/40 p-3">

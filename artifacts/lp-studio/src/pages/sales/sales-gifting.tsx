@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth, resolveEffectiveMicrositeDomain } from "@/context/AuthContext";
+import { useBrandConfig } from "@/context/BrandConfigContext";
 import { getLpPageUrl, cn } from "@/lib/utils";
 import { ComposeButtons, useEmailPreviewCopy, useMailClient, useOutreachTemplates } from "@/components/sales/EmailPreviewModal";
 import { ImagePicker } from "@/components/ImagePicker";
@@ -23,7 +24,7 @@ import { mergeTeamMembers, teamMemberCalendar, type TeamMember } from "@/pages/b
 import { PhotoFramer } from "@/components/PhotoFramer";
 import { photoFrameStyle, photoImgStyle } from "@/blocks/gift/photo-frame";
 import {
-  GIFT_TIERS, MAX_PICKED_GIFTS, planRepSave, WIZARD_COLUMNS, allGifts, applyWizardDefaults, buildGiftProps, buildLinksCsv, giftEmailTemplate, fillFirstName, FIRST_NAME_TOKEN, composeSource, manualRow, majorityTier,
+  giftBrandOf, giftTiersFor, MAX_PICKED_GIFTS, planRepSave, WIZARD_COLUMNS, allGifts, applyWizardDefaults, buildGiftProps, buildLinksCsv, giftEmailTemplate, fillFirstName, FIRST_NAME_TOKEN, composeSource, manualRow, majorityTier,
   parseWizardCsv, wizardCsvTemplate,
   type RawLibraryRow, type RepForm, type GiftAudience, type GiftLayoutChoice, type GiftSourceBlocks, type GiftTierId, type WizardRow,
 } from "@/lib/gift-wizard";
@@ -49,6 +50,9 @@ function download(name: string, text: string) {
 }
 
 export default function SalesGifting() {
+  const { brand: brandConfig } = useBrandConfig();
+  const giftBrand = giftBrandOf(brandConfig);
+  const GIFT_TIERS = giftTiersFor(giftBrand);
   const { user, canPublish, domainContext } = useAuth();
   const micrositeDomain = resolveEffectiveMicrositeDomain(domainContext, user);
   const tenantHost = user?.tenantHost ?? null;
@@ -119,7 +123,7 @@ export default function SalesGifting() {
     if (cur.includes(key)) setPicked(cur.filter((k) => k !== key));
     else if (cur.length < MAX_PICKED_GIFTS) setPicked([...cur, key]);
   };
-  const buildPayload = () => buildGiftProps(composeSource(sources ?? {}, pickedGifts, baseTier), { tier: wholeTier ? baseTier : "custom", audience, layout, envelope });
+  const buildPayload = () => buildGiftProps(composeSource(sources ?? {}, pickedGifts, baseTier, giftBrand), { tier: wholeTier ? baseTier : "custom", audience, layout, envelope, brand: giftBrand });
   const rep = reps.find((m) => (m.content?.email ?? "").trim().toLowerCase() === repEmail);
   const oneRow = useMemo(() => manualRow(one), [one]);
   const rows: WizardRow[] = mode === "one" ? (oneRow ? [oneRow] : []) : uploaded;
@@ -448,7 +452,7 @@ export default function SalesGifting() {
               </DialogHeader>
               {draft && (
                 <div className="space-y-3">
-                  <label className="block space-y-1 text-xs font-medium text-muted-foreground">To<Input type="email" value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} placeholder="name@practice.com" /></label>
+                  <label className="block space-y-1 text-xs font-medium text-muted-foreground">To<Input type="email" value={draft.to} onChange={(e) => setDraft({ ...draft, to: e.target.value })} placeholder="name@company.com" /></label>
                   <label className="block space-y-1 text-xs font-medium text-muted-foreground">Subject<Input value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} maxLength={200} /></label>
                   <label className="block space-y-1 text-xs font-medium text-muted-foreground">Message<Textarea value={draft.message} onChange={(e) => setDraft({ ...draft, message: e.target.value })} rows={8} maxLength={5000} /></label>
                   <div className="rounded-lg border bg-muted/40 p-3">
@@ -609,7 +613,7 @@ export default function SalesGifting() {
                   { value: "atelier", title: "Atelier", hint: "Light, luxury-retail look with satin ribbon and tags." },
                   { value: "classic", title: "Dark", hint: "Dark forest green with snow and a gold ribbon." },
                 ] as Array<{ value: GiftLayoutChoice; title: string; hint: string }>).map((o) => {
-                  const hero = buildGiftProps(composeSource(sources ?? {}, pickedGifts, baseTier), { tier: wholeTier ? baseTier : "custom", audience, layout: o.value, envelope: false })["gift-hero"];
+                  const hero = buildGiftProps(composeSource(sources ?? {}, pickedGifts, baseTier, giftBrand), { tier: wholeTier ? baseTier : "custom", audience, layout: o.value, envelope: false, brand: giftBrand })["gift-hero"];
                   return (
                     <button key={o.value} type="button" onClick={() => setLayout(o.value)} className={cn("group rounded-2xl border p-3 text-left transition-all", layout === o.value ? "border-foreground ring-1 ring-foreground shadow-lg" : "hover:border-foreground/40 hover:shadow-md")}>
                       <GiftPagePreview heroProps={hero} />
@@ -689,7 +693,7 @@ export default function SalesGifting() {
                     <div key={k}><label className="text-xs font-medium">{label}</label><Input className="mt-1" value={mine[k]} onChange={(e) => setMine({ ...mine, [k]: e.target.value })} /></div>
                   ))}
                 </div>
-                <div><label className="text-xs font-medium">Booking link (Chili Piper)</label><Input className="mt-1" value={mine.calendar} onChange={(e) => setMine({ ...mine, calendar: e.target.value })} placeholder="https://meetdandy.chilipiper.com/me/your-name" /></div>
+                <div><label className="text-xs font-medium">Booking link (Chili Piper)</label><Input className="mt-1" value={mine.calendar} onChange={(e) => setMine({ ...mine, calendar: e.target.value })} placeholder={giftBrand.isDandy ? "https://meetdandy.chilipiper.com/me/your-name" : "https://your-booking-link"} /></div>
                 <p className="text-xs text-muted-foreground">Only filled-in fields are saved; anything blank keeps what's already on file. If you're already in the library, this updates your record.</p>
                 {mineMsg && <p className={cn("text-xs", mineMsg.ok ? "text-green-700" : "text-red-700")}>{mineMsg.text}</p>}
                 <div className="flex gap-2">

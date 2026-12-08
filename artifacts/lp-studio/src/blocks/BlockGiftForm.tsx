@@ -249,11 +249,11 @@ function ClassicGiftForm({ props, brand, pageId, variantId, onFieldChange }: Pro
           style={{ background: pal.cream, color: pal.creamInk, boxShadow: `0 60px 120px -50px rgba(0,0,0,0.9), 0 0 0 1px ${pal.creamLine}` }}
         >
           {shipped ? (
-            <SuccessState palette={pal} headline="Your gift has shipped." message={`It shipped${shipped.date ? ` on ${shipped.date}` : ""}. Watch for a shipping confirmation, and reach out to your Dandy rep with any questions.`} gift={shipped.gift || gift} reduced={reduced} />
+            <SuccessState palette={pal} headline="Your gift has shipped." message={`It shipped${shipped.date ? ` on ${shipped.date}` : ""}. Watch for a shipping confirmation, and reach out to your rep with any questions.`} gift={shipped.gift || gift} reduced={reduced} />
           ) : ordered ? (
-            <SuccessState palette={pal} headline="We have your order." message="Your gift is being prepared. Your Dandy rep will follow up with tracking once it ships." gift={ordered.gift || gift} reduced={reduced} />
+            <SuccessState palette={pal} headline="We have your order." message="Your gift is being prepared. Your rep will follow up with tracking once it ships." gift={ordered.gift || gift} reduced={reduced} />
           ) : allSoldOut ? (
-            <SuccessState palette={pal} headline="Every gift has been claimed." message="Thank you for stopping by. Reach out to your Dandy rep and they'll take it from here." gift="" reduced={reduced} />
+            <SuccessState palette={pal} headline="Every gift has been claimed." message="Thank you for stopping by. Reach out to your rep and they'll take it from here." gift="" reduced={reduced} />
           ) : status === "success" ? (
             <SuccessState palette={pal} headline={props.successHeadline || "It's on its way."} message={props.successMessage || ""} gift={gift} reduced={reduced} />
           ) : (

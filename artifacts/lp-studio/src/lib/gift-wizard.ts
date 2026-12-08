@@ -28,11 +28,39 @@ export const GIFT_TIERS: GiftTier[] = [
 
 export const tierById = (id: GiftTierId): GiftTier => GIFT_TIERS.find((t) => t.id === id) ?? GIFT_TIERS[0];
 
+/**
+ * Whose gift pages these are. Dandy tenants (the server's `isDandy` flag, never
+ * the editable brand name) keep the Dandy copy and art; every other tenant gets
+ * its own brand name, or neutral wording when it has none, and no Dandy art.
+ */
+export interface GiftBrand { name: string; isDandy: boolean }
+export const DANDY_GIFT_BRAND: GiftBrand = { name: "Dandy", isDandy: true };
+export function giftBrandOf(cfg: { brandName?: string | null; isDandy?: boolean } | null | undefined): GiftBrand {
+  if (cfg?.isDandy === true) return DANDY_GIFT_BRAND;
+  const name = (cfg?.brandName ?? "").trim();
+  return { name: /dandy/i.test(name) ? "" : name, isDandy: false };
+}
+
+const NEUTRAL_TIERS: GiftTier[] = [
+  { id: "premium", label: "Premium", blurb: "Top-tier gifts. For senior leaders." },
+  { id: "mid", label: "Mid-tier", blurb: "Gift sets for everyone else." },
+  { id: "swag", label: "Swag", blurb: "Everyday branded gear, with a size picker." },
+];
+
+/** The tier cards' names and blurbs for this brand (ids match GIFT_TIERS). */
+export function giftTiersFor(brand: GiftBrand): GiftTier[] {
+  return brand.isDandy ? GIFT_TIERS : NEUTRAL_TIERS;
+}
+
 export type GiftBlockProps = Record<string, unknown>;
 /** The source page's gift blocks, keyed by block type (from gift-sources). */
 export type GiftSourceBlocks = Record<string, GiftBlockProps>;
 
-export interface GiftChoices { tier: GiftTierId | "custom"; audience: GiftAudience; layout: GiftLayoutChoice; envelope: boolean }
+export interface GiftChoices {
+  tier: GiftTierId | "custom"; audience: GiftAudience; layout: GiftLayoutChoice; envelope: boolean;
+  /** Whose pages these are (default Dandy). */
+  brand?: GiftBrand;
+}
 
 /** The headline that opens every gift page: the hero's, and the envelope card's when the page opens on an envelope. */
 export const GIFT_HEADLINE = "Wishing you a\nwonderful new year.";
@@ -40,9 +68,10 @@ export const GIFT_HEADLINE = "Wishing you a\nwonderful new year.";
 /** The hero's small tile on every wizard-made page. */
 export const GIFT_HERO_SMALL_TILE = { secondaryImageUrl: "/images/kit/lab-tour-box.webp", secondaryImageAlt: "The forest-green Dandy box", secondaryImageFit: "cover" };
 
-const PROSPECT_COPY: Record<string, GiftBlockProps> = {
+function prospectCopy(brand: GiftBrand): Record<string, GiftBlockProps> {
+  return {
   "gift-hero": {
-    kicker: "A holiday thank-you from Dandy",
+    kicker: brand.name ? `A holiday thank-you from ${brand.name}` : "A holiday thank-you",
     headline: "A small thank-you,\nno strings attached.",
     subheadline: "For your commitment to the industry. Choose your gift, tell us where to send it, and we'll take care of the rest.",
     navCtaText: "Accept my gift",
@@ -55,18 +84,23 @@ const PROSPECT_COPY: Record<string, GiftBlockProps> = {
     successMessage: "Thank you, and happy holidays. Your gift ships before the holidays.",
   },
   "gift-note": {
-    kicker: "A note from your Dandy rep",
+    kicker: brand.name ? `A note from your ${brand.name} rep` : "A note from your rep",
     headline: GIFT_HEADLINE,
-    body: "I'm sending this as a small thank-you for your commitment to the industry and a reflection of how Dandy thinks about supporting DSOs: consistency across locations, quality at every touchpoint, and long-term value over quick wins.\n\nNo follow-up required. Just wishing you the best as we wrap up 2026 and head into the new year.",
+    body: brand.isDandy
+      ? "I'm sending this as a small thank-you for your commitment to the industry and a reflection of how Dandy thinks about supporting DSOs: consistency across locations, quality at every touchpoint, and long-term value over quick wins.\n\nNo follow-up required. Just wishing you the best as we wrap up 2026 and head into the new year."
+      : "I'm sending this as a small thank-you for your commitment to the industry and the work you do.\n\nNo follow-up required. Just wishing you the best as we wrap up 2026 and head into the new year.",
     signoff: "Happy holidays to you and yours,",
     calendarText: "If you ever want to compare notes, here's my calendar",
   },
-};
+  };
+}
 
-const ATELIER_COPY: Record<string, GiftBlockProps> = {
+function atelierCopy(brand: GiftBrand): Record<string, GiftBlockProps> {
+  return {
   "gift-hero": {
     layout: "atelier",
-    logoUrlLight: "/dandy-logo.svg",
+    // Blank = the tenant's own logo.
+    logoUrlLight: brand.isDandy ? "/dandy-logo.svg" : "",
     heroArt: "auto", // the source page's product photo when it has one, else the gift boxes
     announcement: "Complimentary delivery · Ships before the holidays",
     kicker: "The 2026 holiday collection",
@@ -74,7 +108,8 @@ const ATELIER_COPY: Record<string, GiftBlockProps> = {
   "gift-picker": { layout: "atelier" },
   "gift-form": { layout: "atelier" },
   "gift-note": { layout: "atelier" },
-};
+  };
+}
 
 /** Lead source label, e.g. holiday-gift-prospect / holiday-gift-mid-customer / holiday-swag-prospect. */
 export function giftSourceLabel(tier: GiftTierId | "custom", audience: GiftAudience): string {
@@ -89,13 +124,17 @@ export function giftSourceLabel(tier: GiftTierId | "custom", audience: GiftAudie
  */
 export function buildGiftProps(source: GiftSourceBlocks, c: GiftChoices): Record<string, GiftBlockProps> {
   const out: Record<string, GiftBlockProps> = {};
+  const brand = c.brand ?? DANDY_GIFT_BRAND;
+  const PROSPECT_COPY = prospectCopy(brand);
+  const ATELIER_COPY = atelierCopy(brand);
+  const from = brand.name || "us";
   for (const type of ["gift-hero", "gift-picker", "gift-form", "gift-note"]) {
     if (!source[type]) continue;
     let p: GiftBlockProps = { ...source[type] };
     if (c.audience === "prospect") p = { ...p, ...PROSPECT_COPY[type] };
     // The prospect hero sub-line says "Choose your gift"; a lone gift has nothing to choose.
     if (type === "gift-hero" && Array.isArray(source["gift-picker"]?.options) && (source["gift-picker"].options as unknown[]).length === 1) {
-      p.subheadline = SINGLE_HERO_SUB[c.audience];
+      p.subheadline = singleHeroSub(c.audience, brand);
     }
     if (c.layout === "atelier") {
       p = { ...p, ...ATELIER_COPY[type] };
@@ -107,12 +146,13 @@ export function buildGiftProps(source: GiftSourceBlocks, c: GiftChoices): Record
     if (type === "gift-hero") {
       // One headline at the top of every gift page, whatever the audience, layout or gift count.
       p.headline = GIFT_HEADLINE;
-      // The small tile is always the green Dandy box, never a gift photo: a source page's own
-      // small tile can show a gift that isn't among the ones picked for this page.
-      Object.assign(p, GIFT_HERO_SMALL_TILE);
+      // Dandy: the small tile is always the green Dandy box, never a gift photo (a source page's
+      // own small tile can show a gift that isn't among the ones picked for this page). Other
+      // tenants keep their source page's own tile: the Dandy box is Dandy's art.
+      if (brand.isDandy) Object.assign(p, GIFT_HERO_SMALL_TILE);
       p.envelopeIntro = c.envelope;
       p.tagTo = "To {{first_name|you}}";
-      p.tagFrom = "From {{rep_first_name|Dandy}}";
+      p.tagFrom = `From {{rep_first_name|${from}}}`;
       p.envelopeTo = "For {{first_name|you}}";
     }
     if (type === "gift-form") {
@@ -120,7 +160,7 @@ export function buildGiftProps(source: GiftSourceBlocks, c: GiftChoices): Record
         source: giftSourceLabel(c.tier, c.audience),
         prefillFirstName: "{{first_name}}", prefillLastName: "{{last_name}}", prefillEmail: "{{email}}", prefillCompany: "{{company}}",
         sentBy: "{{rep_name}}", repEmail: "{{rep_email}}",
-        summaryLines: ["Delivery: Complimentary", "Arrives: Before the holidays", "From: {{rep_name|Your Dandy team}}"],
+        summaryLines: ["Delivery: Complimentary", "Arrives: Before the holidays", brand.name ? `From: {{rep_name|Your ${brand.name} team}}` : "From: {{rep_name|Your team}}"],
       });
     }
     if (type === "gift-note") {
@@ -128,7 +168,7 @@ export function buildGiftProps(source: GiftSourceBlocks, c: GiftChoices): Record
       if (c.envelope) p.headline = GIFT_HEADLINE;
       Object.assign(p, {
         greeting: "Hi {{first_name|there}},", personalNote: "{{personal_note}}",
-        signature: "{{rep_name|Your Dandy rep}}", repTitle: "{{rep_title}}", calendarUrl: "{{rep_calendar}}",
+        signature: brand.name ? `{{rep_name|Your ${brand.name} rep}}` : "{{rep_name|Your rep}}", repTitle: "{{rep_title}}", calendarUrl: "{{rep_calendar}}",
         // No thumbnail by the name: bulk-generate puts the rep's headshot in the card's big picture
         // (imageUrl) per page. The source page's picture is someone's headshot, so it is cleared
         // here: a rep with no headshot gets no picture rather than another person's face.
@@ -158,10 +198,10 @@ export function allGifts(sources: Partial<Record<GiftTierId, { blocks: GiftSourc
 }
 
 export const MAX_PICKED_GIFTS = 8;
-const SINGLE_HERO_SUB: Record<GiftAudience, string> = {
-  customer: "A thank-you from your Dandy team. Tell us where to send it, and we'll take care of the rest.",
-  prospect: "For your commitment to the industry. Tell us where to send it, and we'll take care of the rest.",
-};
+function singleHeroSub(audience: GiftAudience, brand: GiftBrand): string {
+  if (audience === "prospect") return "For your commitment to the industry. Tell us where to send it, and we'll take care of the rest.";
+  return `${brand.name ? `A thank-you from your ${brand.name} team.` : "A thank-you from all of us."} Tell us where to send it, and we'll take care of the rest.`;
+}
 
 /**
  * The source blocks for a hand-picked set of gifts: the base page's blocks
@@ -172,6 +212,7 @@ export function composeSource(
   sources: Partial<Record<GiftTierId, { blocks: GiftSourceBlocks }>>,
   picked: PickableGift[],
   baseTier: GiftTierId,
+  brand: GiftBrand = DANDY_GIFT_BRAND,
 ): GiftSourceBlocks {
   const base = sources[baseTier]?.blocks ?? {};
   const n = picked.length;
@@ -202,7 +243,7 @@ export function composeSource(
     if (out["gift-hero"]) {
       Object.assign(out["gift-hero"], {
         headline: "A gift,\nfrom us to you.",
-        subheadline: SINGLE_HERO_SUB.customer,
+        subheadline: singleHeroSub("customer", brand),
         ctaText: "See your gift",
         chooseGiftText: "See your gift",
       });
@@ -263,13 +304,15 @@ export function changeGiftsOnPage(
   sources: Partial<Record<GiftTierId, { blocks: GiftSourceBlocks }>>,
   picked: PickableGift[],
   baseTier: GiftTierId,
+  brand: GiftBrand = DANDY_GIFT_BRAND,
 ): unknown[] | null {
   if (picked.length === 0 || !propsOf(blocks, "gift-picker") || !sources[baseTier]) return null;
   const hero = propsOf(blocks, "gift-hero");
   const form = propsOf(blocks, "gift-form");
   const tiers = new Set(picked.map((g) => g.tier));
   const wholeTier = tiers.size === 1 && picked.length === allGifts(sources).filter((g) => g.tier === baseTier).length;
-  const next = buildGiftProps(composeSource(sources, picked, baseTier), {
+  const next = buildGiftProps(composeSource(sources, picked, baseTier, brand), {
+    brand,
     tier: wholeTier ? baseTier : "custom",
     audience: String(form?.source ?? "").endsWith("-prospect") ? "prospect" : "customer",
     layout: (hero ?? form ?? {}).layout === "atelier" ? "atelier" : "classic",
@@ -345,7 +388,7 @@ export function giftNames(source: GiftSourceBlocks | undefined): string[] {
 export const WIZARD_COLUMNS = [
   { key: "first_name", required: true, hint: "Recipient's first name (greets them on the page)" },
   { key: "last_name", required: false, hint: "Recipient's last name" },
-  { key: "company", required: true, hint: "Their DSO or practice" },
+  { key: "company", required: true, hint: "Their company" },
   { key: "email", required: false, hint: "Pre-fills the claim form" },
   { key: "personal_note", required: false, hint: "Overrides the wizard's note for this person" },
   { key: "rep_email", required: false, hint: "Overrides the wizard's rep for this person (must be in Sales Reps)" },
@@ -356,7 +399,7 @@ export interface WizardRow { slug: string; variables: Record<string, string> }
 
 export function wizardCsvTemplate(): string {
   const headers = WIZARD_COLUMNS.map((c) => c.key);
-  const sample = ["Jordan", "Lee", "Acme Dental Group", "jordan@example.com", "", "", "001Po00000EXAMPLE"];
+  const sample = ["Jordan", "Lee", "Acme Group", "jordan@example.com", "", "", "001Po00000EXAMPLE"];
   return toCsv([headers, sample]);
 }
 

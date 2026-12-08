@@ -149,7 +149,7 @@ describe("fallback gifts", () => {
   it("falls back to in-stock swag from the reserve when the tier is gone", () => {
     const fb = pickFallback(build([o("Yeti Mug and Wireless Charger Duo"), o("Dandy Windbreaker")]), ["Yeti Mug and Wireless Charger Duo"], sources);
     expect(fb).toMatchObject({ kind: "swag", fromTier: "mid", sizeOptions: ["S", "M", "L"], options: [{ name: "Premium Zip Up Hoodie" }] });
-    expect(fallbackNote(fb!)).toBe("Our gifts went fast. Pick some Dandy gear instead.");
+    expect(fallbackNote(fb!)).toBe("Our gifts went fast. Pick something from our swag instead.");
   });
   it("stops offering swag when the reserve is used up, and never falls back from swag", () => {
     // 6 swag ordered, 3 allocated → reserve 3; three fallback swag claims use it up.

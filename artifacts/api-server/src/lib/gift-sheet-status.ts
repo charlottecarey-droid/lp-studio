@@ -242,5 +242,5 @@ export function pickFallback(data: GiftSheetData, pageGifts: string[], sources: 
 export function fallbackNote(fb: GiftFallback): string {
   const label = fb.fromTier ? { premium: "premium", mid: "", swag: "" }[fb.fromTier] : "";
   if (fb.kind === "tier") return "Your first choice went fast, so here are a few more we think you'll love.";
-  return `Our ${label ? `${label} ` : ""}gifts went fast. Pick some Dandy gear instead.`;
+  return `Our ${label ? `${label} ` : ""}gifts went fast. Pick something from our swag instead.`;
 }

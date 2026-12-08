@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { photoOnPage, setPhotoOnPage, buildLinksCsv, giftEmailTemplate, fillFirstName, FIRST_NAME_TOKEN, LINK_EXPORT_HEADER, planRepSave, allGifts, applyWizardDefaults, changeGiftsOnPage, pickedKeysOnPage, noteOnPage, setNoteOnPage, emailDraftForPage, buildGiftProps, composeSource, fixCountCopy, majorityTier, giftNames, giftSourceLabel, manualRow, parseWizardCsv, wizardCsvTemplate } from "./gift-wizard";
+import { photoOnPage, setPhotoOnPage, buildLinksCsv, giftEmailTemplate, fillFirstName, FIRST_NAME_TOKEN, LINK_EXPORT_HEADER, planRepSave, allGifts, applyWizardDefaults, changeGiftsOnPage, pickedKeysOnPage, noteOnPage, setNoteOnPage, emailDraftForPage, buildGiftProps, composeSource, fixCountCopy, majorityTier, giftNames, giftSourceLabel, manualRow, parseWizardCsv, wizardCsvTemplate, giftBrandOf, giftTiersFor, GIFT_TIERS } from "./gift-wizard";
 
 const source = {
   "gift-hero": { headline: "Pick the gift", envelopeIntro: false, kicker: "Happy holidays from Dandy", tagFrom: "From your Dandy team" },
@@ -320,5 +320,45 @@ describe("wizard: the hero's big photo is one of the picked gifts", () => {
   it("keeps the base page's photo when that gift is offered; prefers a base-tier gift otherwise", () => {
     expect(composeSource(sources, pick("Windbreaker", "Hoodie"), "swag")["gift-hero"].heroImageUrl).toBe("/Windbreaker.webp");
     expect(composeSource(sources, pick("Trio", "Hoodie"), "swag")["gift-hero"].heroImageUrl).toBe("/Hoodie.webp");
+  });
+});
+
+describe("non-Dandy tenants", () => {
+  const procore = giftBrandOf({ brandName: "Procore", isDandy: false });
+  const dandyish = /dandy|dental|DSO|practice/i;
+  const neutralSource = {
+    "gift-hero": { headline: "Pick", secondaryImageUrl: "/their-box.webp" },
+    "gift-picker": { options: [{ name: "A" }] },
+    "gift-form": { source: "holiday-gift" },
+    "gift-note": { headline: "Thanks" },
+  };
+
+  it("names the tenant, never Dandy, in every audience and layout", () => {
+    for (const audience of ["prospect", "customer"] as const) {
+      for (const layout of ["classic", "atelier"] as const) {
+        const composed = composeSource({ premium: { blocks: neutralSource } }, [{ key: "premium::A", tier: "premium", name: "A", caption: "", imageUrl: "", option: { name: "A" } }], "premium", procore);
+        const out = buildGiftProps(composed, { tier: "premium", audience, layout, envelope: true, brand: procore });
+        expect(JSON.stringify(out)).not.toMatch(dandyish);
+        expect(out["gift-hero"].tagFrom).toBe("From {{rep_first_name|Procore}}");
+        expect(out["gift-note"].signature).toBe("{{rep_name|Your Procore rep}}");
+        expect(out["gift-hero"].secondaryImageUrl).toBe("/their-box.webp");
+        if (layout === "atelier") expect(out["gift-hero"].logoUrlLight).toBe("");
+      }
+    }
+  });
+
+  it("falls back to neutral wording with no brand name, and ignores a brand renamed to Dandy", () => {
+    for (const b of [giftBrandOf({ brandName: "", isDandy: false }), giftBrandOf({ brandName: "Dandy", isDandy: false })]) {
+      const out = buildGiftProps(neutralSource, { tier: "premium", audience: "prospect", layout: "classic", envelope: false, brand: b });
+      expect(JSON.stringify(out)).not.toMatch(dandyish);
+      expect(out["gift-hero"].kicker).toBe("A holiday thank-you");
+      expect(out["gift-hero"].tagFrom).toBe("From {{rep_first_name|us}}");
+    }
+  });
+
+  it("tier cards and the upload template carry no Dandy or dental wording", () => {
+    expect(JSON.stringify(giftTiersFor(procore))).not.toMatch(dandyish);
+    expect(giftTiersFor(giftBrandOf({ isDandy: true }))).toBe(GIFT_TIERS);
+    expect(wizardCsvTemplate()).not.toMatch(dandyish);
   });
 });

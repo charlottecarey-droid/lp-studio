@@ -4,8 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { useBrandConfig } from "@/context/BrandConfigContext";
 import {
-  GIFT_TIERS, MAX_PICKED_GIFTS, allGifts, changeGiftsOnPage, majorityTier, pickedKeysOnPage,
+  giftBrandOf, giftTiersFor, MAX_PICKED_GIFTS, allGifts, changeGiftsOnPage, majorityTier, pickedKeysOnPage,
   type GiftSourceBlocks, type GiftTierId,
 } from "@/lib/gift-wizard";
 
@@ -21,6 +22,9 @@ export interface GiftChangeTarget { id: number; title: string; status: string; o
  * link and the change lands in the page's version history.
  */
 export function GiftChangeDialog({ page, onClose, onSaved }: { page: GiftChangeTarget | null; onClose: () => void; onSaved: () => void }) {
+  const { brand: brandConfig } = useBrandConfig();
+  const giftBrand = giftBrandOf(brandConfig);
+  const GIFT_TIERS = giftTiersFor(giftBrand);
   const [sources, setSources] = useState<GiftSources | null>(null);
   const [loaded, setLoaded] = useState<LoadedPage | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
@@ -57,7 +61,7 @@ export function GiftChangeDialog({ page, onClose, onSaved }: { page: GiftChangeT
 
   const save = async () => {
     if (!page || !loaded || !sources) return;
-    const blocks = changeGiftsOnPage(loaded.blocks, sources, pickedGifts, baseTier);
+    const blocks = changeGiftsOnPage(loaded.blocks, sources, pickedGifts, baseTier, giftBrand);
     if (!blocks) { setError("This page has no gift picker to change. Open it in the builder instead."); return; }
     setSaving(true); setError(null);
     try {
