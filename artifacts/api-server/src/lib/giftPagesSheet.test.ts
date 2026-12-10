@@ -6,12 +6,12 @@ describe("giftPagesSheetValues", () => {
     const rows = giftPagesSheetValues([{
       id: 7, slug: "gift-abc", title: "Holiday Gift — Pat", status: "draft", createdBy: null,
       createdAt: new Date("2026-12-01T10:00:00Z"), updatedAt: new Date("2026-12-02T10:00:00Z"), orders: 2, url: "https://x.test/p/tok",
-      redeemedAt: new Date("2026-12-03T10:00:00Z"), giftChosen: "Yeti Mug", shipDate: "2026-12-05",
+      redeemedAt: new Date("2026-12-03T10:00:00Z"), giftChosen: "Yeti Mug", shipDate: "2026-12-05", sentVia: "email",
       recipientEmail: "pat@x.com", sf: { contactId: 4, sfContactId: "003A", sfAccountId: "001A", accountName: "Acme" },
     }]);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveLength(GIFT_PAGES_HEADER.length);
-    expect(rows[0]).toEqual(["Holiday Gift — Pat", "shipped", "Yeti Mug", "2026-12-03T10:00:00.000Z", "2026-12-05", "", "draft", "https://x.test/p/tok", "gift-abc", "", "2026-12-01T10:00:00.000Z", "2026-12-02T10:00:00.000Z", "2", "7", "pat@x.com", "003A", "001A", "matched"]);
+    expect(rows[0]).toEqual(["Holiday Gift — Pat", "shipped", "email", "Yeti Mug", "2026-12-03T10:00:00.000Z", "2026-12-05", "", "draft", "https://x.test/p/tok", "gift-abc", "", "2026-12-01T10:00:00.000Z", "2026-12-02T10:00:00.000Z", "2", "7", "pat@x.com", "003A", "001A", "matched"]);
   });
 
   it("derives the gift status from the furthest stage reached", () => {

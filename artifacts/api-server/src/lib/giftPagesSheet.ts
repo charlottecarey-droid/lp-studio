@@ -79,6 +79,7 @@ export async function listGiftPages(tenantId: number, origin: string): Promise<G
       giftChosen: firstLead.get(r.id)?.gift ?? "",
       url: tokens.has(r.id) && origin ? `${origin}/p/${tokens.get(r.id)}` : origin ? `${origin}/${r.slug}` : undefined,
       recipientEmail: email,
+      sentVia: String((pageVariables as Record<string, unknown> | null)?.sent_via ?? "").trim().toLowerCase() || "rep",
       recipientFirstName: String((pageVariables as Record<string, unknown> | null)?.first_name ?? "").trim(),
       sf: email ? matches.get(email) ?? null : null,
       ...(Number.isInteger(formId) && formId > 0 ? { formId } : {}),
