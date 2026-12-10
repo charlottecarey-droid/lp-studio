@@ -12,6 +12,8 @@
 
 export interface GiftOrderRow {
   slug: string; gift: string; shipDate: string; repEmail: string;
+  /** The "Delivered date" cell; "" until the vendor/carrier confirms delivery. */
+  deliveredDate?: string;
   /** "tier" | "swag" when the recipient claimed a fallback because the page's own gifts were gone; "" otherwise. */
   fallback?: string;
   /** The row's Timestamp cell as written (ISO from LPStudio); "" when missing. */
@@ -59,6 +61,7 @@ export function parseOrdersTab(values: string[][]): { claimed: Map<string, numbe
   const giftCol = header.findIndex((h) => /^gift$/i.test(h));
   const slugCol = header.findIndex((h) => /^slug$/i.test(h));
   const shipCol = header.findIndex((h) => /^ship(ped)?([ _-]?date)?$/i.test(h));
+  const deliveredCol = header.findIndex((h) => /^deliver(ed|y)([ _-]?date)?$/i.test(h));
   const repCol = header.findIndex((h) => /^rep[ _-]?email$/i.test(h));
   const fallbackCol = header.findIndex((h) => /^fallback$/i.test(h));
   const tsCol = header.findIndex((h) => /^timestamp$/i.test(h));
@@ -67,7 +70,7 @@ export function parseOrdersTab(values: string[][]): { claimed: Map<string, numbe
     const gift = cell(row, giftCol);
     if (!gift) continue;
     claimed.set(giftKey(gift), (claimed.get(giftKey(gift)) ?? 0) + 1);
-    orders.push({ slug: cell(row, slugCol), gift, shipDate: cell(row, shipCol), repEmail: cell(row, repCol).toLowerCase(), fallback: cell(row, fallbackCol).toLowerCase(), timestamp: cell(row, tsCol) });
+    orders.push({ slug: cell(row, slugCol), gift, shipDate: cell(row, shipCol), deliveredDate: cell(row, deliveredCol), repEmail: cell(row, repCol).toLowerCase(), fallback: cell(row, fallbackCol).toLowerCase(), timestamp: cell(row, tsCol) });
   }
   return { claimed, orders };
 }
@@ -83,12 +86,13 @@ export function soldOutGifts(stock: Map<string, number>, claimed: Map<string, nu
 }
 
 /** The recipient page's order: whether one exists, and whether the vendor has shipped it. */
-export function orderStatusForSlug(orders: GiftOrderRow[], slug: string): { ordered: boolean; shipped: boolean; shipDate: string; gift: string } {
+export function orderStatusForSlug(orders: GiftOrderRow[], slug: string): { ordered: boolean; shipped: boolean; shipDate: string; gift: string; delivered: boolean; deliveredDate: string } {
   const mine = orders.filter((o) => o.slug === slug);
-  if (mine.length === 0) return { ordered: false, shipped: false, shipDate: "", gift: "" };
+  if (mine.length === 0) return { ordered: false, shipped: false, shipDate: "", gift: "", delivered: false, deliveredDate: "" };
   const shipped = mine.find((o) => o.shipDate);
+  const delivered = mine.find((o) => o.deliveredDate);
   const row = shipped ?? mine[mine.length - 1];
-  return { ordered: true, shipped: !!shipped, shipDate: shipped?.shipDate ?? "", gift: row.gift };
+  return { ordered: true, shipped: !!shipped, shipDate: shipped?.shipDate ?? "", gift: row.gift, delivered: !!delivered, deliveredDate: delivered?.deliveredDate ?? "" };
 }
 
 /**

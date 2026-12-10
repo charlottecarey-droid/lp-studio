@@ -21,6 +21,7 @@ import {
 import { syncLeadToSheets, syncLeadToMarketo } from "./integrations";
 import { lookupSfdcByEmail } from "../../lib/sales/sfdc-lookup";
 import { SF_COLUMNS, sfSheetColumns } from "../../lib/sales/sfdc-match";
+import { syncGiftPagesToSheetSoon } from "../../lib/giftPagesSheet";
 import { checkGiftClaim } from "./gift-status";
 import { buildGlobalFormCrmFields } from "../../lib/crmFieldSuppression";
 import { resolveRepRecipientForTenant } from "../../lib/sales/rep-directory";
@@ -716,6 +717,8 @@ router.post("/lp/leads", leadSubmitLimiter, async (req, res): Promise<void> => {
       }, pageTenantId, sheetsConfig).catch(err =>
         console.error("Sheets sync error for lead", lead.id, ":", err)
       );
+      // A gift order flips that page to "redeemed" on the Gifting Landing Pages tab.
+      if (Array.isArray(page.blocks) && JSON.stringify(page.blocks).includes('"gift-form"')) syncGiftPagesToSheetSoon(pageTenantId, req);
 
       // SFDC write-back: create Lead in Salesforce from form submission via the
       // tenant's OAuth connection to the shared platform Connected App (with

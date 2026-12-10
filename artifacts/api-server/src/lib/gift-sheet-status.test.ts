@@ -33,9 +33,13 @@ describe("gift sheet status", () => {
   });
   it("reports a page's order and ship date", () => {
     const { orders: rows } = parseOrdersTab(orders);
-    expect(orderStatusForSlug(rows, "gift-bbb")).toEqual({ ordered: true, shipped: true, shipDate: "12/10/2026", gift: "branded airpods kit " .trim() });
+    expect(orderStatusForSlug(rows, "gift-bbb")).toMatchObject({ ordered: true, shipped: true, shipDate: "12/10/2026", gift: "branded airpods kit " .trim(), delivered: false });
     expect(orderStatusForSlug(rows, "gift-aaa")).toMatchObject({ ordered: true, shipped: false });
-    expect(orderStatusForSlug(rows, "gift-zzz")).toEqual({ ordered: false, shipped: false, shipDate: "", gift: "" });
+    expect(orderStatusForSlug(rows, "gift-zzz")).toEqual({ ordered: false, shipped: false, shipDate: "", gift: "", delivered: false, deliveredDate: "" });
+  });
+  it("reads a Delivered date column", () => {
+    const { orders: rows } = parseOrdersTab([["Gift", "Slug", "Ship date", "Delivered date"], ["Yeti", "gift-d", "12/05/2026", "12/08/2026"]]);
+    expect(orderStatusForSlug(rows, "gift-d")).toMatchObject({ shipped: true, delivered: true, deliveredDate: "12/08/2026" });
   });
   it("tolerates a missing Ship date column", () => {
     const { orders: rows } = parseOrdersTab([["Slug", "Gift"], ["gift-aaa", "Mug"]]);

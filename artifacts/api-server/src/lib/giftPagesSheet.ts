@@ -15,7 +15,8 @@ import { normEmail } from "./sales/sfdc-match";
 import { getIntegration } from "./lpIntegrationsStore";
 import { getTenantOutboundOrigin } from "./tenantHosts";
 import { GIFT_PAGES_TAB, GIFT_PAGES_HEADER, giftPagesSheetValues, isTestGiftPage, type GiftPageRow } from "./giftPagesSheetRows";
-import { replaceTabValues, type SheetsConfig } from "./google-sheets";
+import { replaceTabValues, readTabValues, type SheetsConfig } from "./google-sheets";
+import { orderStatusForSlug, parseOrdersTab } from "./gift-sheet-status";
 
 export { GIFT_PAGES_TAB, GIFT_PAGES_HEADER, giftPagesSheetValues, type GiftPageRow };
 export const GIFT_SOURCE_SLUGS = { mid: "holiday-gifts-mid", premium: "holiday-gifts-premium", swag: "holiday-gifts-swag" } as const;
@@ -39,14 +40,15 @@ export async function listGiftPages(tenantId: number, origin: string): Promise<G
     .limit(5000);
   const ids = rows.map((r) => r.id);
   const orders = new Map<number, number>();
+  const firstLead = new Map<number, { at: Date; gift: string }>();
   const tokens = new Map<number, string>();
   if (ids.length) {
     const counts = await db
-      .select({ pageId: lpLeadsTable.pageId, n: sql<number>`count(*)::int` })
+      .select({ pageId: lpLeadsTable.pageId, n: sql<number>`count(*)::int`, first: sql<Date>`min(${lpLeadsTable.createdAt})`, gift: sql<string>`(array_agg(${lpLeadsTable.fields}->>'Gift' order by ${lpLeadsTable.createdAt}))[1]` })
       .from(lpLeadsTable)
       .where(and(eq(lpLeadsTable.tenantId, tenantId), inArray(lpLeadsTable.pageId, ids)))
       .groupBy(lpLeadsTable.pageId);
-    for (const c of counts) orders.set(c.pageId, c.n);
+    for (const c of counts) { orders.set(c.pageId, c.n); firstLead.set(c.pageId, { at: new Date(c.first), gift: c.gift ?? "" }); }
     const links = await db
       .select({ pageId: salesHotlinksTable.pageId, token: salesHotlinksTable.token })
       .from(salesHotlinksTable)
@@ -73,6 +75,8 @@ export async function listGiftPages(tenantId: number, origin: string): Promise<G
     return {
       ...r,
       orders: orders.get(r.id) ?? 0,
+      redeemedAt: firstLead.get(r.id)?.at ?? null,
+      giftChosen: firstLead.get(r.id)?.gift ?? "",
       url: tokens.has(r.id) && origin ? `${origin}/p/${tokens.get(r.id)}` : origin ? `${origin}/${r.slug}` : undefined,
       recipientEmail: email,
       recipientFirstName: String((pageVariables as Record<string, unknown> | null)?.first_name ?? "").trim(),
@@ -89,16 +93,17 @@ async function resolveSheet(tenantId: number, pages: GiftPageRow[]): Promise<She
   if (!row?.enabled || !base?.serviceAccountEmail || !base.privateKey) return null;
   const formIds = [...new Set(pages.map((p) => p.formId).filter((x): x is number => !!x))];
   let sheetId = "";
+  let ordersTab = "";
   if (formIds.length) {
     const forms = await db.select({ id: lpFormsTable.id, sheetsConfig: lpFormsTable.sheetsConfig })
       .from(lpFormsTable).where(and(eq(lpFormsTable.tenantId, tenantId), inArray(lpFormsTable.id, formIds)));
     for (const f of forms) {
-      const c = f.sheetsConfig as { enabled?: boolean; sheetId?: string } | null;
-      if (c?.enabled !== false && c?.sheetId?.trim()) { sheetId = c.sheetId.trim(); break; }
+      const c = f.sheetsConfig as { enabled?: boolean; sheetId?: string; tabName?: string } | null;
+      if (c?.enabled !== false && c?.sheetId?.trim()) { sheetId = c.sheetId.trim(); ordersTab = c.tabName?.trim() || ""; break; }
     }
   }
   if (!sheetId) return null;
-  return { ...base, sheetId };
+  return { ...base, sheetId, ...(ordersTab ? { tabName: ordersTab } : {}) };
 }
 
 /** Rewrite the "Gifting Landing Pages" tab. Returns the number of pages written, or null when no sheet is set up. */
@@ -108,6 +113,16 @@ export async function syncGiftPagesToSheet(tenantId: number, req: Request): Prom
   const pages = all.filter((p) => !isTestGiftPage(p));
   const cfg = await resolveSheet(tenantId, pages);
   if (!cfg) return null;
+  // Ship / delivered dates are typed (or imported) on the orders tab; carry them onto each page's row.
+  try {
+    const { orders } = parseOrdersTab(await readTabValues(cfg, cfg.tabName || "Leads"));
+    for (const p of pages) {
+      const st = orderStatusForSlug(orders, p.slug);
+      if (st.shipped) p.shipDate = st.shipDate;
+      if (st.delivered) p.deliveredDate = st.deliveredDate;
+      if (st.ordered && !p.giftChosen) p.giftChosen = st.gift;
+    }
+  } catch (err) { console.error("[gift-pages-sheet] orders tab read failed (ship status left blank):", err); }
   await replaceTabValues(cfg, GIFT_PAGES_TAB, GIFT_PAGES_HEADER, giftPagesSheetValues(pages));
   return pages.length;
 }
