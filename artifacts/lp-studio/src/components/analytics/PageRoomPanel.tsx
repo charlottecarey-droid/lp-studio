@@ -43,7 +43,9 @@ interface RoomDetail {
   /** The mutual action plan (Settings › Mutual action plan). */
   plan?: HubPlan | null;
   settings: { allowedDomains: string[]; slackChannelId: string | null; sfdcAccountId?: string | null; asanaProjectGid?: string | null };
-  practices?: { total: number; byStage: Record<string, number>; regions: string[] };
+  practices?: { total: number; byStage: Record<string, number>; regions: string[]; byWave?: { wave: string; total: number }[] };
+  /** The waves the customer's hub is limited to; none = every practice. */
+  customerWaves?: string[];
   digest?: { enabled: boolean; recipients: string[]; lastSentAt: string | null };
   sheet?: { id: string | null; tab: string | null; syncedAt: string | null; note: string | null; filterColumn?: string | null; filterValue?: string | null };
   revopsSlackMention?: string | null;
@@ -401,10 +403,10 @@ function HubShell({ view, onPick, groups, available, counts, todo, unsaved, save
                 </optgroup>
               ))}
             </select>
-            <div className="hidden space-y-4 md:block">
-              {shown.map((g) => (
-                <div key={g.title} className="space-y-0.5">
-                  <p className="px-3 pb-1 text-xs font-semibold text-muted-foreground">{g.title}</p>
+            <div className="hidden md:block">
+              {shown.map((g, gi) => (
+                <div key={g.title} className={`space-y-0.5 ${gi > 0 ? "mt-5 border-t pt-4" : ""}`}>
+                  <p className="px-3 pb-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-foreground/70" data-hub-nav-heading>{g.title}</p>
                   {g.items.map((x) => (
                     <button
                       key={x.key}
@@ -426,7 +428,7 @@ function HubShell({ view, onPick, groups, available, counts, todo, unsaved, save
                   ))}
                 </div>
               ))}
-              <a href="/settings/partnerships" className="block border-t px-3 pt-3 text-sm text-muted-foreground hover:text-foreground" data-hub-all-settings>Settings for all workspaces</a>
+              <a href="/settings/partnerships" className="mt-5 block border-t px-3 pt-3 text-sm text-muted-foreground hover:text-foreground" data-hub-all-settings>Settings for all workspaces</a>
             </div>
           </>
         )}
@@ -1720,6 +1722,44 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                     );
                   })}
                 </div>
+              </Fold>
+            )}
+
+            {data.isWorkspace && data.customerWaves && (
+              <Fold nav="practices" title="Practices the customer sees" about="Limit the customer’s Scorecard, map, calendar and practice list to some waves, such as a pilot. Your team always sees every practice. Changes save straight away." hint={data.customerWaves.length ? `${data.customerWaves.length} wave${data.customerWaves.length === 1 ? "" : "s"} only` : "All practices"} data-room-customer-waves>
+                {(() => {
+                  const chosen = data.customerWaves!;
+                  const known = (data.practices?.byWave ?? []).map((w) => ({ key: w.wave, label: `${w.wave} (${w.total})` }));
+                  const options = [...known, { key: "__none", label: "Practices in no wave" }, ...chosen.filter((c) => c !== "__none" && !known.some((k) => k.key.toLowerCase() === c.toLowerCase())).map((c) => ({ key: c, label: `${c} (no practices yet)` }))];
+                  const save = async (waves: string[]) => {
+                    const r = await fetch(`${base}/customer-waves`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ waves }) });
+                    const j = (await r.json().catch(() => ({}))) as { error?: string };
+                    setError(r.ok ? "" : j.error ?? "Could not save what the customer sees");
+                    if (r.ok) await refresh();
+                  };
+                  return (
+                    <div className="space-y-2">
+                      <label className="flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm">
+                        <input type="radio" name="customer-waves" checked={chosen.length === 0} onChange={() => void save([])} data-room-customer-waves-all />
+                        <span className="font-medium">Every practice</span>
+                      </label>
+                      <div className="divide-y rounded-md border">
+                        <p className="px-3 py-2 text-xs text-muted-foreground">Or only these waves. Give a pilot’s practices a wave (for example “Pilot”) on the Practices tab, then tick it here.</p>
+                        {options.map((o) => (
+                          <label key={o.key} className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm">
+                            <input
+                              type="checkbox"
+                              checked={chosen.some((c) => c.toLowerCase() === o.key.toLowerCase())}
+                              onChange={(e) => void save(e.target.checked ? [...chosen, o.key] : chosen.filter((c) => c.toLowerCase() !== o.key.toLowerCase()))}
+                              data-room-customer-wave={o.key}
+                            />
+                            <span>{o.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })()}
               </Fold>
             )}
 

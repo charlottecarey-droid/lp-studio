@@ -29,6 +29,7 @@ import { roomSheetsRequest, sheetProblem } from "./partnerRoomSheets";
 import { firstDateIn } from "./partnerRoomDates";
 import { matchRoster, parseRoster, rosterTemplateCsv, type RosterResult } from "./partnerRoomRoster";
 import { desc } from "drizzle-orm";
+import { waveKey } from "./partnerRoomStage";
 import { parsePracticeRow, resolveRoomBlocks, type RoomPracticeInput } from "./partnerRoom";
 import { collectDigest, digestIsEmpty, renderDigestEmail, renderDigestSlack, type DigestData } from "./partnerRoomDigest";
 import { sendRoomDigestEmail } from "./notifications";
@@ -99,8 +100,23 @@ export interface PracticeSummary {
   syncedAt?: string;
 }
 
-export async function practiceSummary(pageId: number): Promise<PracticeSummary> {
-  const rows = (await db.execute(sql`SELECT stage, region, COUNT(*)::int AS n FROM lp_room_practices WHERE page_id = ${pageId} GROUP BY stage, region`)).rows as Array<{ stage: string; region: string | null; n: number }>;
+/**
+ * `AND (…)` limiting a raw lp_room_practices query to the waves the customer may see (see
+ * parseCustomerWaves), matched as the list matches them: "Wave 1", "wave 1" and "1" are one wave.
+ * Nothing when there is no limit.
+ */
+export function waveScopeSql(waves: string[] | undefined) {
+  if (!waves?.length) return sql``;
+  const norm = sql`regexp_replace(regexp_replace(lower(btrim(wave)), '^wave[[:space:]]*', ''), '[[:space:]]+', ' ', 'g')`;
+  const keys = waves.filter((w) => w !== "__none").map(waveKey);
+  const parts = [...keys.map((k) => sql`${norm} = ${k}`), ...(waves.includes("__none") ? [sql`(wave IS NULL OR btrim(wave) = '')`] : [])];
+  return sql` AND (${sql.join(parts, sql` OR `)})`;
+}
+
+/** `scope`: the waves a customer may see. Leave it out for the team, who see every practice. */
+export async function practiceSummary(pageId: number, scope?: string[]): Promise<PracticeSummary> {
+  const lim = waveScopeSql(scope);
+  const rows = (await db.execute(sql`SELECT stage, region, COUNT(*)::int AS n FROM lp_room_practices WHERE page_id = ${pageId}${lim} GROUP BY stage, region`)).rows as Array<{ stage: string; region: string | null; n: number }>;
   const byStage: Record<string, number> = {};
   const regions = new Map<string, { region: string; total: number; live: number; trained: number }>();
   let total = 0;
@@ -115,13 +131,13 @@ export async function practiceSummary(pageId: number): Promise<PracticeSummary> 
     regions.set(r.region, g);
   }
   // Scanner counts, when the list carries them (the scanner tracker's office breakdown).
-  const [sc] = (await db.execute(sql`SELECT COALESCE(SUM(scanner_count), 0)::int AS total, COUNT(*) FILTER (WHERE scanner_count > 0)::int AS practices, COUNT(scanner_count)::int AS known FROM lp_room_practices WHERE page_id = ${pageId}`)).rows as Array<{ total: number; practices: number; known: number }>;
+  const [sc] = (await db.execute(sql`SELECT COALESCE(SUM(scanner_count), 0)::int AS total, COUNT(*) FILTER (WHERE scanner_count > 0)::int AS practices, COUNT(scanner_count)::int AS known FROM lp_room_practices WHERE page_id = ${pageId}${lim}`)).rows as Array<{ total: number; practices: number; known: number }>;
   const [waveCounts, trend, waveRows] = total
     ? await Promise.all([
-        db.execute(sql`SELECT btrim(wave) AS wave, COUNT(*)::int AS total, COUNT(*) FILTER (WHERE stage = 'live')::int AS live, COUNT(*) FILTER (WHERE stage IN ('live', 'trained'))::int AS trained FROM lp_room_practices WHERE page_id = ${pageId} AND wave IS NOT NULL AND btrim(wave) <> '' GROUP BY btrim(wave) ORDER BY btrim(wave) LIMIT 40`).then((r) => r.rows as Array<{ wave: string; total: number; live: number; trained: number }>),
-        db.select({ day: lpRoomPracticeSnapshotsTable.day, total: lpRoomPracticeSnapshotsTable.total, byStage: lpRoomPracticeSnapshotsTable.byStage }).from(lpRoomPracticeSnapshotsTable).where(eq(lpRoomPracticeSnapshotsTable.pageId, pageId)).orderBy(desc(lpRoomPracticeSnapshotsTable.day)).limit(120),
+        db.execute(sql`SELECT btrim(wave) AS wave, COUNT(*)::int AS total, COUNT(*) FILTER (WHERE stage = 'live')::int AS live, COUNT(*) FILTER (WHERE stage IN ('live', 'trained'))::int AS trained FROM lp_room_practices WHERE page_id = ${pageId}${lim} AND wave IS NOT NULL AND btrim(wave) <> '' GROUP BY btrim(wave) ORDER BY btrim(wave) LIMIT 40`).then((r) => r.rows as Array<{ wave: string; total: number; live: number; trained: number }>),
+        db.select({ day: lpRoomPracticeSnapshotsTable.day, total: lpRoomPracticeSnapshotsTable.total, byStage: lpRoomPracticeSnapshotsTable.byStage }).from(lpRoomPracticeSnapshotsTable).where(eq(lpRoomPracticeSnapshotsTable.pageId, pageId)).orderBy(desc(lpRoomPracticeSnapshotsTable.day)).limit(scope?.length ? 0 : 120), // the saved history counts every practice, so a limited view has none
         // Each wave's own stages, regions and scanners ("" = in no wave), so picking a wave re-counts the whole Scorecard.
-        db.execute(sql`SELECT COALESCE(btrim(wave), '') AS wave, stage, region, COUNT(*)::int AS n, COALESCE(SUM(scanner_count), 0)::int AS scanners, COUNT(*) FILTER (WHERE scanner_count > 0)::int AS "scannerPractices", COUNT(scanner_count)::int AS "scannerKnown" FROM lp_room_practices WHERE page_id = ${pageId} GROUP BY 1, stage, region`).then((r) => r.rows as Array<{ wave: string; stage: string; region: string | null; n: number; scanners: number; scannerPractices: number; scannerKnown: number }>),
+        db.execute(sql`SELECT COALESCE(btrim(wave), '') AS wave, stage, region, COUNT(*)::int AS n, COALESCE(SUM(scanner_count), 0)::int AS scanners, COUNT(*) FILTER (WHERE scanner_count > 0)::int AS "scannerPractices", COUNT(scanner_count)::int AS "scannerKnown" FROM lp_room_practices WHERE page_id = ${pageId}${lim} GROUP BY 1, stage, region`).then((r) => r.rows as Array<{ wave: string; stage: string; region: string | null; n: number; scanners: number; scannerPractices: number; scannerKnown: number }>),
       ])
     : [[], [], []];
   const breakdowns = waveBreakdowns(waveRows);
@@ -265,8 +281,8 @@ export async function upsertPractices(page: { id: number; tenantId: number }, ro
  * two months onward. Ids are negative so they never collide with a synced
  * meeting's.
  */
-export async function practiceTrainingEvents(pageId: number, now: Date = new Date()): Promise<{ id: number; title: string; startsAt: string; endsAt: null; allDay: true; kind: "training" }[]> {
-  const rows = await db.select({ id: lpRoomPracticesTable.id, name: lpRoomPracticesTable.name, trainingDate: lpRoomPracticesTable.trainingDate }).from(lpRoomPracticesTable).where(and(eq(lpRoomPracticesTable.pageId, pageId), sql`${lpRoomPracticesTable.trainingDate} IS NOT NULL`)).orderBy(lpRoomPracticesTable.name).limit(5000);
+export async function practiceTrainingEvents(pageId: number, now: Date = new Date(), scope?: string[]): Promise<{ id: number; title: string; startsAt: string; endsAt: null; allDay: true; kind: "training" }[]> {
+  const rows = await db.select({ id: lpRoomPracticesTable.id, name: lpRoomPracticesTable.name, trainingDate: lpRoomPracticesTable.trainingDate }).from(lpRoomPracticesTable).where(and(eq(lpRoomPracticesTable.pageId, pageId), sql`${lpRoomPracticesTable.trainingDate} IS NOT NULL`, scope?.length ? sql`true ${waveScopeSql(scope)}` : undefined)).orderBy(lpRoomPracticesTable.name).limit(5000);
   const from = new Date(now.getTime() - 60 * 86_400_000).toISOString().slice(0, 10);
   const out: { id: number; title: string; startsAt: string; endsAt: null; allDay: true; kind: "training" }[] = [];
   for (const r of rows) {

@@ -4,7 +4,7 @@
  * the room accepts, and the setup checklist the team gets when a room is made.
  * Pure helpers; the routes and the automatic-room code do the reading and writing.
  */
-import { FREE_MAIL_DOMAINS } from "./partnerRoom";
+import { FREE_MAIL_DOMAINS, normalizeEmail } from "./partnerRoom";
 
 export interface AccountContact {
   name: string;
@@ -232,6 +232,28 @@ export function unlistedPeople(access: { email: string; name?: string | null }[]
     if (!email || skip.has(email)) continue;
     skip.add(email);
     out.push({ email, name: a.name?.trim() || nameFromEmail(email) });
+  }
+  return out;
+}
+
+/**
+ * The people on a hub's Team module who can be invited: everyone with an email address, except
+ * hidden people and the rep's own company. The account's Salesforce contact (same address) lends its level.
+ */
+export function hubTeamContacts(blocks: unknown, sfdc: { name: string; title: string; email: string; level: string }[], ownDomain: string): { name: string; title: string; email: string; level: string }[] {
+  const block = (Array.isArray(blocks) ? blocks : []).find((b) => (b as { type?: string })?.type === "room-workspace") as { props?: { team?: { hidden?: boolean; members?: { name?: string; role?: string; email?: string; hidden?: boolean }[] }[] } } | undefined;
+  const byEmail = new Map(sfdc.map((c) => [c.email.toLowerCase(), c]));
+  const out: { name: string; title: string; email: string; level: string }[] = [];
+  const seen = new Set<string>();
+  for (const g of block?.props?.team ?? []) {
+    if (g?.hidden) continue;
+    for (const m of g?.members ?? []) {
+      const email = normalizeEmail(m?.email);
+      if (!email || m?.hidden || seen.has(email) || (ownDomain && email.endsWith(`@${ownDomain}`))) continue;
+      seen.add(email);
+      const hit = byEmail.get(email);
+      out.push({ name: (m.name ?? "").trim() || hit?.name || email, title: (m.role ?? "").trim() || hit?.title || "", email, level: hit?.level ?? "" });
+    }
   }
   return out;
 }

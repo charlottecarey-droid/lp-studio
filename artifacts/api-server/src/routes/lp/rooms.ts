@@ -60,7 +60,7 @@ import { roomSheetsAccount } from "../../lib/partnerRoomSheets";
 import { ensurePracticeSite, setRoomPracticeLink, roomSignupSlug, signupPagesBySlug } from "../../lib/partnerRoomPracticeSite";
 import { accountPeople, hubOwnerEmail, publicPageUrl, createRoomForAccount, createMissingHubs, contractSignedByPage, hubTemplate, isSfdcFieldName, syncRoomAutocreate, testRoomAutocreate } from "../../lib/partnerRoomAutocreate";
 import { summarizeAssetEvents, type RoomAssetStat } from "../../lib/partnerRoomEngagement";
-import { unlistedPeople } from "../../lib/partnerRoomTeam";
+import { hubTeamContacts, unlistedPeople } from "../../lib/partnerRoomTeam";
 import { hubSetupItems, parseRoomView, VISIT_ALERT_QUIET_MS } from "../../lib/partnerRoomViews";
 import { hubActivity, recordHubActivity } from "../../lib/partnerRoomActivity";
 import { createIntakeTask } from "../../lib/asana";
@@ -122,6 +122,9 @@ import {
   roomLinksInfo,
   setRoomLinks,
   roomOverviewHidden,
+  roomCustomerWaves,
+  setRoomCustomerWaves,
+  parseCustomerWaves,
   setRoomOverviewHidden,
   parseRoomGoals,
   roomGoalsInfo,
@@ -199,6 +202,8 @@ interface RoomPage {
   mapShared: boolean;
   /** The getting-started step that accepts a welcome gift, when the hub shows one. */
   giftStep: { key: string; title: string } | null;
+  /** The waves the customer's hub is limited to (the team sets it); empty = every practice. The team sees all. */
+  customerWaves: string[];
 }
 
 async function loadRoomPage(pageIdRaw: unknown): Promise<RoomPage | null> {
@@ -212,7 +217,7 @@ async function loadRoomPage(pageIdRaw: unknown): Promise<RoomPage | null> {
   if (!page || page.tenantId == null) return null;
   // Everything read from the page uses the account name filled in, as the page itself shows it.
   page.blocks = resolveRoomBlocks(page.blocks);
-  return { id: page.id, tenantId: page.tenantId, title: page.title, slug: page.slug, tasks: extractRoomTasks(page.blocks), giftStep: hubGiftStep(page.blocks), isWorkspace: pageIsRoom(page.blocks), choices: extractRoomChoices(page.blocks), teamStepKey: onboardingTeamStepKey(page.blocks), partnerName: roomPartnerName(page.blocks), teamPeople: teamPeopleFromBlocks(page.blocks), gated: roomRequiresEmail(page.blocks), mapShared: roomSharesMap(page.blocks) };
+  return { id: page.id, tenantId: page.tenantId, title: page.title, slug: page.slug, tasks: extractRoomTasks(page.blocks), giftStep: hubGiftStep(page.blocks), isWorkspace: pageIsRoom(page.blocks), choices: extractRoomChoices(page.blocks), teamStepKey: onboardingTeamStepKey(page.blocks), partnerName: roomPartnerName(page.blocks), teamPeople: teamPeopleFromBlocks(page.blocks), gated: roomRequiresEmail(page.blocks), mapShared: roomSharesMap(page.blocks), customerWaves: roomCustomerWaves(page.blocks) };
 }
 
 async function loadSettings(pageId: number): Promise<{ allowedDomains: string[]; slackChannelId: string | null; sfdcAccountId: string | null; asanaProjectGid: string | null; notifyVia: NotifyVia }> {
@@ -525,10 +530,10 @@ async function requireWorkspaceViewer(req: Request, res: Response): Promise<{ pa
  * for everyone, plus each practice's training day for a recognised visitor
  * (a training names the practice, and practice names are not for strangers).
  */
-async function calendarFor(pageId: number, known: boolean) {
+async function calendarFor(pageId: number, known: boolean, scope?: string[]) {
   const cal = await loadPublicRoomCalendar(pageId);
   if (!known) return cal;
-  const trainings = await practiceTrainingEvents(pageId).catch(() => []);
+  const trainings = await practiceTrainingEvents(pageId, new Date(), scope).catch(() => []);
   return { ...cal, events: [...cal.events, ...trainings] };
 }
 
@@ -596,7 +601,7 @@ router.post("/lp/room/state", stateLimiter, async (req: Request, res: Response):
       : [];
     // Synced meetings and published minutes read the same for every visitor, like the page's own calendar. Drafts never leave the server.
     const extras = page.isWorkspace
-      ? { ...(await loadWorkspaceState(page, viewer)), practices: await practiceSummary(page.id), ...(await calendarFor(page.id, !!viewer)) }
+      ? { ...(await loadWorkspaceState(page, viewer)), practices: await practiceSummary(page.id, viewer?.team ? undefined : page.customerWaves), ...(await calendarFor(page.id, !!viewer, viewer?.team ? undefined : page.customerWaves)) }
       : { choices: {}, wins: [], contacts: [], people: [], practices: { total: 0, byStage: {}, regions: [] }, events: [], minutes: [] };
     // A recognised visitor to a gated hub is handed the hub itself: the page they loaded carried only the cover.
     // The account team sees who has already been let in, so the page can say "Invited" instead of offering it again.
@@ -873,7 +878,7 @@ router.post("/lp/room/request", actionLimiter, async (req: Request, res: Respons
  * stage tiles, scanners, a search, and (team only) a product line and order recency. Shared by the list
  * itself and by "select all" (practice-ids), so a selection is exactly what the list shows.
  */
-function practiceListWhere(pageId: number, body: Record<string, unknown> | undefined, team: boolean) {
+function practiceListWhere(pageId: number, body: Record<string, unknown> | undefined, team: boolean, scope?: string[]) {
   const b = body ?? {};
   const region = typeof b.region === "string" ? b.region.trim().slice(0, 80) : "";
   const wave = typeof b.wave === "string" ? b.wave.trim().slice(0, 80) : "";
@@ -891,6 +896,8 @@ function practiceListWhere(pageId: number, body: Record<string, unknown> | undef
   const day = lpRoomPracticesTable.lastOrderDay;
   return and(
     eq(lpRoomPracticesTable.pageId, pageId),
+    // What the team limited the customer to, whatever filter they ask for.
+    scope?.length ? or(...scope.map(inWave)) : undefined,
     region ? eq(lpRoomPracticesTable.region, region) : undefined,
     wave ? inWave(wave) : undefined,
     stages ? inArray(lpRoomPracticesTable.stage, stages) : undefined,
@@ -908,7 +915,8 @@ router.post("/lp/room/practices", stateLimiter, async (req: Request, res: Respon
     if (!ctx) return;
     const { page, viewer } = ctx;
     // The same filters as "select all" (practiceListWhere), so the list and the selection always agree.
-    const where = practiceListWhere(page.id, req.body, !!viewer.team);
+    const scope = viewer.team ? undefined : page.customerWaves;
+    const where = practiceListWhere(page.id, req.body, !!viewer.team, scope);
     const pageNo = Math.max(0, Math.min(1000, Math.floor(Number(req.body?.page) || 0)));
     // Sorting: one of a fixed set of columns (never a name from the request), blanks last.
     const SORTS = {
@@ -1164,7 +1172,7 @@ router.post("/lp/room/practice-map", stateLimiter, async (req: Request, res: Res
     const rows = await db
       .select({ id: lpRoomPracticesTable.id, name: lpRoomPracticesTable.name, stage: lpRoomPracticesTable.stage, region: lpRoomPracticesTable.region, city: lpRoomPracticesTable.city, state: lpRoomPracticesTable.state, zip: lpRoomPracticesTable.zip, address: lpRoomPracticesTable.address, regionalManager: lpRoomPracticesTable.regionalManager, officeType: lpRoomPracticesTable.officeType, phone: lpRoomPracticesTable.phone, scannerCount: lpRoomPracticesTable.scannerCount, wave: lpRoomPracticesTable.wave })
       .from(lpRoomPracticesTable)
-      .where(eq(lpRoomPracticesTable.pageId, page.id))
+      .where(and(eq(lpRoomPracticesTable.pageId, page.id), !team && page.customerWaves.length ? or(...page.customerWaves.map(inWave)) : undefined))
       .orderBy(asc(lpRoomPracticesTable.name))
       .limit(5000);
     let unplaced = 0;
@@ -1767,6 +1775,7 @@ router.get("/lp/partner-rooms/:pageId", async (req: Request, res: Response): Pro
       cover: page.isWorkspace ? await roomCoverFor(page.id) : null,
       ...(page.isWorkspace ? await roomAccountFor(page.id) : { account: null, team: null }),
       overviewHidden: page.isWorkspace ? await roomOverviewHiddenFor(page.id) : null,
+      customerWaves: page.customerWaves,
       links: page.isWorkspace ? await roomLinksFor(page.id) : null,
       stage: page.isWorkspace ? await roomStageFor(page.id) : null,
       calendar: { id: fullSettings?.calendarId ?? null, syncedAt: fullSettings?.calendarSyncedAt?.toISOString() ?? null, note: fullSettings?.calendarSyncNote ?? null, connection: await roomCalendarConnection(fullSettings?.calendarConnectionId ?? null, page.tenantId, req.authUser?.userId ?? null) },
@@ -2081,9 +2090,16 @@ router.get("/lp/partner-rooms/:pageId/account-contacts", async (req: Request, re
   try {
     const page = await ownedRoomPage(req, res);
     if (!page) return;
-    const [people, members] = await Promise.all([roomAccountPeople(page), db.select({ email: lpRoomMembersTable.email, status: lpRoomMembersTable.status }).from(lpRoomMembersTable).where(eq(lpRoomMembersTable.pageId, page.id))]);
+    const [people, members, [pageRow]] = await Promise.all([
+      roomAccountPeople(page),
+      db.select({ email: lpRoomMembersTable.email, status: lpRoomMembersTable.status }).from(lpRoomMembersTable).where(eq(lpRoomMembersTable.pageId, page.id)),
+      db.select({ blocks: lpPagesTable.blocks }).from(lpPagesTable).where(and(eq(lpPagesTable.id, page.id), eq(lpPagesTable.tenantId, page.tenantId))).limit(1),
+    ]);
     const status = new Map(members.map((m) => [m.email, m.status]));
-    res.json({ found: !!people, domain: people?.domain ?? null, contacts: (people?.contacts ?? []).slice(0, 500).map((c) => ({ ...c, invited: status.get(c.email) === "allowed" })) });
+    // Only the people on the hub's Team module, so the invite list and the page match. Salesforce supplies their level when the address matches.
+    const own = (req.authUser?.email ?? "").split("@")[1]?.toLowerCase() ?? "";
+    const contacts = hubTeamContacts(pageRow?.blocks, people?.contacts ?? [], own).map((c) => ({ ...c, invited: status.get(c.email) === "allowed" }));
+    res.json({ found: !!people, domain: people?.domain ?? null, contacts });
   } catch (err) {
     req.log.error({ err }, "room account contacts failed");
     res.status(500).json({ error: "Could not load the account's contacts" });
@@ -2994,6 +3010,26 @@ router.put("/lp/partner-rooms/:pageId/overview", async (req: Request, res: Respo
   } catch (err) {
     req.log.error({ err }, "room overview save failed");
     res.status(500).json({ error: "Could not save the Overview" });
+  }
+});
+
+/** Save which waves the customer's hub shows ("Pilot"). Empty shows every practice. The team always sees all of them. */
+router.put("/lp/partner-rooms/:pageId/customer-waves", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const page = await ownedRoomPage(req, res);
+    if (!page) return;
+    const waves = parseCustomerWaves(req.body?.waves);
+    const [row] = await db.select({ blocks: lpPagesTable.blocks }).from(lpPagesTable).where(and(eq(lpPagesTable.id, page.id), eq(lpPagesTable.tenantId, page.tenantId))).limit(1);
+    const next = row ? setRoomCustomerWaves(row.blocks, waves) : null;
+    if (!next) {
+      res.status(400).json({ error: "This page isn't a Partner Workspace." });
+      return;
+    }
+    await db.update(lpPagesTable).set({ blocks: next as typeof row.blocks, updatedAt: new Date(), updatedBy: req.authUser?.email ?? undefined }).where(eq(lpPagesTable.id, page.id));
+    res.json({ ok: true, waves: roomCustomerWaves(next) });
+  } catch (err) {
+    req.log.error({ err }, "room customer waves save failed");
+    res.status(500).json({ error: "Could not save what the customer sees" });
   }
 });
 

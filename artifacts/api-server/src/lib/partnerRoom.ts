@@ -1136,6 +1136,34 @@ export function setRoomOverviewHidden(blocks: unknown, hidden: RoomOverviewSecti
   return blocks.map((b) => (b === block ? { ...(b as object), props: next } : b));
 }
 
+/* ── Which practices the customer sees (set from the team's pop-up) ──────── */
+
+/**
+ * The waves the customer's hub is limited to ("Pilot"), as the practice list names them. "__none" is the
+ * practices in no wave. Empty means every practice. The team always sees every practice.
+ */
+export function parseCustomerWaves(raw: unknown): string[] {
+  const out: string[] = [];
+  for (const v of Array.isArray(raw) ? raw : []) {
+    const w = typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 80) : "";
+    if (w && !out.some((x) => x.toLowerCase() === w.toLowerCase())) out.push(w);
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
+export function roomCustomerWaves(blocks: unknown): string[] {
+  return parseCustomerWaves(workspaceBlock(blocks)?.props?.customerWaves);
+}
+
+/** Replace the waves the customer sees. Returns new blocks, or null when the page has no workspace block. */
+export function setRoomCustomerWaves(blocks: unknown, waves: string[]): unknown[] | null {
+  const block = workspaceBlock(blocks);
+  if (!block || !Array.isArray(blocks)) return null;
+  const next = { ...(block.props ?? {}), customerWaves: waves };
+  return blocks.map((b) => (b === block ? { ...(b as object), props: next } : b));
+}
+
 /* ── The hub's Important links, edited from the team's pop-up ────────────── */
 
 export interface RoomLinkInput {
