@@ -1,5 +1,5 @@
 import { google } from "googleapis";
-import { alignLeadRow } from "./sheet-rows";
+import { HEADER_MEMORY_KEY, looksLikeHeaderRow, parseRememberedHeader, planLeadRow } from "./sheet-rows";
 
 export interface SheetsConfig {
   sheetId: string;
@@ -109,36 +109,60 @@ export async function appendPersonalizedLinkRows(
 }
 
 export async function appendLeadRow(config: SheetsConfig, lead: LeadRow): Promise<void> {
+  await appendLeadRows(config, [lead]);
+}
+
+/**
+ * Append lead rows (in order) under the tab's header, matching columns by
+ * name. Creates the tab if needed, adds columns for new fields, and puts the
+ * header row back if it was deleted (from the header remembered on the tab).
+ */
+export async function appendLeadRows(config: SheetsConfig, leads: LeadRow[]): Promise<void> {
+  if (!leads.length) return;
   const auth = makeAuth(config);
   const sheets = google.sheets({ version: "v4", auth });
   const tabName = config.tabName || "Leads";
   const spreadsheetId = config.sheetId;
 
-  const spreadsheet = await sheets.spreadsheets.get({ spreadsheetId });
-  const existingSheets = spreadsheet.data.sheets ?? [];
-  const tabExists = existingSheets.some(s => s.properties?.title === tabName);
-
-  if (!tabExists) {
+  let tab = await findTab(sheets, spreadsheetId, tabName);
+  if (!tab) {
     await sheets.spreadsheets.batchUpdate({
       spreadsheetId,
       requestBody: {
         requests: [{ addSheet: { properties: { title: tabName } } }],
       },
     });
+    tab = await findTab(sheets, spreadsheetId, tabName);
   }
 
   const range = `'${tabName}'!A1`;
   // The whole header row (a bare A1 would return only the first cell).
   const existing = await sheets.spreadsheets.values.get({ spreadsheetId, range: `'${tabName}'!1:1` });
-  const existingRows = existing.data.values ?? [];
+  const row1 = ((existing.data.values ?? [])[0] ?? null) as string[] | null;
 
-  const { header, row, headerChanged } = alignLeadRow(
-    existingRows[0] ?? null,
-    [lead.submittedAt, lead.pageTitle, lead.pageSlug, lead.variantName ?? ""],
-    lead.fields,
-  );
-  if (headerChanged) {
-    // First row ever, or a field this tab has no column for yet: (re)write row 1.
+  // Plan the header once, growing it as later leads bring new fields.
+  const fixedOf = (l: LeadRow): [string, string, string, string] => [l.submittedAt, l.pageTitle, l.pageSlug, l.variantName ?? ""];
+  const first = planLeadRow(row1, parseRememberedHeader(tab?.memory?.value), fixedOf(leads[0]), leads[0].fields);
+  let header = first.header;
+  let changed = first.action !== "keep";
+  const rows = [first.row];
+  for (const l of leads.slice(1)) {
+    const next = planLeadRow(header, null, fixedOf(l), l.fields);
+    if (next.action !== "keep") changed = true;
+    header = next.header;
+    rows.push(next.row);
+  }
+
+  if (first.action === "insert" && tab?.sheetId != null) {
+    // Row 1 holds data: the header row was deleted. Put a new one back above it.
+    console.warn(`google-sheets: "${tabName}" had no header row; restoring it`);
+    await sheets.spreadsheets.batchUpdate({
+      spreadsheetId,
+      requestBody: { requests: [{ insertDimension: { range: { sheetId: tab.sheetId, dimension: "ROWS", startIndex: 0, endIndex: 1 }, inheritFromBefore: false } }] },
+    });
+  }
+  if (changed) {
+    // First row ever, a field this tab has no column for yet, or a restored header: (re)write row 1.
     await sheets.spreadsheets.values.update({
       spreadsheetId,
       range: `'${tabName}'!A1`,
@@ -146,13 +170,40 @@ export async function appendLeadRow(config: SheetsConfig, lead: LeadRow): Promis
       requestBody: { values: [header] },
     });
   }
+  if (tab?.sheetId != null) await rememberHeader(sheets, spreadsheetId, tab, header);
 
   await sheets.spreadsheets.values.append({
     spreadsheetId,
     range,
     valueInputOption: "RAW",
-    requestBody: { values: [row] },
+    requestBody: { values: rows },
   });
+}
+
+type SheetsClient = ReturnType<typeof google.sheets>;
+interface TabInfo { sheetId: number | null; memory: { id: number; value: string } | null }
+
+/** A tab's numeric id and the header LP Studio remembered for it, or null when the tab doesn't exist. */
+async function findTab(sheets: SheetsClient, spreadsheetId: string, tabName: string): Promise<TabInfo | null> {
+  const res = await sheets.spreadsheets.get({ spreadsheetId, fields: "sheets(properties(sheetId,title),developerMetadata(metadataId,metadataKey,metadataValue))" });
+  const sheet = (res.data.sheets ?? []).find((s) => s.properties?.title === tabName);
+  if (!sheet) return null;
+  const m = (sheet.developerMetadata ?? []).find((d) => d.metadataKey === HEADER_MEMORY_KEY);
+  return { sheetId: sheet.properties?.sheetId ?? null, memory: m?.metadataId != null ? { id: m.metadataId, value: m.metadataValue ?? "" } : null };
+}
+
+/** Save the tab's header on the tab itself (survives the row being deleted). Best effort: never stops the row being written. */
+async function rememberHeader(sheets: SheetsClient, spreadsheetId: string, tab: TabInfo, header: string[]): Promise<void> {
+  const value = JSON.stringify(header);
+  if (tab.memory?.value === value || value.length > 20000) return;
+  try {
+    const request = tab.memory
+      ? { updateDeveloperMetadata: { dataFilters: [{ developerMetadataLookup: { metadataId: tab.memory.id } }], developerMetadata: { metadataValue: value }, fields: "metadataValue" } }
+      : { createDeveloperMetadata: { developerMetadata: { metadataKey: HEADER_MEMORY_KEY, metadataValue: value, location: { sheetId: tab.sheetId ?? undefined }, visibility: "DOCUMENT" } } };
+    await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests: [request] } });
+  } catch (err) {
+    console.error("google-sheets: couldn't remember the header row:", err);
+  }
 }
 
 /**
@@ -163,10 +214,19 @@ export async function appendLeadRow(config: SheetsConfig, lead: LeadRow): Promis
 export async function appendRowToTab(config: SheetsConfig, tabName: string, header: string[], row: Array<string | number>): Promise<void> {
   const sheets = google.sheets({ version: "v4", auth: makeAuth(config) });
   const spreadsheetId = config.sheetId;
-  const spreadsheet = await sheets.spreadsheets.get({ spreadsheetId });
-  if (!(spreadsheet.data.sheets ?? []).some((s) => s.properties?.title === tabName)) {
+  const tab = await findTab(sheets, spreadsheetId, tabName);
+  if (!tab) {
     await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests: [{ addSheet: { properties: { title: tabName } } }] } });
     await sheets.spreadsheets.values.update({ spreadsheetId, range: `'${tabName}'!A1`, valueInputOption: "RAW", requestBody: { values: [header] } });
+  } else {
+    // Header row deleted or blanked: put it back (inserting a row when row 1 now holds data).
+    const row1 = ((await sheets.spreadsheets.values.get({ spreadsheetId, range: `'${tabName}'!1:1` })).data.values ?? [])[0] ?? null;
+    if (!looksLikeHeaderRow(row1)) {
+      if ((row1 ?? []).some((c) => String(c ?? "").trim()) && tab.sheetId != null) {
+        await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests: [{ insertDimension: { range: { sheetId: tab.sheetId, dimension: "ROWS", startIndex: 0, endIndex: 1 }, inheritFromBefore: false } }] } });
+      }
+      await sheets.spreadsheets.values.update({ spreadsheetId, range: `'${tabName}'!A1`, valueInputOption: "RAW", requestBody: { values: [header] } });
+    }
   }
   await sheets.spreadsheets.values.append({ spreadsheetId, range: `'${tabName}'!A1`, valueInputOption: "USER_ENTERED", requestBody: { values: [row] } });
 }

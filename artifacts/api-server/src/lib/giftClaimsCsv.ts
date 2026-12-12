@@ -50,3 +50,23 @@ export function giftClaimsCsv(claims: GiftClaimRow[]): string {
   }
   return lines.join("\r\n") + "\r\n";
 }
+
+/**
+ * Claims whose gift page (slug) appears nowhere on the sheet's claims tab.
+ * Matched by slug in any cell, so it works even when the header row is gone
+ * or columns have drifted. Each gift page takes one claim, so the slug is enough.
+ */
+export function claimsMissingFromTab(claims: GiftClaimRow[], tabValues: string[][]): GiftClaimRow[] {
+  const seen = new Set<string>();
+  for (const row of tabValues) for (const c of row) { const v = String(c ?? "").trim(); if (v) seen.add(v); }
+  return claims.filter((c) => c.pageSlug && !seen.has(c.pageSlug));
+}
+
+/** A claim as the sheet writer's lead row: the form fields plus the Salesforce columns the live writer adds. */
+export function claimAsLeadRow(c: GiftClaimRow): { submittedAt: string; pageTitle: string; pageSlug: string; variantName: string; fields: Record<string, unknown> } {
+  const [contact, account, match] = c.sf ?? ["", "", ""];
+  return {
+    submittedAt: c.submittedAt.toISOString(), pageTitle: c.pageTitle, pageSlug: c.pageSlug, variantName: c.variantName,
+    fields: { ...c.fields, [SF_COLUMNS[0]]: contact, [SF_COLUMNS[1]]: account, [SF_COLUMNS[2]]: match },
+  };
+}

@@ -23,3 +23,44 @@ describe("alignLeadRow", () => {
     expect(r.headerChanged).toBe(false);
   });
 });
+
+import { looksLikeHeaderRow, parseRememberedHeader, planLeadRow } from "./sheet-rows";
+
+describe("header row repair", () => {
+  const fixed: [string, string, string, string] = ["2026-12-12T00:00:00.000Z", "Page", "gift-x", ""];
+  const header = ["Timestamp", "Page", "Slug", "Variant", "Gift", "Rep email"];
+
+  it("tells a header from a misplaced claim", () => {
+    expect(looksLikeHeaderRow(header)).toBe(true);
+    expect(looksLikeHeaderRow(["", "", "Yeti Mug", "Renee", "renee@cook.com"])).toBe(false);
+    expect(looksLikeHeaderRow(["2026-12-01T20:35:42.503Z", "Holiday Gift"])).toBe(false);
+    expect(looksLikeHeaderRow(["", " "])).toBe(false);
+    expect(looksLikeHeaderRow(null)).toBe(false);
+  });
+
+  it("keeps a good header and files the row under it", () => {
+    const p = planLeadRow(header, null, fixed, { Gift: "Hoodie", "Rep email": "r@x.com" });
+    expect(p.action).toBe("keep");
+    expect(p.row).toEqual(["2026-12-12T00:00:00.000Z", "Page", "gift-x", "", "Hoodie", "r@x.com"]);
+  });
+
+  it("inserts the remembered header back when row 1 holds a claim", () => {
+    const p = planLeadRow(["", "", "Yeti", "renee@cook.com"], header, fixed, { Gift: "Hoodie", "Rep email": "r@x.com", Size: "M" });
+    expect(p.action).toBe("insert");
+    expect(p.header).toEqual([...header, "Size"]);
+    expect(p.row).toEqual(["2026-12-12T00:00:00.000Z", "Page", "gift-x", "", "Hoodie", "r@x.com", "M"]);
+  });
+
+  it("writes the header into a blank row 1, rebuilt from this lead when nothing is remembered", () => {
+    const p = planLeadRow([], null, fixed, { Gift: "Hoodie" });
+    expect(p.action).toBe("write");
+    expect(p.header).toEqual(["Timestamp", "Page", "Slug", "Variant", "Gift"]);
+  });
+
+  it("reads the remembered header safely", () => {
+    expect(parseRememberedHeader(JSON.stringify(header))).toEqual(header);
+    expect(parseRememberedHeader("nope")).toBeNull();
+    expect(parseRememberedHeader("[1,2]")).toBeNull();
+    expect(parseRememberedHeader(undefined)).toBeNull();
+  });
+});

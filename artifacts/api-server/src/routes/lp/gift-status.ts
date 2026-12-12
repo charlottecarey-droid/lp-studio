@@ -69,6 +69,11 @@ async function giftSheetConfigOrProblem(tenantId: number, formId: number): Promi
   return cfg.sheetId ? { cfg, backup: backupSheetConfig(cfg, override) } : { problem: "No gifting sheet is chosen: neither the gift form nor the Google Sheets integration has a sheet ID." };
 }
 
+/** Forget the cached sheet reads for a tenant, so the next read sees a sheet that was just changed. */
+export function invalidateGiftSheetCache(tenantId: number): void {
+  for (const k of [...cache.keys()]) if (k.startsWith(`${tenantId}:`)) cache.delete(k);
+}
+
 export async function loadSheet(tenantId: number, formId: number, fresh = false): Promise<GiftSheetData | null> {
   return (await loadSheetWithProblems(tenantId, formId, fresh)).data;
 }

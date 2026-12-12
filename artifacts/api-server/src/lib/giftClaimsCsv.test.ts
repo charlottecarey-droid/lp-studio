@@ -30,3 +30,16 @@ describe("giftClaimsCsv", () => {
     expect(giftClaimsCsv([]).split("\r\n")[0]).toMatch(/^Timestamp,Page,Slug,Variant,Salesforce Contact ID/);
   });
 });
+
+import { claimAsLeadRow, claimsMissingFromTab } from "./giftClaimsCsv";
+
+describe("claimsMissingFromTab", () => {
+  const c = (slug: string) => ({ leadId: 1, submittedAt: new Date("2026-12-01T00:00:00Z"), pageTitle: "P", pageSlug: slug, variantName: "", fields: { Gift: "G" }, sf: ["003", "001", "matched"] as const });
+  it("finds claims whose page slug is nowhere on the tab, even with no header and drifted columns", () => {
+    const tab = [["", "", "", "gift-a"], ["t", "p", "gift-b"]];
+    expect(claimsMissingFromTab([c("gift-a"), c("gift-b"), c("gift-c")], tab).map((x) => x.pageSlug)).toEqual(["gift-c"]);
+  });
+  it("turns a claim into the row the live writer would add", () => {
+    expect(claimAsLeadRow(c("gift-a")).fields).toEqual({ Gift: "G", "Salesforce Contact ID": "003", "Salesforce Account ID": "001", "Salesforce match": "matched" });
+  });
+});

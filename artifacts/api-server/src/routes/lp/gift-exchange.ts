@@ -18,14 +18,15 @@ import rateLimit from "express-rate-limit";
 import { and, asc, desc, eq, gte, isNotNull, isNull, sql } from "drizzle-orm";
 import { db, lpGiftPostsTable, lpGiftTransfersTable, lpLeadsTable, lpPagesTable, lpVariantsTable } from "@workspace/db";
 import { requirePermission } from "../../middleware/requireAuth";
-import { giftClaimsCsv } from "../../lib/giftClaimsCsv";
+import { claimAsLeadRow, claimsMissingFromTab, giftClaimsCsv, type GiftClaimRow } from "../../lib/giftClaimsCsv";
+import { syncGiftPagesToSheet } from "../../lib/giftPagesSheet";
 import { lookupSfdcByEmails } from "../../lib/sales/sfdc-lookup";
 import { normEmail, sfSheetColumns } from "../../lib/sales/sfdc-match";
-import { appendRowToTab, writeToSheets } from "../../lib/google-sheets";
-import { giftKey, repGiftSummary, type GiftTierKey } from "../../lib/gift-sheet-status";
+import { appendLeadRows, appendRowToTab, readTabValues, writeToSheets } from "../../lib/google-sheets";
+import { describeSheetReadError, giftKey, repGiftSummary, type GiftTierKey } from "../../lib/gift-sheet-status";
 import { buildGiftingDigest, runningLowGifts } from "../../lib/gifting-digest";
 import { availableToOffer, balancesWithTransfers, claimCountLeaderboard, claimLeaderboard, dropAllPlan, leaderNames, parsePostInput, planPileFill, parseSendInput, parseThanks, transferForAction, type TierBalance } from "../../lib/gift-exchange";
-import { giftSheetConfigs, giftSheetHealth, giftSourceFormId, loadSheet } from "./gift-status";
+import { giftSheetConfigs, giftSheetHealth, invalidateGiftSheetCache, giftSourceFormId, loadSheet } from "./gift-status";
 
 const router = Router();
 const limiter = rateLimit({ windowMs: 60_000, max: 120, standardHeaders: true, legacyHeaders: false });
@@ -148,6 +149,46 @@ router.get("/lp/gifts/my-allocation", limiter, async (req, res): Promise<void> =
 });
 
 /**
+ * Every gift claim stored in LP Studio (oldest first), with its page and the
+ * Salesforce columns the sheet row carries: what the export and the sheet
+ * fill-in both use. `since` limits it to claims from then on.
+ */
+async function savedClaimsForSheet(tenantId: number, since: Date | null): Promise<GiftClaimRow[]> {
+  const rows = await db
+    .select({
+      leadId: lpLeadsTable.id, createdAt: lpLeadsTable.createdAt, fields: lpLeadsTable.fields,
+      pageTitle: lpPagesTable.title, pageSlug: lpPagesTable.slug, pageVariables: lpPagesTable.pageVariables, variantName: lpVariantsTable.name,
+    })
+    .from(lpLeadsTable)
+    .innerJoin(lpPagesTable, eq(lpPagesTable.id, lpLeadsTable.pageId))
+    .leftJoin(lpVariantsTable, eq(lpVariantsTable.id, lpLeadsTable.variantId))
+    .where(and(
+      eq(lpLeadsTable.tenantId, tenantId),
+      eq(lpPagesTable.tenantId, tenantId),
+      eq(lpPagesTable.isTemplate, false),
+      sql`${lpPagesTable.blocks}::text like '%"gift-form"%'`,
+      ...(since ? [gte(lpLeadsTable.createdAt, since)] : []),
+    ))
+    .orderBy(asc(lpLeadsTable.createdAt))
+    .limit(50_000);
+  // Salesforce IDs as the sheet writes them: the submitted email, else the page's recipient email.
+  const emailOf = (r: typeof rows[number]) =>
+    normEmail((r.fields as Record<string, unknown> | null)?.Email) || normEmail((r.pageVariables as Record<string, unknown> | null)?.email);
+  const sf = await lookupSfdcByEmails(tenantId, rows.map(emailOf)).catch((err) => {
+    console.error("gift-exchange: claims salesforce lookup failed:", err);
+    return new Map();
+  });
+  return rows.map((r) => {
+    const email = emailOf(r);
+    return {
+      leadId: r.leadId, submittedAt: r.createdAt, pageTitle: r.pageTitle ?? "", pageSlug: r.pageSlug ?? "", variantName: r.variantName ?? "",
+      fields: (r.fields ?? {}) as Record<string, unknown>,
+      sf: sfSheetColumns(email ? sf.get(email) ?? null : null),
+    };
+  });
+}
+
+/**
  * Every gift claim stored in LP Studio, as a CSV shaped like the gifting
  * sheet's orders tab: the backup when the sheet is wrong or was disconnected.
  * Claims carry recipients' addresses, so it needs the Forms & Leads permission.
@@ -161,38 +202,7 @@ router.get("/lp/gifts/claims/export", limiter, requirePermission("forms_leads"),
   const since = sinceRaw ? new Date(sinceRaw) : null;
   if (since && Number.isNaN(since.getTime())) { res.status(400).json({ error: "since must be a date, like 2026-12-01" }); return; }
   try {
-    const rows = await db
-      .select({
-        leadId: lpLeadsTable.id, createdAt: lpLeadsTable.createdAt, fields: lpLeadsTable.fields,
-        pageTitle: lpPagesTable.title, pageSlug: lpPagesTable.slug, pageVariables: lpPagesTable.pageVariables, variantName: lpVariantsTable.name,
-      })
-      .from(lpLeadsTable)
-      .innerJoin(lpPagesTable, eq(lpPagesTable.id, lpLeadsTable.pageId))
-      .leftJoin(lpVariantsTable, eq(lpVariantsTable.id, lpLeadsTable.variantId))
-      .where(and(
-        eq(lpLeadsTable.tenantId, me.tenantId),
-        eq(lpPagesTable.tenantId, me.tenantId),
-        eq(lpPagesTable.isTemplate, false),
-        sql`${lpPagesTable.blocks}::text like '%"gift-form"%'`,
-        ...(since ? [gte(lpLeadsTable.createdAt, since)] : []),
-      ))
-      .orderBy(asc(lpLeadsTable.createdAt))
-      .limit(50_000);
-    // Salesforce IDs as the sheet writes them: the submitted email, else the page's recipient email.
-    const emailOf = (r: typeof rows[number]) =>
-      normEmail((r.fields as Record<string, unknown> | null)?.Email) || normEmail((r.pageVariables as Record<string, unknown> | null)?.email);
-    const sf = await lookupSfdcByEmails(me.tenantId, rows.map(emailOf)).catch((err) => {
-      console.error("gift-exchange: claims export salesforce lookup failed:", err);
-      return new Map();
-    });
-    const csv = giftClaimsCsv(rows.map((r) => {
-      const email = emailOf(r);
-      return {
-        leadId: r.leadId, submittedAt: r.createdAt, pageTitle: r.pageTitle ?? "", pageSlug: r.pageSlug ?? "", variantName: r.variantName ?? "",
-        fields: (r.fields ?? {}) as Record<string, unknown>,
-        sf: sfSheetColumns(email ? sf.get(email) ?? null : null),
-      };
-    }));
+    const csv = giftClaimsCsv(await savedClaimsForSheet(me.tenantId, since));
     const day = new Date().toISOString().slice(0, 10);
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader("Content-Disposition", `attachment; filename="gift-claims-${day}.csv"`);
@@ -200,6 +210,47 @@ router.get("/lp/gifts/claims/export", limiter, requirePermission("forms_leads"),
   } catch (err) {
     console.error("gift-exchange: claims export failed:", err);
     res.status(500).json({ error: "Couldn't export gift claims." });
+  }
+});
+
+/**
+ * Bring the gifting sheet (and its backup sheet) up to date: add every claim
+ * LP Studio has that the claims tab is missing, matched by the gift page's
+ * slug anywhere on the tab, and rewrite the Gifting Landing Pages tab. Rows
+ * already on the sheet are never touched, so typed ship dates stay. Puts the
+ * header row back first if it was deleted. Forms & Leads permission.
+ */
+router.post("/lp/gifts/claims/sync-sheet", limiter, requirePermission("forms_leads"), async (req, res): Promise<void> => {
+  const me = signedIn(req, res);
+  if (!me) return;
+  try {
+    const formId = await giftSourceFormId(me.tenantId);
+    const sheets = formId ? await giftSheetConfigs(me.tenantId, formId) : null;
+    if (!sheets) { res.status(400).json({ error: "The gift form isn't connected to a Google Sheet. Set its Sheet ID in Forms & Leads first." }); return; }
+    const claims = await savedClaimsForSheet(me.tenantId, null);
+    const result: Array<{ sheet: "main" | "backup"; added: number; error?: string }> = [];
+    for (const [which, cfg] of [["main", sheets.main], ["backup", sheets.backup]] as const) {
+      if (!cfg) continue;
+      try {
+        const tab = cfg.tabName || "Leads";
+        const values = await readTabValues(cfg, tab).catch(() => [] as string[][]);
+        const missing = claimsMissingFromTab(claims, values);
+        await appendLeadRows(cfg, missing.map(claimAsLeadRow));
+        result.push({ sheet: which, added: missing.length });
+      } catch (err) {
+        console.error(`gift-exchange: sheet fill-in failed (${which}):`, err);
+        result.push({ sheet: which, added: 0, error: describeSheetReadError(err, cfg.tabName || "Leads") });
+      }
+    }
+    const pages = await syncGiftPagesToSheet(me.tenantId, req).catch((err) => {
+      console.error("gift-exchange: gift pages tab sync failed:", err);
+      return null;
+    });
+    invalidateGiftSheetCache(me.tenantId);
+    res.json({ claims: claims.length, sheets: result, pages });
+  } catch (err) {
+    console.error("gift-exchange: sheet fill-in failed:", err);
+    res.status(500).json({ error: "Couldn't update the gifting sheet." });
   }
 });
 

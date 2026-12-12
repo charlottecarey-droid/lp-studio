@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Download, Loader2 } from "lucide-react";
+import { Download, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -16,7 +16,29 @@ export function GiftClaimsExport() {
   const [since, setSince] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [synced, setSynced] = useState<string | null>(null);
   if (!hasPerm("forms_leads")) return null;
+
+  // Add every claim the gifting sheet is missing and refresh its Gifting Landing Pages tab.
+  const fillSheet = async () => {
+    setSyncing(true); setError(null); setSynced(null);
+    try {
+      const r = await fetch("/api/lp/gifts/claims/sync-sheet", { method: "POST" });
+      const body = (await r.json().catch(() => null)) as { error?: string; sheets?: Array<{ sheet: string; added: number; error?: string }>; pages?: number | null } | null;
+      if (!r.ok) { setError(body?.error || "Couldn't update the gifting sheet."); return; }
+      const parts = (body?.sheets ?? []).map((s) => {
+        const name = s.sheet === "backup" ? "Backup sheet" : "Gifting sheet";
+        return s.error ? `${name}: ${s.error}` : `${name}: added ${s.added} missing claim${s.added === 1 ? "" : "s"}.`;
+      });
+      if (body?.pages != null) parts.push(`Gifting Landing Pages tab updated (${body.pages} pages).`);
+      setSynced(parts.join(" "));
+    } catch {
+      setError("Couldn't update the gifting sheet.");
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const download = async () => {
     setBusy(true); setError(null);
@@ -53,6 +75,14 @@ export function GiftClaimsExport() {
         <Button size="sm" className="w-full gap-1.5" disabled={busy} onClick={() => void download()}>
           {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}Download CSV
         </Button>
+        <div className="space-y-2 border-t pt-3">
+          <div className="font-medium">Bring the gifting sheet up to date</div>
+          <p className="text-xs text-muted-foreground">Adds every claim the sheet is missing (and to the backup sheet, if set) and refreshes the Gifting Landing Pages tab. Rows already on the sheet aren't changed, so ship dates stay. Puts the header row back if it was deleted.</p>
+          {synced && <p className="text-xs text-emerald-700">{synced}</p>}
+          <Button size="sm" variant="outline" className="w-full gap-1.5" disabled={syncing} onClick={() => void fillSheet()}>
+            {syncing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}Update gifting sheet
+          </Button>
+        </div>
       </PopoverContent>
     </Popover>
   );
