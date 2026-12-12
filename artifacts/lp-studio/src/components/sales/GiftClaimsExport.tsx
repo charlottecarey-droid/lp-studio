@@ -43,7 +43,8 @@ export function GiftClaimsExport() {
   const download = async () => {
     setBusy(true); setError(null);
     try {
-      const r = await fetch(`/api/lp/gifts/claims/export${since ? `?since=${encodeURIComponent(since)}` : ""}`);
+      const qs = since ? `?since=${encodeURIComponent(since)}` : "";
+      const r = await fetch("/api/lp/gifts/claims/export" + qs);
       if (!r.ok) { setError(((await r.json().catch(() => null)) as { error?: string } | null)?.error || "Couldn't export gift claims."); return; }
       const name = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") ?? "")?.[1] ?? "gift-claims.csv";
       const url = URL.createObjectURL(await r.blob());
