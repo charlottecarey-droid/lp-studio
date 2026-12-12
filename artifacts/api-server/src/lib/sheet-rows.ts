@@ -10,19 +10,28 @@
  */
 export const FIXED_LEAD_COLUMNS = ["Timestamp", "Page", "Slug", "Variant"] as const;
 
+/** A column name as compared: case, extra spaces and a trailing colon don't matter. */
+export function headerKey(name: string): string {
+  return String(name ?? "").trim().replace(/:$/, "").replace(/\s+/g, " ").toLowerCase();
+}
+
 export function alignLeadRow(
   existingHeader: string[] | null,
   fixed: [string, string, string, string],
   fields: Record<string, unknown>,
 ): { header: string[]; row: string[]; headerChanged: boolean } {
   const fieldKeys = Object.keys(fields).filter((k) => !k.startsWith("_"));
-  const header = existingHeader && existingHeader.length ? [...existingHeader] : [...FIXED_LEAD_COLUMNS];
+  const header = existingHeader && existingHeader.length ? existingHeader.map((h) => String(h ?? "")) : [...FIXED_LEAD_COLUMNS];
   const before = header.length;
-  for (const k of fieldKeys) if (!header.includes(k)) header.push(k);
+  // Match names loosely ("ZIP " = "zip"), so a column someone retyped,
+  // re-cased or moved (or hid) still gets its value; only a truly new field
+  // adds a column, on the far right.
+  const known = new Set(header.map(headerKey));
+  for (const k of fieldKeys) if (!known.has(headerKey(k))) { header.push(k); known.add(headerKey(k)); }
   const byName: Record<string, string> = {};
-  FIXED_LEAD_COLUMNS.forEach((c, i) => { byName[c] = fixed[i]; });
-  for (const k of fieldKeys) byName[k] = String(fields[k] ?? "");
-  const row = header.map((h) => byName[h] ?? "");
+  FIXED_LEAD_COLUMNS.forEach((c, i) => { byName[headerKey(c)] = fixed[i]; });
+  for (const k of fieldKeys) byName[headerKey(k)] = String(fields[k] ?? "");
+  const row = header.map((h) => byName[headerKey(h)] ?? "");
   return { header, row, headerChanged: !existingHeader || !existingHeader.length || header.length !== before };
 }
 

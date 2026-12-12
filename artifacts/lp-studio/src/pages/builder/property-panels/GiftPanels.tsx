@@ -475,6 +475,20 @@ export function GiftFormPanel({ props, onChange, onApplyLayoutToAll }: { props: 
       <PanelSection title="Lead routing" defaultOpen={!!props.formId}>
         <GlobalFormPicker value={props.formId} onChange={(id) => update({ formId: id })} />
       </PanelSection>
+      <PanelSection title="Who can claim" defaultOpen={!!props.claims}>
+        <Field label="Claims per page">
+          <select
+            value={props.claims ?? "auto"}
+            onChange={(e) => update({ claims: e.target.value === "auto" ? undefined : (e.target.value as "one" | "many") })}
+            className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
+          >
+            <option value="auto">Automatic</option>
+            <option value="one">One gift per page</option>
+            <option value="many">Several people (team page)</option>
+          </select>
+        </Field>
+        <p className="text-[10px] leading-relaxed text-muted-foreground">Automatic: a page made for one person (the gift wizard's pages) takes one claim; a page with no named recipient, like a team link a rep shares with a whole office, takes a claim from each person. Every claim goes to the gifting sheet and counts against stock.</p>
+      </PanelSection>
       <PanelSection title="After submit">
         <Field label="Success headline"><Input value={props.successHeadline ?? ""} onChange={(e) => update({ successHeadline: e.target.value })} className="h-8 text-xs" /></Field>
         <Field label="Success message"><Textarea value={props.successMessage ?? ""} onChange={(e) => update({ successMessage: e.target.value })} rows={2} className="text-xs" /></Field>

@@ -382,9 +382,10 @@ router.post("/lp/leads", leadSubmitLimiter, async (req, res): Promise<void> => {
     return;
   }
 
-  // Holiday gift pages: refuse a second order from the same page, or a gift
+  // Holiday gift pages: refuse a second order from the same page (unless it's a
+  // team page several people claim from), or a gift
   // that sold out since the page loaded (vendor-sheet stock; fails open).
-  const claimIssue = await checkGiftClaim({ tenantId: page.tenantId, blocks: page.blocks, slug: page.slug, fields });
+  const claimIssue = await checkGiftClaim({ tenantId: page.tenantId, blocks: page.blocks, pageVariables: page.pageVariables, slug: page.slug, fields });
   if (claimIssue) {
     res.status(409).json({ error: claimIssue.code, gift: claimIssue.gift });
     return;

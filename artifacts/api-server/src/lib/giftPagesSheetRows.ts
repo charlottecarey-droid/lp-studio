@@ -46,9 +46,14 @@ export function testEmails(env: string | undefined = process.env.GIFT_SHEET_TEST
   return (env ?? "charlotte.carey@meetdandy.com").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
 }
 
-/** A test page: made by a test user, or addressed to one. */
-export function isTestGiftPage(p: Pick<GiftPageRow, "createdBy" | "recipientEmail">, tests: string[] = testEmails()): boolean {
-  const by = (p.createdBy ?? "").trim().toLowerCase();
+/**
+ * A test page: addressed to a test user, or named as a test ("test" as a word
+ * in its slug or title). Who built it doesn't matter: the marketing team
+ * builds real pages for reps (and shared team pages like /mb2-gift), and the
+ * sheet should list every one the Sales Console does.
+ */
+export function isTestGiftPage(p: Pick<GiftPageRow, "recipientEmail"> & { slug?: string; title?: string }, tests: string[] = testEmails()): boolean {
   const to = (p.recipientEmail ?? "").trim().toLowerCase();
-  return tests.some((e) => e === by || e === to);
+  if (to && tests.includes(to)) return true;
+  return /(^|[^a-z])test([^a-z]|$)/i.test(`${p.slug ?? ""} ${p.title ?? ""}`);
 }

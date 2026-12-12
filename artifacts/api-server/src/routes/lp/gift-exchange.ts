@@ -243,12 +243,15 @@ router.post("/lp/gifts/claims/sync-sheet", limiter, requirePermission("forms_lea
         result.push({ sheet: which, added: 0, error: describeSheetReadError(err, cfg.tabName || "Leads") });
       }
     }
+    let pagesError = "";
     const pages = await syncGiftPagesToSheet(me.tenantId, req).catch((err) => {
       console.error("gift-exchange: gift pages tab sync failed:", err);
+      pagesError = describeSheetReadError(err, "Gifting Landing Pages");
       return null;
     });
+    if (pages == null && !pagesError) pagesError = "No gift page's form is linked to a Google Sheet, so there was nowhere to write it.";
     invalidateGiftSheetCache(me.tenantId);
-    res.json({ claims: claims.length, sheets: result, pages });
+    res.json({ claims: claims.length, sheets: result, pages, ...(pagesError ? { pagesError } : {}) });
   } catch (err) {
     console.error("gift-exchange: sheet fill-in failed:", err);
     res.status(500).json({ error: "Couldn't update the gifting sheet." });

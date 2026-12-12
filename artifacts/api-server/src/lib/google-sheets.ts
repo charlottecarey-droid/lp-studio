@@ -1,5 +1,5 @@
 import { google } from "googleapis";
-import { HEADER_MEMORY_KEY, looksLikeHeaderRow, parseRememberedHeader, planLeadRow } from "./sheet-rows";
+import { HEADER_MEMORY_KEY, headerKey, looksLikeHeaderRow, parseRememberedHeader, planLeadRow } from "./sheet-rows";
 
 export interface SheetsConfig {
   sheetId: string;
@@ -158,13 +158,19 @@ export async function appendLeadRows(config: SheetsConfig, leads: LeadRow[]): Pr
     });
   }
   if (changed) {
-    // First row ever, a field this tab has no column for yet, or a restored header: (re)write row 1.
-    await sheets.spreadsheets.values.update({
-      spreadsheetId,
-      range: `'${tabName}'!A1`,
-      valueInputOption: "RAW",
-      requestBody: { values: [header] },
-    });
+    // A header that's there is never rewritten: someone may have renamed,
+    // hidden or tidied its cells. Only the names of new columns go in, to the
+    // right of the last one. A blank or restored row 1 gets the whole header.
+    const keepFrom = first.action === "keep" || first.action === "write" && looksLikeHeaderRow(row1) ? (row1 ?? []).length : 0;
+    const added = header.slice(keepFrom);
+    if (added.length) {
+      await sheets.spreadsheets.values.update({
+        spreadsheetId,
+        range: `'${tabName}'!${columnLetter(keepFrom)}1`,
+        valueInputOption: "RAW",
+        requestBody: { values: [added] },
+      });
+    }
   }
   if (tab?.sheetId != null) await rememberHeader(sheets, spreadsheetId, tab, header);
 
@@ -173,6 +179,27 @@ export async function appendLeadRows(config: SheetsConfig, leads: LeadRow[]): Pr
 }
 
 type SheetsClient = ReturnType<typeof google.sheets>;
+
+/**
+ * `row` (laid out as `ours`) placed under the tab's own header `theirs`, by
+ * column name. Names the tab lacks go on the right (`added`).
+ */
+export function placeByHeader(theirs: string[], ours: string[], row: Array<string | number>): { row: Array<string | number>; added: string[] } {
+  const value = new Map<string, string | number>();
+  ours.forEach((h, i) => value.set(headerKey(h), row[i] ?? ""));
+  const keys = theirs.map((h) => headerKey(String(h ?? "")));
+  const added = ours.filter((h) => !keys.includes(headerKey(h)));
+  const out = [...keys, ...added.map(headerKey)].map((k) => (k ? value.get(k) ?? "" : ""));
+  return { row: out, added };
+}
+
+/** 0 → "A", 25 → "Z", 26 → "AA". */
+export function columnLetter(index: number): string {
+  let n = index + 1;
+  let out = "";
+  while (n > 0) { const r = (n - 1) % 26; out = String.fromCharCode(65 + r) + out; n = Math.floor((n - 1) / 26); }
+  return out;
+}
 
 /** Sheets cells for one row: text as plain strings (never parsed as formulas); with "typed", numbers stay numbers. */
 export function toCells(row: Array<string | number | null | undefined>, mode: "text" | "typed"): Array<{ userEnteredValue?: { stringValue?: string; numberValue?: number } }> {
@@ -241,6 +268,14 @@ export async function appendRowToTab(config: SheetsConfig, tabName: string, head
         await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests: [{ insertDimension: { range: { sheetId: tab.sheetId, dimension: "ROWS", startIndex: 0, endIndex: 1 }, inheritFromBefore: false } }] } });
       }
       await sheets.spreadsheets.values.update({ spreadsheetId, range: `'${tabName}'!A1`, valueInputOption: "RAW", requestBody: { values: [header] } });
+    } else {
+      // The tab has its own header (maybe reordered, renamed in case, or with
+      // extra columns): lay the row out under it by name.
+      const placed = placeByHeader(row1 as string[], header, row);
+      if (placed.added.length) {
+        await sheets.spreadsheets.values.update({ spreadsheetId, range: `'${tabName}'!${columnLetter(row1!.length)}1`, valueInputOption: "RAW", requestBody: { values: [placed.added] } });
+      }
+      row = placed.row;
     }
   }
   const sheetId = tab?.sheetId ?? (await findTab(sheets, spreadsheetId, tabName))?.sheetId;

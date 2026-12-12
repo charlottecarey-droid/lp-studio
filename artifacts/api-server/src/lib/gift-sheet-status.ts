@@ -66,9 +66,11 @@ export function parseOrdersTab(values: string[][]): { claimed: Map<string, numbe
   const fallbackCol = header.findIndex((h) => /^fallback$/i.test(h));
   const tsCol = header.findIndex((h) => /^timestamp$/i.test(h));
   if (giftCol < 0) return { claimed, orders };
+  // A stray copy of column names lower down (pasted, or a header shifted out of row 1) isn't an order.
+  const names = new Set([...header.map((h) => h.toLowerCase()), "gift", "slug", "timestamp", "variant", "page"]);
   for (const row of values.slice(1)) {
     const gift = cell(row, giftCol);
-    if (!gift) continue;
+    if (!gift || names.has(gift.toLowerCase()) || (slugCol >= 0 && names.has(cell(row, slugCol).toLowerCase()))) continue;
     claimed.set(giftKey(gift), (claimed.get(giftKey(gift)) ?? 0) + 1);
     orders.push({ slug: cell(row, slugCol), gift, shipDate: cell(row, shipCol), deliveredDate: cell(row, deliveredCol), repEmail: cell(row, repCol).toLowerCase(), fallback: cell(row, fallbackCol).toLowerCase(), timestamp: cell(row, tsCol) });
   }
@@ -96,13 +98,31 @@ export function orderStatusForSlug(orders: GiftOrderRow[], slug: string): { orde
 }
 
 /**
+ * Whether several people may claim from one gift page (a "team page" a rep
+ * shares with a whole office). The gift form's `claims` setting decides:
+ * "many" or "one"; unset = automatic: one claim when the page was made for a
+ * single person (its page variables name a recipient or rep, as the gift
+ * wizard's pages do), several otherwise (hand-built pages like a team link).
+ */
+export function giftPageAllowsManyClaims(blocks: unknown, pageVariables: unknown): boolean {
+  const form = Array.isArray(blocks)
+    ? (blocks as Array<{ type?: string; props?: { claims?: unknown } }>).find((b) => b?.type === "gift-form")
+    : undefined;
+  const setting = form?.props?.claims;
+  if (setting === "many") return true;
+  if (setting === "one") return false;
+  const vars = pageVariables && typeof pageVariables === "object" ? (pageVariables as Record<string, unknown>) : {};
+  return !["email", "first_name", "rep_email"].some((k) => String(vars[k] ?? "").trim() !== "");
+}
+
+/**
  * Submit-time guard for a gift claim: a page that already has an order can't
  * place another, and a gift that has sold out since the page loaded can't be
  * claimed. Null when the claim may go ahead.
  */
-export function decideGiftClaim(data: GiftSheetData, slug: string, gift: string): { code: "already_ordered" | "gift_sold_out"; gift: string } | null {
+export function decideGiftClaim(data: GiftSheetData, slug: string, gift: string, opts: { manyClaims?: boolean } = {}): { code: "already_ordered" | "gift_sold_out"; gift: string } | null {
   const status = orderStatusForSlug(data.orders, slug);
-  if (status.ordered) return { code: "already_ordered", gift: status.gift };
+  if (status.ordered && !opts.manyClaims) return { code: "already_ordered", gift: status.gift };
   if (soldOutGifts(data.stock, data.claimed, [gift]).length > 0) return { code: "gift_sold_out", gift };
   return null;
 }

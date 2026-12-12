@@ -64,3 +64,13 @@ describe("header row repair", () => {
     expect(parseRememberedHeader(undefined)).toBeNull();
   });
 });
+
+describe("alignLeadRow: the sheet's own header", () => {
+  it("matches columns by name whatever their case, spacing or order, and adds no duplicates", () => {
+    const header = ["Timestamp", "Page", "Slug", "Notes (ours)", "GIFT", "first name", "Email", "Variant"];
+    const r = alignLeadRow(header, fixed, { Gift: "Mug", "First name": "Bo", Email: "b@x.com" });
+    expect(r.headerChanged).toBe(false);
+    expect(r.header).toEqual(header);
+    expect(r.row).toEqual(["t", "Page", "slug", "", "Mug", "Bo", "b@x.com", ""]);
+  });
+});

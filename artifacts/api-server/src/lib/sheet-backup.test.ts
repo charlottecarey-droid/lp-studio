@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { backupSheetConfig, writeToSheets, type SheetsConfig } from "./google-sheets";
+import { backupSheetConfig, columnLetter, placeByHeader, writeToSheets, type SheetsConfig } from "./google-sheets";
 
 const main = { serviceAccountEmail: "sa@x.iam", privateKey: "k", sheetId: "MAIN", tabName: "Holiday Gifts" } as SheetsConfig;
 
@@ -49,5 +49,16 @@ describe("toCells", () => {
   });
   it("keeps numbers as numbers when typed", () => {
     expect(toCells([3, "Premium"], "typed")).toEqual([{ userEnteredValue: { numberValue: 3 } }, { userEnteredValue: { stringValue: "Premium" } }]);
+  });
+});
+
+describe("placeByHeader", () => {
+  it("lays a row out under the tab's own (reordered, re-cased, extra) columns", () => {
+    const r = placeByHeader(["Name", "rep email ", "Notes", "Premium"], ["Rep email", "Name", "Premium", "Swag"], ["a@x.co", "Ann", 2, 1]);
+    expect(r.row).toEqual(["Ann", "a@x.co", "", 2, 1]);
+    expect(r.added).toEqual(["Swag"]);
+  });
+  it("column letters", () => {
+    expect([0, 25, 26, 51, 52].map(columnLetter)).toEqual(["A", "Z", "AA", "AZ", "BA"]);
   });
 });

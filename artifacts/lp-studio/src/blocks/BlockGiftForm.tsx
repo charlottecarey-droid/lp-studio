@@ -61,6 +61,8 @@ export interface GiftFormBlockProps {
   repEmail?: string;
   /** Route leads through this global form (lp_forms id): its notifications, CRM sync, Sheets, webhook, follow-up and redirect apply; the gift form keeps its own design. */
   formId?: number;
+  /** Who can claim: "one" per page, "many" (a team page shared with several people), or unset = automatic (one when the page is made for a named recipient, several otherwise). */
+  claims?: "one" | "many";
   /** Lead source label saved with the lead. */
   source?: string;
   anchorId?: string;

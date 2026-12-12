@@ -19,7 +19,7 @@ import { getRequestHost } from "../../lib/requestHost";
 import { findTenantByHost } from "../../lib/tenantHosts";
 import { getIntegration } from "../../lib/lpIntegrationsStore";
 import { backupSheetConfig, readTabValues, type SheetsConfig } from "../../lib/google-sheets";
-import { decideGiftClaim, describeSheetReadError, sheetContentProblems, fallbackNote, giftKey, orderStatusForSlug, pickFallback, parseAllocationsTab, parseInventoryTab, parseInventoryTiers, parseOrdersTab, soldOutGifts, type GiftSheetData, type GiftTierKey, type GiftTierSource } from "../../lib/gift-sheet-status";
+import { decideGiftClaim, giftPageAllowsManyClaims, describeSheetReadError, sheetContentProblems, fallbackNote, giftKey, orderStatusForSlug, pickFallback, parseAllocationsTab, parseInventoryTab, parseInventoryTiers, parseOrdersTab, soldOutGifts, type GiftSheetData, type GiftTierKey, type GiftTierSource } from "../../lib/gift-sheet-status";
 
 const router = Router();
 const limiter = rateLimit({ windowMs: 60_000, max: 120, standardHeaders: true, legacyHeaders: false });
@@ -200,9 +200,11 @@ router.get("/lp/gifts/order-status", limiter, async (req, res): Promise<void> =>
   const tenantId = formId && pageId ? await tenantFor(req) : null;
   if (!formId || !pageId || !tenantId) { res.json(none); return; }
   const [page] = await db
-    .select({ slug: lpPagesTable.slug })
+    .select({ slug: lpPagesTable.slug, blocks: lpPagesTable.blocks, pageVariables: lpPagesTable.pageVariables })
     .from(lpPagesTable)
     .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.id, pageId)));
+  // A team page is never "already ordered": the next person can still claim.
+  if (page && giftPageAllowsManyClaims(page.blocks, page.pageVariables)) { res.json(none); return; }
   const data = page ? await loadSheet(tenantId, formId) : null;
   res.json(data && page ? orderStatusForSlug(data.orders, page.slug) : none);
 });
@@ -280,7 +282,7 @@ router.get("/lp/gifts/fallback", limiter, async (req, res): Promise<void> => {
  * has sold out since the page loaded. Null = go ahead; also null whenever the
  * page has no gift form or the sheet can't be read (fail open).
  */
-export async function checkGiftClaim(args: { tenantId: number; blocks: unknown; slug: string; fields: Record<string, unknown> }): Promise<{ code: "already_ordered" | "gift_sold_out"; gift: string } | null> {
+export async function checkGiftClaim(args: { tenantId: number; blocks: unknown; pageVariables?: unknown; slug: string; fields: Record<string, unknown> }): Promise<{ code: "already_ordered" | "gift_sold_out"; gift: string } | null> {
   try {
     const block = Array.isArray(args.blocks)
       ? (args.blocks as Array<{ type?: string; props?: { formId?: unknown } }>).find((b) => b?.type === "gift-form")
@@ -290,7 +292,8 @@ export async function checkGiftClaim(args: { tenantId: number; blocks: unknown; 
     if (!block || !Number.isInteger(formId) || formId <= 0 || !gift) return null;
     const data = await loadSheet(args.tenantId, formId, true);
     if (!data) return null;
-    const issue = decideGiftClaim(data, args.slug, gift);
+    // Team pages take a claim from each person; others one per page.
+    const issue = decideGiftClaim(data, args.slug, gift, { manyClaims: giftPageAllowsManyClaims(args.blocks, args.pageVariables) });
     if (issue) return issue;
     // A gift the page doesn't offer is only allowed as the page's fallback; the
     // server, not the browser, decides which kind it is (swag comes off the reserve).

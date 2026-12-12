@@ -23,10 +23,15 @@ describe("giftPagesSheetValues", () => {
     expect(giftStatusOf({ ...base, orders: 1, shipDate: "2026-12-05", deliveredDate: "2026-12-08" })).toBe("delivered");
   });
 
-  it("treats pages made by, or addressed to, a test email as testing", () => {
+  it("treats pages addressed to a test email, or named as tests, as testing", () => {
     const tests = ["charlotte.carey@meetdandy.com"];
-    expect(isTestGiftPage({ createdBy: "Charlotte.Carey@meetdandy.com", recipientEmail: "x@y.com" }, tests)).toBe(true);
-    expect(isTestGiftPage({ createdBy: "tanner@meetdandy.com", recipientEmail: "charlotte.carey@meetdandy.com" }, tests)).toBe(true);
-    expect(isTestGiftPage({ createdBy: "tanner@meetdandy.com", recipientEmail: "x@y.com" }, tests)).toBe(false);
+    expect(isTestGiftPage({ recipientEmail: "Charlotte.Carey@meetdandy.com" }, tests)).toBe(true);
+    expect(isTestGiftPage({ recipientEmail: "x@y.com", slug: "gift-test-abc" }, tests)).toBe(true);
+    expect(isTestGiftPage({ recipientEmail: "", title: "Test gift page" }, tests)).toBe(true);
+    // Built by the marketing team for a rep, not yet claimed: real.
+    expect(isTestGiftPage({ recipientEmail: "x@y.com", slug: "gift-a1b2c3" }, tests)).toBe(false);
+    // A shared team page with no recipient: real.
+    expect(isTestGiftPage({ recipientEmail: "", slug: "mb2-gift", title: "Holiday Gift" }, tests)).toBe(false);
+    expect(isTestGiftPage({ recipientEmail: "", slug: "contest-gifts" }, tests)).toBe(false);
   });
 });

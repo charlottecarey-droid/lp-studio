@@ -25,13 +25,14 @@ export function GiftClaimsExport() {
     setSyncing(true); setError(null); setSynced(null);
     try {
       const r = await fetch("/api/lp/gifts/claims/sync-sheet", { method: "POST" });
-      const body = (await r.json().catch(() => null)) as { error?: string; sheets?: Array<{ sheet: string; added: number; error?: string }>; pages?: number | null } | null;
+      const body = (await r.json().catch(() => null)) as { error?: string; sheets?: Array<{ sheet: string; added: number; error?: string }>; pages?: number | null; pagesError?: string } | null;
       if (!r.ok) { setError(body?.error || "Couldn't update the gifting sheet."); return; }
       const parts = (body?.sheets ?? []).map((s) => {
         const name = s.sheet === "backup" ? "Backup sheet" : "Gifting sheet";
         return s.error ? `${name}: ${s.error}` : `${name}: added ${s.added} missing claim${s.added === 1 ? "" : "s"}.`;
       });
       if (body?.pages != null) parts.push(`Gifting Landing Pages tab updated (${body.pages} pages).`);
+      else if (body?.pagesError) parts.push(`Gifting Landing Pages tab not updated: ${body.pagesError}`);
       setSynced(parts.join(" "));
     } catch {
       setError("Couldn't update the gifting sheet.");

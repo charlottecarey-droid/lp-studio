@@ -34,7 +34,12 @@ describe("giftClaimsCsv", () => {
 import { claimAsLeadRow, claimsMissingFromTab } from "./giftClaimsCsv";
 
 describe("claimsMissingFromTab", () => {
-  const c = (slug: string) => ({ leadId: 1, submittedAt: new Date("2026-12-01T00:00:00Z"), pageTitle: "P", pageSlug: slug, variantName: "", fields: { Gift: "G" }, sf: ["003", "001", "matched"] as const });
+  const c = (slug: string, at = "2026-12-01T00:00:00Z") => ({ leadId: 1, submittedAt: new Date(at), pageTitle: "P", pageSlug: slug, variantName: "", fields: { Gift: "G" }, sf: ["003", "001", "matched"] as const });
+  it("checks each claim on a page claimed more than once (a shared gift link) by its timestamp", () => {
+    const tab = [["2026-12-02T00:00:00.000Z", "Shared", "mb2-gift"]];
+    const claims = [c("mb2-gift", "2026-12-02T00:00:00Z"), c("mb2-gift", "2026-12-03T00:00:00Z"), c("mb2-gift", "2026-12-04T00:00:00Z")];
+    expect(claimsMissingFromTab(claims, tab).map((x) => x.submittedAt.toISOString())).toEqual(["2026-12-03T00:00:00.000Z", "2026-12-04T00:00:00.000Z"]);
+  });
   it("finds claims whose page slug is nowhere on the tab, even with no header and drifted columns", () => {
     const tab = [["", "", "", "gift-a"], ["t", "p", "gift-b"]];
     expect(claimsMissingFromTab([c("gift-a"), c("gift-b"), c("gift-c")], tab).map((x) => x.pageSlug)).toEqual(["gift-c"]);

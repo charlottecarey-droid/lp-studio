@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decideGiftClaim, fallbackNote, orderStatusForSlug, parseAllocationsTab, pickFallback, swagReserveLeft, parseInventoryTab, parseInventoryTiers, parseOrdersTab, repGiftSummary, soldOutGifts, tierKey } from "./gift-sheet-status";
+import { decideGiftClaim, giftPageAllowsManyClaims, fallbackNote, orderStatusForSlug, parseAllocationsTab, pickFallback, swagReserveLeft, parseInventoryTab, parseInventoryTiers, parseOrdersTab, repGiftSummary, soldOutGifts, tierKey } from "./gift-sheet-status";
 
 const inventory = [
   ["Kit", "Gift name on the form (must match)", "Ordered", "Claimed", "Remaining"],
@@ -59,6 +59,25 @@ describe("decideGiftClaim", () => {
   });
   it("lets an available gift through", () => {
     expect(decideGiftClaim(data, "gift-new", "Dandy Meta Ray-Bans")).toBeNull();
+  });
+  it("lets the next person claim from a team page, but still checks stock", () => {
+    expect(decideGiftClaim(data, "gift-aaa", "Dandy Meta Ray-Bans", { manyClaims: true })).toBeNull();
+    expect(decideGiftClaim(data, "gift-aaa", "Premium Zip Up Hoodie", { manyClaims: true })).toEqual({ code: "gift_sold_out", gift: "Premium Zip Up Hoodie" });
+  });
+});
+
+describe("giftPageAllowsManyClaims", () => {
+  const form = (claims?: string) => [{ type: "gift-hero" }, { type: "gift-form", props: { formId: 1, ...(claims ? { claims } : {}) } }];
+  it("follows the gift form's setting", () => {
+    expect(giftPageAllowsManyClaims(form("many"), { email: "a@b.co" })).toBe(true);
+    expect(giftPageAllowsManyClaims(form("one"), {})).toBe(false);
+  });
+  it("automatic: one claim on a page made for a recipient, several on a hand-built team page", () => {
+    expect(giftPageAllowsManyClaims(form(), { email: "a@b.co", first_name: "A" })).toBe(false);
+    expect(giftPageAllowsManyClaims(form(), { rep_email: "rep@x.co" })).toBe(false);
+    expect(giftPageAllowsManyClaims(form(), {})).toBe(true);
+    expect(giftPageAllowsManyClaims(form(), null)).toBe(true);
+    expect(giftPageAllowsManyClaims(form(), { email: "  " })).toBe(true);
   });
 });
 
@@ -165,5 +184,17 @@ describe("fallback gifts", () => {
   it("counts fallback swag against the reserve, not the rep", () => {
     const s = repGiftSummary(build([o("Premium Zip Up Hoodie", "swag"), o("Premium Zip Up Hoodie")]), "a@x.com");
     expect(s.tiers.find((t) => t.tier === "swag")).toMatchObject({ redeemed: 1 });
+  });
+});
+
+describe("parseOrdersTab: stray header rows", () => {
+  it("skips a copy of the column names below row 1", () => {
+    const r = parseOrdersTab([
+      ["Timestamp", "Page", "Slug", "Gift"],
+      ["2026-12-12T03:00:00Z", "Copy of page", "Timestamp", "Slug"],
+      ["Timestamp", "Page", "Slug", "Gift"],
+      ["2026-12-01T00:00:00Z", "Gift page", "gift-a", "Mug"],
+    ]);
+    expect(r.orders.map((o) => o.slug)).toEqual(["gift-a"]);
   });
 });
