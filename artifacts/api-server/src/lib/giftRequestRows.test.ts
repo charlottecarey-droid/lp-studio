@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { audienceOf, parseRequestsTab, planRequests, sf15, tierOf, writesFor, OWNED_COLUMNS, STATUS_CREATED, STATUS_EXISTING, type PlanContext, type RequestsTab } from "./giftRequestRows";
+import { audienceOf, parseRequestsTab, planRequests, planSends, sendWritesFor, sf15, tierOf, writesFor, OWNED_COLUMNS, STATUS_CREATED, STATUS_EXISTING, type PlanContext, type RequestsTab } from "./giftRequestRows";
 
 const HEADER = ["Send?", "First name", "Company", "Email", "Rep email", "SF account ID", "SF contact ID", "Last name", "Title", "Gift tier", "Email template (pick one or write your own)", "Personal note"];
 const row = (send: string, first: string, company: string, email: string, rep = "rep@dandy.test", extra: Partial<Record<"tier" | "template" | "note" | "acct" | "contact", string>> = {}) =>
@@ -17,14 +17,14 @@ describe("gift requests tab", () => {
   it("reads the sheet's columns and plans the owned columns on the right", () => {
     const t = tab(row("Yes", "Jordan", "Acme", "Jordan@Acme.com"), row("", "Sam", "Acme", "sam@acme.com"), ["", "", "", ""]);
     expect(t.rows.map((r) => [r.row, r.send, r.email])).toEqual([[2, true, "jordan@acme.com"], [3, false, "sam@acme.com"]]);
-    expect(t.addHeaders).toEqual({ names: [OWNED_COLUMNS.status, OWNED_COLUMNS.link, OWNED_COLUMNS.created], startCol: 12 });
-    expect(t.owned).toEqual({ status: 12, link: 13, created: 14 });
+    expect(t.addHeaders).toEqual({ names: [OWNED_COLUMNS.status, OWNED_COLUMNS.link, OWNED_COLUMNS.created, OWNED_COLUMNS.sent], startCol: 12 });
+    expect(t.owned).toEqual({ status: 12, link: 13, created: 14, sent: 15 });
   });
   it("uses owned columns already on the tab, wherever they are", () => {
     const t = parseRequestsTab([["Gift link", ...HEADER, "LP Studio status"], ["https://x.test/p/1", ...row("Yes", "Jo", "Acme", "jo@acme.com"), "Page created"]]) as RequestsTab;
     expect(t.owned.link).toBe(0);
     expect(t.owned.status).toBe(13);
-    expect(t.addHeaders.names).toEqual([OWNED_COLUMNS.created]);
+    expect(t.addHeaders.names).toEqual([OWNED_COLUMNS.created, OWNED_COLUMNS.sent]);
     expect(t.rows[0].link).toBe("https://x.test/p/1");
   });
   it("treats every row as a request when the tab has no Send? column", () => {
@@ -116,5 +116,55 @@ describe("writing back", () => {
   it("leaves rows that are unmarked or already linked alone", () => {
     const t = parseRequestsTab([[...HEADER, "Gift link"], [...row("Yes", "Jo", "Acme", "jo@acme.com"), "https://x.test/p/1"], [...row("", "Al", "Acme", "al@acme.com"), ""]]) as RequestsTab;
     expect(writesFor(t, new Map([["jo@acme.com", "https://x.test/p/2"], ["al@acme.com", "https://x.test/p/3"]]), [], "2026-12-12")).toEqual([]);
+  });
+});
+
+describe("create page and approved to send", () => {
+  const H = ["Create page?", "First name", "Company", "Email", "Rep email", "Email template (pick one or write your own)", "Approved to send?", "LP Studio status", "Gift link", "Page created", "Email sent"];
+  const r = (create: string, email: string, approved: string, link = "", sent = "", template = "") => [create, "Jo", "Acme", email, "rep@dandy.test", template, approved, "", link, "", sent];
+  const read = (...rows: string[][]) => parseRequestsTab([H, ...rows]) as RequestsTab;
+
+  it("reads Create page? like Send?, and the approval", () => {
+    const t = read(r("Yes", "a@acme.com", "Yes"), r("", "b@acme.com", ""));
+    expect(t.rows.map((x) => [x.send, x.approved])).toEqual([[true, true], [false, false]]);
+    expect(t.addHeaders.names).toEqual([]);
+  });
+  it("an older tab with no approval column approves nobody", () => {
+    const t = tab(row("Yes", "Jordan", "Acme", "jordan@acme.com"));
+    expect(t.rows[0].approved).toBe(false);
+  });
+  it("emails only approved rows that have a link and aren't sent", () => {
+    const t = read(
+      r("Yes", "a@acme.com", "Yes", "https://x.test/p/a", "", "Existing customer"),
+      r("Yes", "b@acme.com", "Yes"),
+      r("Yes", "c@acme.com", "", "https://x.test/p/c"),
+      r("Yes", "d@acme.com", "Yes", "https://x.test/p/d", "Sent 2026-12-12 from rep@dandy.test's Gmail"),
+      r("Yes", "e@acme.com", "Yes", "https://x.test/p/e", "Not sent: something to fix"),
+    );
+    const plan = planSends(t.rows, 10);
+    expect(plan.send.map((x) => x.email)).toEqual(["a@acme.com", "e@acme.com"]);
+    expect(plan.send[0]).toMatchObject({ link: "https://x.test/p/a", template: "Existing customer", rep_email: "rep@dandy.test" });
+  });
+  it("sends one email per link and respects the limit", () => {
+    const t = read(
+      r("Yes", "a@acme.com", "Yes", "https://x.test/p/a"),
+      r("Yes", "a@acme.com", "Yes", "https://x.test/p/a"),
+      r("Yes", "b@acme.com", "Yes", "https://x.test/p/b", "Sent 2026-12-12"),
+      r("Yes", "b@acme.com", "Yes", "https://x.test/p/b"),
+      r("Yes", "c@acme.com", "Yes", "https://x.test/p/c"),
+    );
+    const plan = planSends(t.rows, 1);
+    expect(plan.send.map((x) => x.link)).toEqual(["https://x.test/p/a"]);
+    expect(plan.waiting).toBe(1);
+  });
+  it("writes each outcome on every approved row with that link", () => {
+    const t = read(
+      r("Yes", "a@acme.com", "Yes", "https://x.test/p/a"),
+      r("Yes", "a@acme.com", "Yes", "https://x.test/p/a"),
+      r("Yes", "a@acme.com", "", "https://x.test/p/a"),
+      r("Yes", "e@acme.com", "Yes", "https://x.test/p/e", "Not sent: fix it"),
+    );
+    const writes = sendWritesFor(t, new Map([["https://x.test/p/a", "Sent 2026-12-12"], ["https://x.test/p/e", "Not sent: fix it"]]));
+    expect(writes).toEqual([{ row: 2, col: 10, value: "Sent 2026-12-12" }, { row: 3, col: 10, value: "Sent 2026-12-12" }]);
   });
 });

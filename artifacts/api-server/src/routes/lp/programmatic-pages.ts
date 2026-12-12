@@ -295,7 +295,8 @@ router.post("/lp/programmatic/gift-pages/sync-sheet", async (req, res): Promise<
 
 // ─── Gift requests from a Google Sheet ────────────────────────────
 // Reps mark people on a shared sheet; a background check (every 5 minutes, and
-// "Check now") makes their gift pages and writes each link back on its row.
+// "Check now") makes their gift pages and writes each link back on its row,
+// and, when emailing is switched on, emails rows approved to send.
 // See lib/giftRequestsSheet.ts.
 
 async function giftRequestsView(tenantId: number, state: { config: GiftRequestsConfig; enabled: boolean }) {
@@ -309,6 +310,9 @@ async function giftRequestsView(tenantId: number, state: { config: GiftRequestsC
     defaultTier: c.defaultTier,
     perRun: c.perRun,
     perDay: c.perDay,
+    sendEnabled: c.sendEnabled,
+    sendPerRun: c.sendPerRun,
+    sendPerDay: c.sendPerDay,
     shareWith: account?.email ?? null,
     presets: Object.fromEntries(REQUEST_TIERS.map((t) => [t, c.presets[t] ? { gifts: c.presets[t]!.gifts, savedBy: c.presets[t]!.savedBy, savedAt: c.presets[t]!.savedAt } : null])),
     lastRun: c.lastRun,
@@ -340,7 +344,7 @@ router.put("/lp/programmatic/gift-requests", async (req, res): Promise<void> => 
     const tenantId = getTenantId(req, res);
     if (tenantId === null) return;
     if (!req.authUser?.isAdmin) { res.status(403).json({ error: "Only workspace admins can set up sheet requests." }); return; }
-    const body = (req.body ?? {}) as { sheetUrl?: unknown; enabled?: unknown; defaultTier?: unknown };
+    const body = (req.body ?? {}) as { sheetUrl?: unknown; enabled?: unknown; defaultTier?: unknown; sendEnabled?: unknown };
     const patch: Partial<GiftRequestsConfig> = {};
     if (typeof body.sheetUrl === "string") {
       const id = body.sheetUrl.trim() ? sheetIdFrom(body.sheetUrl) : "";
@@ -348,6 +352,7 @@ router.put("/lp/programmatic/gift-requests", async (req, res): Promise<void> => 
       patch.sheetId = id;
     }
     if (REQUEST_TIERS.includes(body.defaultTier as RequestTier)) patch.defaultTier = body.defaultTier as RequestTier;
+    if (typeof body.sendEnabled === "boolean") patch.sendEnabled = body.sendEnabled;
     const origin = await getTenantOutboundOrigin(tenantId, req).catch(() => "");
     if (origin) patch.origin = origin;
     const now = await loadGiftRequests(tenantId);

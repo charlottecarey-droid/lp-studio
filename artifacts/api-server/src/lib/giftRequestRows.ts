@@ -3,9 +3,11 @@
  * Pure helpers: read a tab, decide what each row needs, and say which cells to
  * write back. The sheet work and page creation live in giftRequestsSheet.ts.
  *
- * A row is a request when its "Send?" cell says yes (tabs without that column:
- * every row with an email). LP Studio owns three columns it adds on the right:
- * its status, the gift link and when the page was made. It never writes
+ * A row is a request when its "Create page?" cell says yes ("Send?" on older
+ * copies; tabs without that column: every row with an email). A row whose
+ * "Approved to send?" cell says yes is emailed its gift link once it has one.
+ * LP Studio owns four columns it adds on the right: its status, the gift
+ * link, when the page was made, and how the email went. It never writes
  * anywhere else on the tab.
  */
 
@@ -16,8 +18,9 @@ export const REQUEST_TIERS: RequestTier[] = ["premium", "mid", "swag"];
 export const TIER_LABEL: Record<RequestTier, string> = { premium: "Premium", mid: "Mid", swag: "Swag" };
 
 /** The columns LP Studio writes (added to the right of the tab's header when missing). */
-export const OWNED_COLUMNS = { status: "LP Studio status", link: "Gift link", created: "Page created" } as const;
-const OWNED_ORDER = [OWNED_COLUMNS.status, OWNED_COLUMNS.link, OWNED_COLUMNS.created];
+export const OWNED_COLUMNS = { status: "LP Studio status", link: "Gift link", created: "Page created", sent: "Email sent" } as const;
+type OwnedKey = keyof typeof OWNED_COLUMNS;
+const OWNED_KEYS = Object.keys(OWNED_COLUMNS) as OwnedKey[];
 
 export const STATUS_CREATED = "Page created";
 export const STATUS_EXISTING = "Already had a gift page";
@@ -27,9 +30,10 @@ export function headerKey(h: unknown): string {
   return String(h ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_").replace(/[^a-z0-9_]/g, "");
 }
 
-type Field = "send" | "first_name" | "last_name" | "company" | "email" | "rep_email" | "sf_account_id" | "sf_contact_id" | "gift_tier" | "personal_note" | "audience" | "email_template";
+type Field = "send" | "approved" | "first_name" | "last_name" | "company" | "email" | "rep_email" | "sf_account_id" | "sf_contact_id" | "gift_tier" | "personal_note" | "audience" | "email_template";
 const FIELD_KEYS: Record<Field, string[]> = {
-  send: ["send"],
+  send: ["create_page", "send"],
+  approved: ["approved_to_send", "approved"],
   first_name: ["first_name", "firstname"],
   last_name: ["last_name", "lastname"],
   company: ["company", "account_name", "account"],
@@ -51,14 +55,18 @@ export interface RequestRow {
   send: boolean;
   first_name: string; last_name: string; company: string; email: string; rep_email: string;
   sf_account_id: string; sf_contact_id: string; gift_tier: string; personal_note: string; audience: string; email_template: string;
+  /** "Approved to send?" says yes. */
+  approved: boolean;
   status: string; link: string;
+  /** LP Studio's "Email sent" cell: "Sent …" once it went, or why it didn't. */
+  sent: string;
   /** What the rep typed, joined: finds the row again if the tab was sorted meanwhile. */
   fingerprint: string;
 }
 
 export interface RequestsTab {
   /** Column index of each owned column; -1 when the tab doesn't have it yet. */
-  owned: { status: number; link: number; created: number };
+  owned: Record<OwnedKey, number>;
   /** Header names to add on the right, and the column the first goes in. */
   addHeaders: { names: string[]; startCol: number };
   hasSendColumn: boolean;
@@ -83,15 +91,15 @@ export function parseRequestsTab(values: string[][]): RequestsTab | string {
   if (missing.length) return `row 1 has no ${missing.map((m) => `"${m.replace(/_/g, " ")}"`).join(" or ")} column`;
 
   const ownedIdx = (name: string): number => keys.indexOf(headerKey(name));
-  const owned = { status: ownedIdx(OWNED_COLUMNS.status), link: ownedIdx(OWNED_COLUMNS.link), created: ownedIdx(OWNED_COLUMNS.created) };
-  const names = OWNED_ORDER.filter((n) => ownedIdx(n) < 0);
+  const owned = Object.fromEntries(OWNED_KEYS.map((k) => [k, ownedIdx(OWNED_COLUMNS[k])])) as Record<OwnedKey, number>;
+  const absent = OWNED_KEYS.filter((k) => owned[k] < 0);
+  const names = absent.map((k) => OWNED_COLUMNS[k]);
   let startCol = header.length;
   while (startCol > 0 && !String(header[startCol - 1] ?? "").trim()) startCol--;
   // The new columns' places, so this run can already write under them.
-  names.forEach((n, i) => {
-    const k = n === OWNED_COLUMNS.status ? "status" : n === OWNED_COLUMNS.link ? "link" : "created";
-    owned[k] = startCol + i;
-  });
+  absent.forEach((k, i) => { owned[k] = startCol + i; });
+  // Only columns already on the tab hold what was written before.
+  const before = (r: string[], k: OwnedKey): string => (absent.includes(k) ? "" : cell(r, owned[k]));
 
   const rows: RequestRow[] = [];
   for (let i = 1; i < values.length; i++) {
@@ -107,9 +115,8 @@ export function parseRequestsTab(values: string[][]): RequestsTab | string {
       first_name: first, last_name: get("last_name"), company, email, rep_email: get("rep_email").toLowerCase(),
       sf_account_id: get("sf_account_id"), sf_contact_id: get("sf_contact_id"), gift_tier: get("gift_tier"),
       personal_note: get("personal_note"), audience: get("audience"), email_template: get("email_template"),
-      // Only columns already on the tab hold what was written before.
-      status: names.includes(OWNED_COLUMNS.status) ? "" : cell(r, owned.status),
-      link: names.includes(OWNED_COLUMNS.link) ? "" : cell(r, owned.link),
+      approved: col.approved >= 0 && isYes(get("approved")),
+      status: before(r, "status"), link: before(r, "link"), sent: before(r, "sent"),
       fingerprint: [first, get("last_name"), company, email, get("rep_email").toLowerCase(), get("sf_account_id")].join("\u0001").toLowerCase(),
     });
   }
@@ -228,6 +235,44 @@ export function writesFor(tab: RequestsTab, created: Map<string, string>, notes:
     if (!n) continue;
     if (r.status !== n.status) out.push({ row: r.row, col: tab.owned.status, value: n.status });
     if (n.link) out.push({ row: r.row, col: tab.owned.link, value: n.link });
+  }
+  return out;
+}
+
+export interface SendRequest {
+  link: string; email: string; first_name: string; company: string; rep_email: string;
+  /** The row's "Email template" cell: a template's name, the rep's own email, or blank. */
+  template: string;
+}
+
+export const isSent = (cellText: string): boolean => /^sent\b/i.test(cellText.trim());
+
+/**
+ * Rows to email: approved, with a gift link, not sent yet. One email per link
+ * (the same person approved on two rows gets one), up to `limit`.
+ */
+export function planSends(rows: RequestRow[], limit: number): { send: SendRequest[]; waiting: number } {
+  const send: SendRequest[] = [];
+  const seen = new Set<string>();
+  let waiting = 0;
+  for (const r of rows) {
+    if (!r.approved || !r.link || isSent(r.sent) || seen.has(r.link)) continue;
+    // Someone else on the tab already got this link's email.
+    if (rows.some((o) => o.link === r.link && isSent(o.sent))) continue;
+    if (send.length >= limit) { waiting++; continue; }
+    seen.add(r.link);
+    send.push({ link: r.link, email: r.email, first_name: r.first_name, company: r.company, rep_email: r.rep_email, template: r.email_template });
+  }
+  return { send, waiting };
+}
+
+/** "Email sent" cells to write, against the tab as it is now: each link's outcome on every approved row that carries it. */
+export function sendWritesFor(tab: RequestsTab, outcomes: Map<string, string>): CellWrite[] {
+  const out: CellWrite[] = [];
+  for (const r of tab.rows) {
+    if (!r.approved || !r.link || isSent(r.sent)) continue;
+    const text = outcomes.get(r.link);
+    if (text && text !== r.sent) out.push({ row: r.row, col: tab.owned.sent, value: text });
   }
   return out;
 }

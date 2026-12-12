@@ -8,9 +8,9 @@ import type { GiftAudience, GiftTierId } from "@/lib/gift-wizard";
 const API = "/api/lp/programmatic/gift-requests";
 const TIERS: Array<{ id: GiftTierId; label: string }> = [{ id: "premium", label: "Premium" }, { id: "mid", label: "Mid" }, { id: "swag", label: "Swag" }];
 
-interface Run { at: string; created: number; linked: number; flagged: number; waiting: number; problems: string[] }
+interface Run { at: string; created: number; linked: number; flagged: number; waiting: number; sent?: number; notSent?: number; problems: string[] }
 interface Setup {
-  enabled: boolean; sheetUrl: string; tabs: string[]; defaultTier: GiftTierId; perRun: number; perDay: number; shareWith: string | null;
+  enabled: boolean; sheetUrl: string; tabs: string[]; defaultTier: GiftTierId; perRun: number; perDay: number; sendEnabled: boolean; sendPerRun: number; sendPerDay: number; shareWith: string | null;
   presets: Record<GiftTierId, { gifts: string[]; savedBy: string | null; savedAt: string } | null>;
   lastRun: Run | null;
 }
@@ -22,6 +22,8 @@ function runLine(r: Run): string {
   const parts = [plural(r.created, "page") + " made"];
   if (r.linked) parts.push(`${plural(r.linked, "row")} already had a page`);
   if (r.flagged) parts.push(`${plural(r.flagged, "row")} need fixing (see the sheet's LP Studio status column)`);
+  if (r.sent) parts.push(`${plural(r.sent, "email")} sent`);
+  if (r.notSent) parts.push(`${plural(r.notSent, "email")} not sent (see the sheet's Email sent column)`);
   if (r.waiting) parts.push(`${r.waiting} waiting for the next check`);
   return parts.join(" · ");
 }
@@ -29,7 +31,8 @@ function runLine(r: Run): string {
 /**
  * Gift requests from a Google Sheet: link the reps' sheet, save which gifts
  * each tier gets (from what the wizard is showing), and LP Studio makes a page
- * for every row marked "Send?" and writes the link back. Workspace admins only.
+ * for every row marked "Create page?", writes the link back and (when
+ * switched on) emails rows marked "Approved to send?". Workspace admins only.
  */
 export function GiftRequestsSheet({ tier, templateId, giftNames, propsFor }: {
   /** The tier the wizard is building from. */
@@ -72,7 +75,7 @@ export function GiftRequestsSheet({ tier, templateId, giftNames, propsFor }: {
     <Card className="p-4 text-sm space-y-3">
       <div>
         <div className="font-medium flex items-center gap-1.5"><Sheet className="w-4 h-4" />Requests from a Google Sheet</div>
-        <p className="mt-1 text-xs text-muted-foreground">Reps set "Send?" to Yes on the shared sheet. Every 5 minutes LP Studio makes a published gift page for each of those rows and writes the link on the row. It never makes a second page for the same email, and it doesn't send any email.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Reps set "Create page?" to Yes on the shared sheet. Every 5 minutes LP Studio makes a published gift page for each of those rows and writes the link on the row. It never makes a second page for the same email. Emailing the link is a separate switch below.</p>
       </div>
 
       <div className="space-y-1.5">
@@ -83,7 +86,7 @@ export function GiftRequestsSheet({ tier, templateId, giftNames, propsFor }: {
           {setup.sheetUrl && <Button size="sm" variant="ghost" asChild><a href={setup.sheetUrl} target="_blank" rel="noreferrer"><ExternalLink className="w-3.5 h-3.5" /></a></Button>}
         </div>
         {setup.shareWith
-          ? <p className="text-xs text-muted-foreground">Share the sheet with <span className="font-mono select-all">{setup.shareWith}</span> as an Editor. LP Studio reads the {setup.tabs.map((t) => `"${t}"`).join(" and ")} tab{setup.tabs.length === 1 ? "" : "s"} and only writes three columns it adds on the right: LP Studio status, Gift link and Page created.</p>
+          ? <p className="text-xs text-muted-foreground">Share the sheet with <span className="font-mono select-all">{setup.shareWith}</span> as an Editor. LP Studio reads the {setup.tabs.map((t) => `"${t}"`).join(" and ")} tab{setup.tabs.length === 1 ? "" : "s"} and only writes four columns it adds on the right: LP Studio status, Gift link, Page created and Email sent.</p>
           : <p className="text-xs text-amber-700">Google Sheets isn't connected for this workspace yet (Settings → Integrations).</p>}
       </div>
 
@@ -120,6 +123,11 @@ export function GiftRequestsSheet({ tier, templateId, giftNames, propsFor }: {
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">Up to {setup.perRun} pages per check and {setup.perDay} a day.</p>
+        <label className="flex items-start gap-2 text-xs">
+          <input type="checkbox" className="mt-0.5" checked={setup.sendEnabled} disabled={busy !== null || !setup.sheetUrl}
+            onChange={(e) => { if (!e.target.checked || window.confirm("Turn on emailing? From the next check, every row with a gift link and \"Approved to send?\" = Yes is emailed its gift link.")) void call("send", "", "PUT", { sendEnabled: e.target.checked }); }} />
+          <span>Email the gift link to rows where "Approved to send?" is Yes. It goes from the rep's own Gmail when they've connected it with sending on (Settings → Gmail); otherwise from this workspace's sending address under the rep's name, with replies going to the rep. The wording comes from the sheet's "Email templates" tab. Up to {setup.sendPerRun} emails per check and {setup.sendPerDay} a day.</span>
+        </label>
         {run && <p className="text-xs">Last check {when(run.at)}: {runLine(run)}</p>}
         {run?.problems.map((p, i) => <p key={i} className="text-xs text-red-700 flex items-start gap-1.5"><AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />{p}</p>)}
         {error && <p className="text-xs text-red-700">{error}</p>}

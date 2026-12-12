@@ -10,7 +10,9 @@
  * - One page per email, ever: an email that already has a gift page gets that
  *   page's link instead of a new page. That also makes a run safe to repeat
  *   when writing back failed.
- * - Nothing is emailed from here.
+ * - Emailing is a separate switch (off until someone turns it on): a row with
+ *   a gift link whose "Approved to send?" says yes gets its email, built from
+ *   the sheet's "Email templates" tab (see giftRequestSend).
  */
 import { and, eq, sql } from "drizzle-orm";
 import { db, pool, lpPagesTable, lpIntegrationsTable, salesContactsTable } from "@workspace/db";
@@ -21,7 +23,9 @@ import { listGiftPages, GIFT_SOURCE_SLUGS } from "./giftPagesSheet";
 import { loadRepDirectory, sanitizeGiftProps } from "./sales/rep-directory";
 import { generatePagesFromTemplate } from "./bulkGeneratePages";
 import { isUniqueViolation } from "./dbErrors";
-import { parseRequestsTab, planRequests, writesFor, REQUEST_TIERS, type CellNote, type CreateRequest, type RequestAudience, type RequestTier, type RequestsTab } from "./giftRequestRows";
+import { parseTemplatesTab, type EmailTemplate } from "./giftRequestEmail";
+import { sendGiftRequestEmail, sheetEmailsInLastDay } from "./giftRequestSend";
+import { parseRequestsTab, planRequests, planSends, sendWritesFor, writesFor, REQUEST_TIERS, type CellNote, type CreateRequest, type RequestAudience, type RequestTier, type RequestsTab } from "./giftRequestRows";
 
 export const GIFT_REQUESTS_PROVIDER = "gift_requests";
 /**
@@ -32,6 +36,7 @@ export const GIFT_REQUESTS_PROVIDER = "gift_requests";
 export const DEFAULT_REQUEST_TABS = ["Pick existing contacts", "Add new recipients", "Pick recipients", "Gift requests"];
 /** The tab names to show people. */
 export const SHOWN_REQUEST_TABS = DEFAULT_REQUEST_TABS.slice(0, 2);
+export const EMAIL_TEMPLATES_TAB = "Email templates";
 const MAX_NOTE = 600;
 const ADVISORY_LOCK_CLASSID = 20261212;
 
@@ -53,6 +58,10 @@ export interface GiftRequestsRun {
   flagged: number;
   /** Requested rows left for a later run (over the per-run or daily limit). */
   waiting: number;
+  /** Emails sent to approved rows. */
+  sent?: number;
+  /** Approved rows whose email didn't go (the row says why). */
+  notSent?: number;
   problems: string[];
 }
 
@@ -62,6 +71,10 @@ export interface GiftRequestsConfig {
   defaultTier: RequestTier;
   perRun: number;
   perDay: number;
+  /** Email rows whose "Approved to send?" says yes. Off until switched on. */
+  sendEnabled: boolean;
+  sendPerRun: number;
+  sendPerDay: number;
   /** Site address links are built on, saved whenever someone opens the setup. */
   origin: string;
   presets: Partial<Record<RequestTier, GiftRequestPreset>>;
@@ -96,6 +109,9 @@ export function readGiftRequestsConfig(raw: unknown): GiftRequestsConfig {
     defaultTier: REQUEST_TIERS.includes(c.defaultTier as RequestTier) ? (c.defaultTier as RequestTier) : "mid",
     perRun: num(c.perRun, 25, 100),
     perDay: num(c.perDay, 100, 1000),
+    sendEnabled: c.sendEnabled === true,
+    sendPerRun: num(c.sendPerRun, 25, 100),
+    sendPerDay: num(c.sendPerDay, 100, 1000),
     origin: typeof c.origin === "string" ? c.origin.replace(/\/+$/, "") : "",
     presets,
     lastRun: c.lastRun && typeof c.lastRun === "object" ? (c.lastRun as GiftRequestsRun) : null,
@@ -216,6 +232,16 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
   let budget = Math.max(0, Math.min(cfg.perRun, cfg.perDay - (await sheetPagesInLastDay(tenantId))));
   const today = new Date().toISOString().slice(0, 10);
 
+  // Emailing approved rows: the templates come from the sheet, so marketing can edit the wording there.
+  let templates: EmailTemplate[] = [];
+  let sendBudget = 0;
+  if (cfg.sendEnabled) {
+    sendBudget = Math.max(0, Math.min(cfg.sendPerRun, cfg.sendPerDay - (await sheetEmailsInLastDay(tenantId))));
+    try { templates = parseTemplatesTab(await readTabValues(sheet, EMAIL_TEMPLATES_TAB)); }
+    catch (err) { if (!isMissingTab(err)) run.problems.push(sheetError(err, account.email, EMAIL_TEMPLATES_TAB)); }
+    run.sent = 0; run.notSent = 0;
+  }
+
   let tabsRead = 0;
   for (const tabName of cfg.tabs) {
     let tab: RequestsTab | string;
@@ -230,13 +256,45 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
     if (typeof tab === "string") { run.problems.push(`"${tabName}" tab: ${tab}.`); continue; }
     const plan = planRequests(tab.rows, { existing, isRep: (e) => reps.has(e), tiersReady, defaultTier: cfg.defaultTier, limit: budget, maxNote: MAX_NOTE });
     run.waiting += plan.waiting;
-    if (!plan.create.length && !plan.notes.length) continue;
+    if (plan.create.length || plan.notes.length) await makePages(tab, tabName, plan);
+    if (!cfg.sendEnabled) continue;
+    try {
+      // Read again: pages made a moment ago have their links on the tab now.
+      const fresh = parseRequestsTab(await readTabValues(sheet, tabName));
+      if (typeof fresh === "string") continue;
+      const sends = planSends(fresh.rows, sendBudget);
+      run.waiting += sends.waiting;
+      if (!sends.send.length) continue;
+      // The column name first, for the same reason as with pages.
+      await writeCells(sheet, tabName, fresh.addHeaders.names.map((value, i) => ({ row: 1, col: fresh.addHeaders.startCol + i, value })));
+      const outcomes = new Map<string, string>();
+      for (const s of sends.send) {
+        const r = await sendGiftRequestEmail(tenantId, s, { templates, reps, today }).catch((err) => {
+          logger.error({ err, tenantId }, "gift requests: send failed");
+          return { sent: false, text: "Not sent: LP Studio hit an error. It will try again on the next check." };
+        });
+        outcomes.set(s.link, r.text);
+        if (r.sent) { sendBudget--; run.sent = (run.sent ?? 0) + 1; } else run.notSent = (run.notSent ?? 0) + 1;
+      }
+      const after = parseRequestsTab(await readTabValues(sheet, tabName));
+      if (typeof after === "string") throw new Error(after);
+      await writeCells(sheet, tabName, sendWritesFor(after, outcomes));
+    } catch (err) {
+      // Sent emails are recorded in LP Studio, so a later check won't send them again.
+      run.problems.push(sheetError(err, account.email, tabName));
+    }
+  }
+  if (!tabsRead && !run.problems.length) run.problems.push(`The sheet has no ${SHOWN_REQUEST_TABS.map((t) => `"${t}"`).join(" or ")} tab.`);
+  return run;
+
+  async function makePages(tab: RequestsTab, tabName: string, plan: ReturnType<typeof planRequests>): Promise<void> {
+    if (!account) return;
     try {
       // The column names first: if LP Studio can't write here, find out before making any page.
       await writeCells(sheet, tabName, tab.addHeaders.names.map((value, i) => ({ row: 1, col: tab.addHeaders.startCol + i, value })));
     } catch (err) {
       run.problems.push(sheetError(err, account.email, tabName));
-      continue;
+      return;
     }
     const { links, failed } = await createPages(tenantId, cfg, plan.create);
     budget -= links.size;
@@ -256,8 +314,6 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
       run.problems.push(`${sheetError(err, account.email, tabName)}${links.size ? ` ${links.size} page${links.size === 1 ? " was" : "s were"} made; the links will be written on the next check.` : ""}`);
     }
   }
-  if (!tabsRead && !run.problems.length) run.problems.push(`The sheet has no ${SHOWN_REQUEST_TABS.map((t) => `"${t}"`).join(" or ")} tab.`);
-  return run;
 }
 
 /**
