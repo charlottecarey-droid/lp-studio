@@ -86,18 +86,28 @@ function giftPageFilter(tenantId: number, formId: number | null) {
  * saved), and the rep name on their pages. Claims are returned as one
  * { repEmail } per claimed page, the shape the leaderboard functions take.
  */
-async function giftActivityByRep(tenantId: number, formId: number | null): Promise<{ pages: Map<string, number>; claims: Array<{ repEmail: string }>; names: Map<string, string> }> {
+/**
+ * Pages and claimed pages per rep_email. The page id in the claim subquery is
+ * written out with its table name: in a select list drizzle prints a bare
+ * "id", which inside the subquery meant the lead's own id, so no page ever
+ * counted as claimed and the leaderboards read 0 for everyone.
+ */
+export function giftActivityQuery(tenantId: number, formId: number | null) {
   const repEmail = sql<string>`lower(trim(${lpPagesTable.pageVariables}->>'rep_email'))`;
-  const rows = await db
+  return db
     .select({
       email: repEmail,
       pages: sql<number>`count(*)::int`,
-      claimed: sql<number>`count(*) filter (where exists (select 1 from ${lpLeadsTable} l where l.page_id = ${lpPagesTable.id} and l.tenant_id = ${tenantId}))::int`,
+      claimed: sql<number>`count(*) filter (where exists (select 1 from ${lpLeadsTable} l where l.page_id = ${sql.identifier("lp_pages")}.${sql.identifier("id")} and l.tenant_id = ${tenantId}))::int`,
       name: sql<string | null>`max(${lpPagesTable.pageVariables}->>'rep_name')`,
     })
     .from(lpPagesTable)
     .where(and(giftPageFilter(tenantId, formId), sql`coalesce(trim(${lpPagesTable.pageVariables}->>'rep_email'), '') <> ''`))
     .groupBy(repEmail);
+}
+
+async function giftActivityByRep(tenantId: number, formId: number | null): Promise<{ pages: Map<string, number>; claims: Array<{ repEmail: string }>; names: Map<string, string> }> {
+  const rows = await giftActivityQuery(tenantId, formId);
   const pages = new Map<string, number>();
   const names = new Map<string, string>();
   const claims: Array<{ repEmail: string }> = [];
