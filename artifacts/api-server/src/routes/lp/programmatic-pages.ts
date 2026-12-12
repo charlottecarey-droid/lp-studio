@@ -9,7 +9,7 @@ import { getTenantId } from "../../middleware/requireAuth";
 import { requirePlanFeature } from "../../middleware/requirePlanFeature";
 import { userCanPublish } from "./pages";
 import { generatePagesFromTemplate } from "../../lib/bulkGeneratePages";
-import { loadGiftRequests, saveGiftRequests, runGiftRequests, sheetIdFrom, sheetsAccount, type GiftRequestsConfig } from "../../lib/giftRequestsSheet";
+import { loadGiftRequests, saveGiftRequests, runGiftRequests, sheetIdFrom, sheetsAccount, SHOWN_REQUEST_TABS, type GiftRequestsConfig } from "../../lib/giftRequestsSheet";
 import { REQUEST_TIERS, type RequestTier } from "../../lib/giftRequestRows";
 import { sanitizeGiftProps } from "../../lib/sales/rep-directory";
 import { triggerPublishedRender } from "../../lib/triggerPublishedRender";
@@ -305,7 +305,7 @@ async function giftRequestsView(tenantId: number, state: { config: GiftRequestsC
     enabled,
     sheetId: c.sheetId,
     sheetUrl: c.sheetId ? `https://docs.google.com/spreadsheets/d/${c.sheetId}/edit` : "",
-    tabs: c.tabs,
+    tabs: SHOWN_REQUEST_TABS,
     defaultTier: c.defaultTier,
     perRun: c.perRun,
     perDay: c.perDay,

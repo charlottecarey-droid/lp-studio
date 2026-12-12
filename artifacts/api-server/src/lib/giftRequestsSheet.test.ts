@@ -19,6 +19,8 @@ describe("gift requests setup", () => {
   it("falls back to safe defaults", () => {
     const c = readGiftRequestsConfig(null);
     expect(c).toMatchObject({ sheetId: "", tabs: DEFAULT_REQUEST_TABS, defaultTier: "mid", perRun: 25, perDay: 100, presets: {}, lastRun: null });
+    expect(readGiftRequestsConfig({ tabs: ["Pick recipients", "Gift requests"] }).tabs).toEqual(DEFAULT_REQUEST_TABS);
+    expect(DEFAULT_REQUEST_TABS.slice(0, 2)).toEqual(["Pick existing contacts", "Add new recipients"]);
     expect(readGiftRequestsConfig({ perRun: 9999, perDay: -1, defaultTier: "gold", origin: "https://x.test/" })).toMatchObject({ perRun: 100, perDay: 100, defaultTier: "mid", origin: "https://x.test" });
   });
   it("keeps only complete presets", () => {

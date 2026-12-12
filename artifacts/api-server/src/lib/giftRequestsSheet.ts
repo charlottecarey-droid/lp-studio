@@ -24,7 +24,14 @@ import { isUniqueViolation } from "./dbErrors";
 import { parseRequestsTab, planRequests, writesFor, REQUEST_TIERS, type CellNote, type CreateRequest, type RequestAudience, type RequestTier, type RequestsTab } from "./giftRequestRows";
 
 export const GIFT_REQUESTS_PROVIDER = "gift_requests";
-export const DEFAULT_REQUEST_TABS = ["Pick recipients", "Gift requests"];
+/**
+ * The tabs read, by name; a tab the sheet doesn't have is skipped. The first
+ * two are the sheet's current names (and the ones shown to people); the last
+ * two are what those tabs were called before, so an older copy still works.
+ */
+export const DEFAULT_REQUEST_TABS = ["Pick existing contacts", "Add new recipients", "Pick recipients", "Gift requests"];
+/** The tab names to show people. */
+export const SHOWN_REQUEST_TABS = DEFAULT_REQUEST_TABS.slice(0, 2);
 const MAX_NOTE = 600;
 const ADVISORY_LOCK_CLASSID = 20261212;
 
@@ -82,10 +89,10 @@ export function readGiftRequestsConfig(raw: unknown): GiftRequestsConfig {
       savedAt: typeof p.savedAt === "string" ? p.savedAt : "",
     };
   }
-  const tabs = Array.isArray(c.tabs) ? c.tabs.map((t) => String(t).trim()).filter(Boolean).slice(0, 6) : [];
   return {
     sheetId: typeof c.sheetId === "string" ? c.sheetId.trim() : "",
-    tabs: tabs.length ? tabs : DEFAULT_REQUEST_TABS,
+    // Not a setting (yet): always the built-in names, whatever an earlier save stored.
+    tabs: DEFAULT_REQUEST_TABS,
     defaultTier: REQUEST_TIERS.includes(c.defaultTier as RequestTier) ? (c.defaultTier as RequestTier) : "mid",
     perRun: num(c.perRun, 25, 100),
     perDay: num(c.perDay, 100, 1000),
@@ -249,7 +256,7 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
       run.problems.push(`${sheetError(err, account.email, tabName)}${links.size ? ` ${links.size} page${links.size === 1 ? " was" : "s were"} made; the links will be written on the next check.` : ""}`);
     }
   }
-  if (!tabsRead && !run.problems.length) run.problems.push(`The sheet has no ${cfg.tabs.map((t) => `"${t}"`).join(" or ")} tab.`);
+  if (!tabsRead && !run.problems.length) run.problems.push(`The sheet has no ${SHOWN_REQUEST_TABS.map((t) => `"${t}"`).join(" or ")} tab.`);
   return run;
 }
 
