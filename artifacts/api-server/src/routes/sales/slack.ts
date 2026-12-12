@@ -7,7 +7,7 @@ import { logger } from "../../lib/logger";
 import { encryptCredential } from "../../lib/encryption";
 import { requireAuth, getTenantId } from "../../middleware/requireAuth";
 
-import { parseDigestSettingsPatch, readDigestSettings } from "../../lib/gifting-digest";
+import { describeSlackPostError, parseDigestSettingsPatch, readDigestSettings } from "../../lib/gifting-digest";
 import { sendGiftingDigest } from "../../lib/giftingDigestPoller";
 
 const router = Router();
@@ -185,7 +185,7 @@ router.get("/slack/connection", requireAuth, async (req, res): Promise<void> => 
       defaultChannelId: connection.defaultChannelId,
       defaultChannelName: connection.defaultChannelName,
       eventToggles: connection.eventToggles,
-      giftingDigest: (({ enabled, channelId, hour, lastSentAt }) => ({ enabled, channelId, hour, lastSentAt }))(readDigestSettings((connection as { metadata?: unknown }).metadata)),
+      giftingDigest: (({ enabled, channelId, hour, lastSentAt, live, alerts }) => ({ enabled, channelId, hour, lastSentAt, live, alerts }))(readDigestSettings((connection as { metadata?: unknown }).metadata)),
       status: connection.status,
       lastError: connection.lastError,
       createdAt: connection.createdAt,
@@ -233,7 +233,11 @@ router.patch("/slack/settings", requireAuth, async (req, res): Promise<void> => 
     };
 
     const update: Record<string, unknown> = {};
-    if (typeof body.defaultChannelId === "string") update.defaultChannelId = body.defaultChannelId;
+    if (typeof body.defaultChannelId === "string") {
+      const id = body.defaultChannelId.trim();
+      if (id && !/^[CG][A-Z0-9]{6,}$/.test(id)) { res.status(400).json({ error: "That doesn't look like a Slack channel ID (it starts with C, e.g. C0CLLP00TRV)." }); return; }
+      update.defaultChannelId = id;
+    }
     if (typeof body.defaultChannelName === "string") update.defaultChannelName = body.defaultChannelName;
     if (body.eventToggles && typeof body.eventToggles === "object") {
       const current = (connection.eventToggles ?? {}) as SlackEventToggles;
@@ -353,6 +357,9 @@ router.post("/slack/gifting-digest/send", requireAuth, async (req, res): Promise
     res.status(502).json({ error: result === "quiet" ? "Couldn't read the gifting sheet." : "Slack didn't accept the message. Is LP Studio invited to that channel?" });
   } catch (err) {
     logger.error(err, "Error sending gifting digest");
+    // Slack's own refusal (app not in the channel, channel not found...) is the user's to fix: say which.
+    const slackReason = describeSlackPostError(err);
+    if (slackReason) { res.status(502).json({ error: slackReason }); return; }
     res.status(500).json({ error: "Failed to send the summary" });
   }
 });

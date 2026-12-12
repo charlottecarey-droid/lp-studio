@@ -15,6 +15,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
@@ -94,6 +95,7 @@ export default function SlackSettingsPage() {
   const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);
   const [savingChannel, setSavingChannel] = useState(false);
+  const [manualChannelId, setManualChannelId] = useState("");
   const [refreshingChannels, setRefreshingChannels] = useState(false);
   const [testing, setTesting] = useState<string | null>(null);
   const [showDisconnectDialog, setShowDisconnectDialog] = useState(false);
@@ -188,6 +190,32 @@ export default function SlackSettingsPage() {
       if (res.ok) await fetchStatus();
     } catch (error) {
       console.error("Failed to set channel:", error);
+    } finally {
+      setSavingChannel(false);
+    }
+  }
+
+  // Save a channel by its ID. The dropdown only lists channels Slack lets the
+  // app see; a channel shared from another workspace (Slack Connect) often
+  // isn't listed, but the app can still post there once it has been invited.
+  async function handleSaveChannelId() {
+    const id = manualChannelId.trim();
+    if (!id) return;
+    try {
+      setSavingChannel(true);
+      const res = await fetch(`${API_BASE}/sales/slack/settings`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ defaultChannelId: id, defaultChannelName: channels.find((c) => c.id === id)?.name ?? "" }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) { setBanner({ ok: false, message: body?.error || "Couldn't save that channel." }); return; }
+      setManualChannelId("");
+      await fetchStatus();
+      setBanner({ ok: true, message: `Destination channel set to ${id}. Use a Test button below to check LP Studio can post there.` });
+    } catch (error) {
+      console.error("Failed to set channel:", error);
+      setBanner({ ok: false, message: "Couldn't save that channel." });
     } finally {
       setSavingChannel(false);
     }
@@ -360,6 +388,17 @@ export default function SlackSettingsPage() {
                 <p className="text-xs text-muted-foreground">
                   The bot must be invited to private channels before it can post there.
                 </p>
+                <div className="pt-2">
+                  <Label htmlFor="slack-channel-id">Or paste a channel ID</Label>
+                  <div className="mt-1 flex gap-2">
+                    <Input id="slack-channel-id" value={manualChannelId} onChange={(e) => setManualChannelId(e.target.value)} placeholder="C0CLLP00TRV" className="h-9 font-mono" />
+                    <Button size="sm" onClick={handleSaveChannelId} disabled={savingChannel || !manualChannelId.trim()} className="h-9">Save</Button>
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    For a channel the list doesn't show, such as one shared from another workspace (Slack Connect). Find the ID under the channel's name → About, and type <span className="font-mono">/invite @LP Studio</span> in the channel first.
+                    {connection?.defaultChannelId ? <> Current: <span className="font-mono">{connection.defaultChannelId}</span>{connection.defaultChannelName ? ` (#${connection.defaultChannelName})` : ""}.</> : " No destination channel is set yet, so alerts and hubs without their own channel post nowhere."}
+                  </p>
+                </div>
               </div>
             </Card>
 

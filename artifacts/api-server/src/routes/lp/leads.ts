@@ -22,6 +22,9 @@ import { syncLeadToSheets, syncLeadToMarketo } from "./integrations";
 import { lookupSfdcByEmail } from "../../lib/sales/sfdc-lookup";
 import { SF_COLUMNS, sfSheetColumns } from "../../lib/sales/sfdc-match";
 import { syncGiftPagesToSheetSoon } from "../../lib/giftPagesSheet";
+import { notifyGiftClaimed, notifyGiftSheetWriteFailed } from "../../lib/giftingDigestPoller";
+import { field as giftField } from "../../lib/gift-backup";
+import { describeSheetReadError } from "../../lib/gift-sheet-status";
 import { checkGiftClaim } from "./gift-status";
 import { buildGlobalFormCrmFields } from "../../lib/crmFieldSuppression";
 import { resolveRepRecipientForTenant } from "../../lib/sales/rep-directory";
@@ -700,7 +703,8 @@ router.post("/lp/leads", leadSubmitLimiter, async (req, res): Promise<void> => {
       // (looked up by email in the Sales contacts) to the SHEET row only. The
       // submitted email first, else the email the rep entered for this page.
       let sheetFields = payload.fields;
-      if (Array.isArray(page.blocks) && JSON.stringify(page.blocks).includes('"gift-form"')) {
+      const isGiftPage = Array.isArray(page.blocks) && JSON.stringify(page.blocks).includes('"gift-form"');
+      if (isGiftPage) {
         try {
           const pv = (page.pageVariables ?? {}) as Record<string, unknown>;
           const m = (await lookupSfdcByEmail(pageTenantId, (fields as Record<string, unknown>).Email))
@@ -715,11 +719,26 @@ router.post("/lp/leads", leadSubmitLimiter, async (req, res): Promise<void> => {
         pageSlug: payload.pageSlug,
         variantName: payload.variantName,
         fields: sheetFields,
-      }, pageTenantId, sheetsConfig).catch(err =>
-        console.error("Sheets sync error for lead", lead.id, ":", err)
-      );
-      // A gift order flips that page to "redeemed" on the Gifting Landing Pages tab.
-      if (Array.isArray(page.blocks) && JSON.stringify(page.blocks).includes('"gift-form"')) syncGiftPagesToSheetSoon(pageTenantId, req);
+      }, pageTenantId, sheetsConfig).catch(err => {
+        console.error("Sheets sync error for lead", lead.id, ":", err);
+        // A gift claim that didn't reach the sheet: say so in the gifting Slack channel.
+        if (isGiftPage) void notifyGiftSheetWriteFailed(pageTenantId, payload.pageTitle, describeSheetReadError(err, (sheetsConfig as { tabName?: string } | null)?.tabName?.trim() || "Leads"));
+      });
+      if (isGiftPage) {
+        // A gift order flips that page to "redeemed" on the Gifting Landing Pages tab.
+        syncGiftPagesToSheetSoon(pageTenantId, req);
+        // And goes to the gifting Slack channel as it happens (name, gift and rep only).
+        const f = fields as Record<string, unknown>;
+        const pv = (page.pageVariables ?? {}) as Record<string, unknown>;
+        void notifyGiftClaimed(pageTenantId, {
+          gift: giftField(f, "Gift"),
+          recipient: [giftField(f, "First name"), giftField(f, "Last name")].filter(Boolean).join(" "),
+          organization: giftField(f, "DSO / organization", "Organization", "Company", "Practice"),
+          rep: String(pv.rep_name ?? "").trim() || giftField(f, "Rep"),
+          pageTitle: payload.pageTitle,
+          fallback: !!giftField(f, "Fallback"),
+        });
+      }
 
       // SFDC write-back: create Lead in Salesforce from form submission via the
       // tenant's OAuth connection to the shared platform Connected App (with
