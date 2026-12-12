@@ -32,6 +32,11 @@ export interface AbmPhoneShowcaseBlockProps extends AbmStyleProps {
   mediaImageAlt?: string;
   mediaPlayMode?: MediaPlayMode;
   phoneSide?: "left" | "right";
+  /**
+   * Draw the built-in phone around the media (default). Off: the image or clip
+   * is shown on its own, uncropped, so you can use your own picture of a phone.
+   */
+  phoneFrame?: boolean;
   /** Device shell colour. Default near-black. */
   phoneColor?: string;
   anchorId?: string;
@@ -83,29 +88,40 @@ export function BlockAbmPhoneShowcase({ props, brand, onFieldChange }: Props) {
     transition: { duration: 0.7, delay, ease: [0.16, 1, 0.3, 1] as const },
   });
 
+  const media = (fit: "cover" | "contain") => (
+    <BlendMedia
+      videoUrl={props.mediaVideoUrl}
+      imageUrl={props.mediaImageUrl}
+      imageAlt={props.mediaImageAlt}
+      blend="none"
+      edgeFade={false}
+      fit={fit}
+      playMode={props.mediaPlayMode ?? "inview"}
+      palette={{ dark: false, accent: pal.accentDeco, glow: pal.accentDeco }}
+      placeholder="list"
+      className="h-full w-full"
+      style={{ aspectRatio: "auto", height: "100%" }}
+      title={props.mediaImageAlt || "Product walkthrough"}
+      onImageUpdate={onFieldChange ? (v) => onFieldChange({ ...props, mediaImageUrl: v }) : undefined}
+      onAltUpdate={onFieldChange ? (v) => onFieldChange({ ...props, mediaImageAlt: v }) : undefined}
+    />
+  );
+
   return (
     <section id={props.anchorId || undefined} className="abm-phone-showcase relative overflow-hidden" style={{ background: pal.bg, color: pal.text, fontFamily: ABM_BODY }}>
       <style>{ABM_CSS}</style>
       <div className={cn(ABM_CONTAINER, "grid grid-cols-1 items-center gap-12 py-20 lg:grid-cols-12 lg:gap-16 lg:py-28")}>
         <motion.div {...reveal(0.05)} className={cn("lg:col-span-5", phoneLeft ? "" : "lg:order-last")}>
-          <PhoneFrame shellColor={props.phoneColor && /^#[0-9a-f]{6}$/i.test(props.phoneColor) ? props.phoneColor : undefined}>
-            <BlendMedia
-              videoUrl={props.mediaVideoUrl}
-              imageUrl={props.mediaImageUrl}
-              imageAlt={props.mediaImageAlt}
-              blend="none"
-              edgeFade={false}
-              fit="cover"
-              playMode={props.mediaPlayMode ?? "inview"}
-              palette={{ dark: false, accent: pal.accentDeco, glow: pal.accentDeco }}
-              placeholder="list"
-              className="h-full w-full"
-              style={{ aspectRatio: "auto", height: "100%" }}
-              title={props.mediaImageAlt || "Product walkthrough"}
-              onImageUpdate={onFieldChange ? (v) => onFieldChange({ ...props, mediaImageUrl: v }) : undefined}
-              onAltUpdate={onFieldChange ? (v) => onFieldChange({ ...props, mediaImageAlt: v }) : undefined}
-            />
-          </PhoneFrame>
+          {props.phoneFrame === false ? (
+            /* No built-in phone: the image / clip as uploaded, whole and uncropped (your own phone picture). */
+            <div className="abm-media-plain relative mx-auto w-full max-w-[360px]" style={{ aspectRatio: "9 / 19.2" }} data-abm-media-plain>
+              {media("contain")}
+            </div>
+          ) : (
+            <PhoneFrame shellColor={props.phoneColor && /^#[0-9a-f]{6}$/i.test(props.phoneColor) ? props.phoneColor : undefined}>
+              {media("cover")}
+            </PhoneFrame>
+          )}
         </motion.div>
 
         <div className="lg:col-span-7">

@@ -175,6 +175,13 @@ describe("sections — content contracts", () => {
     expect(withClip).toMatch(/<video[^>]*src="\/videos\/app\.mp4"/);
   });
 
+  it("abm-phone-showcase with the phone frame off shows the image on its own, with no device drawn", () => {
+    const html = render(BlockAbmPhoneShowcase as never, { ...defaultsFor("abm-phone-showcase"), phoneFrame: false, mediaImageUrl: "/img/my-phone.png" });
+    expect(html).not.toContain("data-abm-phone");
+    expect(html).toContain("data-abm-media-plain");
+    expect(html).toContain("/img/my-phone.png");
+  });
+
   it("abm-solution-tabs renders every tab chip, the first panel's bullets and the arrow link", () => {
     const d = defaultsFor("abm-solution-tabs");
     const html = render(BlockAbmSolutionTabs as never, d);

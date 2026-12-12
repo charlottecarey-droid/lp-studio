@@ -223,11 +223,19 @@ export function AbmPhoneShowcasePanel({ props, onChange }: P<AbmPhoneShowcaseBlo
         {props.mediaVideoUrl && <PlayModeSelect value={props.mediaPlayMode} onChange={(v) => update({ mediaPlayMode: v })} />}
         <Field label={props.mediaVideoUrl ? "Poster image (shown until the clip plays)" : "Screenshot"}><ImagePicker value={props.mediaImageUrl ?? ""} onChange={(v) => update({ mediaImageUrl: v })} placeholder="Upload or paste image URL" /></Field>
         <Field label="Alt text"><Input value={props.mediaImageAlt ?? ""} onChange={(e) => update({ mediaImageAlt: e.target.value })} className="h-8 text-xs" /></Field>
+        <div className="flex items-center justify-between gap-3">
+          <Label className="text-xs">Phone frame</Label>
+          <Switch checked={props.phoneFrame !== false} onCheckedChange={(v) => update({ phoneFrame: v ? undefined : false })} />
+        </div>
         <div className="grid grid-cols-2 gap-2">
           <SideSelect value={props.phoneSide ?? "left"} onChange={(v) => update({ phoneSide: v })} label="Phone side" a="Left" b="Right" />
-          <ColorField label="Device shell" value={props.phoneColor ?? ""} onChange={(v) => update({ phoneColor: v || undefined })} />
+          {props.phoneFrame !== false && <ColorField label="Device shell" value={props.phoneColor ?? ""} onChange={(v) => update({ phoneColor: v || undefined })} />}
         </div>
-        <p className="text-[10px] text-muted-foreground leading-relaxed">Leave both empty to show a placeholder app screen. Portrait (9:19.5) recordings fill the screen best.</p>
+        <p className="text-[10px] text-muted-foreground leading-relaxed">
+          {props.phoneFrame !== false
+            ? "Leave both empty to show a placeholder app screen. Portrait (9:19.5) recordings fill the screen best."
+            : "Frame off: your image is shown whole, with no phone drawn around it. Upload your own picture of a phone (a PNG with a transparent background blends into the section)."}
+        </p>
       </PanelSection>
       <AbmStyleSection value={props} onChange={(p) => update(p)} />
     </div>
