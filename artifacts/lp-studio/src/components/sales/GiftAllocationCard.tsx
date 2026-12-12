@@ -11,6 +11,8 @@ export interface GiftAllocation {
   configured: boolean;
   /** Why the gifting sheet can't be read; empty when it's fine. */
   sheetProblems?: string[];
+  /** What LP Studio is using in place of the sheet, if anything. */
+  sheetBackup?: string[];
   linksSent: number;
   allocated?: boolean;
   name?: string;
@@ -38,19 +40,25 @@ export function GiftAllocationCard({ version = 0, onTrade }: { version?: number;
     return () => { cancelled = true; };
   }, [version]);
 
-  if (data?.sheetProblems?.length) return <GiftSheetProblems problems={data.sheetProblems} />;
+  if (data?.sheetProblems?.length && !data.sheetBackup?.length) return <GiftSheetProblems problems={data.sheetProblems} />;
   if (!data || !data.configured) return null;
+  const note = <GiftSheetProblems problems={data.sheetProblems} backup={data.sheetBackup} />;
 
   if (!data.allocated) {
     return (
-      <Card className="flex items-center gap-3 p-4 text-sm text-muted-foreground">
-        <Gift className="h-4 w-4 shrink-0" />
-        <span>You ({data.email}) don't have a gift allocation yet. Ask marketing to add you to the gifting sheet.</span>
-      </Card>
+      <div className="space-y-3">
+        {note}
+        <Card className="flex items-center gap-3 p-4 text-sm text-muted-foreground">
+          <Gift className="h-4 w-4 shrink-0" />
+          <span>You ({data.email}) don't have a gift allocation yet. Ask marketing to add you to the gifting sheet.</span>
+        </Card>
+      </div>
     );
   }
 
   return (
+    <div className="space-y-3">
+    {note}
     <Card className="p-4 sm:p-5">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <div className="flex items-center gap-2 text-sm font-semibold">
@@ -92,5 +100,6 @@ export function GiftAllocationCard({ version = 0, onTrade }: { version?: number;
         )}
       </div>
     </Card>
+    </div>
   );
 }

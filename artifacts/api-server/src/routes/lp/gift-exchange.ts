@@ -25,7 +25,7 @@ import { appendRowToTab } from "../../lib/google-sheets";
 import { giftKey, repGiftSummary, type GiftTierKey } from "../../lib/gift-sheet-status";
 import { buildGiftingDigest, runningLowGifts } from "../../lib/gifting-digest";
 import { availableToOffer, balancesWithTransfers, claimCountLeaderboard, claimLeaderboard, dropAllPlan, leaderNames, parsePostInput, planPileFill, parseSendInput, parseThanks, transferForAction, type TierBalance } from "../../lib/gift-exchange";
-import { giftSheetConfig, giftSheetProblems, giftSourceFormId, loadSheet } from "./gift-status";
+import { giftSheetConfig, giftSheetHealth, giftSourceFormId, loadSheet } from "./gift-status";
 
 const router = Router();
 const limiter = rateLimit({ windowMs: 60_000, max: 120, standardHeaders: true, legacyHeaders: false });
@@ -139,8 +139,8 @@ router.get("/lp/gifts/my-allocation", limiter, async (req, res): Promise<void> =
     const notes = thanks.filter((t) => { const k = `${t.toEmail}|${t.thanks}`; if (seen.has(k)) return false; seen.add(k); return true; })
       .slice(0, 3)
       .map((t) => ({ from: nameFor(sheet?.allocations, t.toEmail.toLowerCase()), message: t.thanks, at: t.thankedAt }));
-    const sheetProblems = await giftSheetProblems(me.tenantId);
-    res.json({ email, configured, sheetProblems, linksSent: n, allocated: summary.allocated, name: summary.name, tiers: balances, thanks: notes });
+    const health = await giftSheetHealth(me.tenantId);
+    res.json({ email, configured, sheetProblems: health.problems, sheetBackup: health.backup, linksSent: n, allocated: summary.allocated, name: summary.name, tiers: balances, thanks: notes });
   } catch (err) {
     console.error("gift-exchange: allocation failed:", err);
     res.status(500).json({ error: "Couldn't load the gift allocation." });
@@ -239,10 +239,8 @@ router.get("/lp/gifts/exchange", limiter, async (req, res): Promise<void> => {
       .filter((r) => r.email !== me.email)
       .map((r) => ({ email: r.email, name: r.name }))
       .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email));
-    const sheetProblems = await giftSheetProblems(me.tenantId);
     res.json({
       me: me.email,
-      sheetProblems,
       balances,
       reps,
       toThank: [...byGiver.values()],

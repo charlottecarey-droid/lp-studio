@@ -11,8 +11,10 @@
 // hiccup never blocks someone from claiming a gift.
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
-import { and, eq } from "drizzle-orm";
-import { db, lpFormsTable, lpPagesTable } from "@workspace/db";
+import { and, eq, sql } from "drizzle-orm";
+import { db, lpFormsTable, lpLeadsTable, lpPagesTable } from "@workspace/db";
+import { isDandyTenant } from "../../lib/planFeatures";
+import { withBackup, type SavedClaim } from "../../lib/gift-backup";
 import { getRequestHost } from "../../lib/requestHost";
 import { findTenantByHost } from "../../lib/tenantHosts";
 import { getIntegration } from "../../lib/lpIntegrationsStore";
@@ -27,7 +29,7 @@ const ALLOCATIONS_TAB = "Allocations";
 const GIFT_SOURCE_BY_TIER: Record<GiftTierKey, string> = { premium: "holiday-gifts-premium", mid: "holiday-gifts-mid", swag: "holiday-gifts-swag" };
 const GIFT_SOURCE_SLUGS = Object.values(GIFT_SOURCE_BY_TIER);
 const TTL_MS = 60_000;
-type CacheEntry = { at: number; data: GiftSheetData | null; problems: string[] };
+type CacheEntry = { at: number; data: GiftSheetData | null; problems: string[]; backup: string[] };
 const cache = new Map<string, CacheEntry>();
 
 async function tenantFor(req: Parameters<typeof getRequestHost>[0]): Promise<number | null> {
@@ -71,7 +73,9 @@ async function loadSheetWithProblems(tenantId: number, formId: number, fresh = f
   if (!fresh && hit && Date.now() - hit.at < TTL_MS) return hit;
   let data: GiftSheetData | null = null;
   let problems: string[] = [];
+  let backup: string[] = [];
   let ordersTab = "Leads";
+  let ordersOk = false;
   try {
     const got = await giftSheetConfigOrProblem(tenantId, formId);
     if ("problem" in got) {
@@ -85,6 +89,7 @@ async function loadSheetWithProblems(tenantId: number, formId: number, fresh = f
         readTabValues(cfg, ALLOCATIONS_TAB).catch(() => [] as string[][]),
       ]);
       const { claimed, orders } = parseOrdersTab(ordersValues);
+      ordersOk = (ordersValues[0] ?? []).some((h) => /^gift$/i.test(String(h).trim()));
       data = {
         stock: parseInventoryTab(inventoryValues), claimed, orders,
         tiers: parseInventoryTiers(inventoryValues), allocations: parseAllocationsTab(allocationValues),
@@ -95,21 +100,51 @@ async function loadSheetWithProblems(tenantId: number, formId: number, fresh = f
     console.error("gift-status: sheet read failed:", err);
     problems = [describeSheetReadError(err, ordersTab)];
   }
-  const entry: CacheEntry = { at: Date.now(), data, problems };
+  // Dandy's holiday gifting: whatever the sheet can't give comes from LP Studio's
+  // saved claims and the original allocation / inventory lists (lib/gift-backup.ts).
+  if (problems.length) {
+    try {
+      if (await isDandyTenant(tenantId)) {
+        const saved = !data || !ordersOk ? await savedGiftClaims(tenantId, formId) : null;
+        const out = withBackup(data, ordersOk, saved);
+        data = out.data;
+        backup = out.used;
+      }
+    } catch (err) {
+      console.error("gift-status: backup failed:", err);
+    }
+  }
+  const entry: CacheEntry = { at: Date.now(), data, problems, backup };
   cache.set(key, entry);
   return entry;
 }
 
+/** Every claim LP Studio saved on gift pages that use this gift form (with the page's slug and rep). */
+async function savedGiftClaims(tenantId: number, formId: number): Promise<SavedClaim[]> {
+  const rows = await db
+    .select({ slug: lpPagesTable.slug, createdAt: lpLeadsTable.createdAt, fields: lpLeadsTable.fields, pageRepEmail: sql<string | null>`${lpPagesTable.pageVariables}->>'rep_email'` })
+    .from(lpLeadsTable)
+    .innerJoin(lpPagesTable, eq(lpPagesTable.id, lpLeadsTable.pageId))
+    .where(and(
+      eq(lpLeadsTable.tenantId, tenantId),
+      eq(lpPagesTable.tenantId, tenantId),
+      eq(lpPagesTable.isTemplate, false),
+      sql`exists (select 1 from jsonb_array_elements(case when jsonb_typeof(${lpPagesTable.blocks}) = 'array' then ${lpPagesTable.blocks} else '[]'::jsonb end) b where b->>'type' = 'gift-form' and b->'props'->>'formId' = ${String(formId)})`,
+    ));
+  return rows.map((r) => ({ slug: r.slug, createdAt: r.createdAt, fields: (r.fields ?? {}) as Record<string, unknown>, pageRepEmail: r.pageRepEmail }));
+}
+
 /**
- * Why the gifting sheet isn't feeding the Sales Console (allocations, claimed
- * gifts, leaderboards), or [] when it's fine. Also [] for a tenant that never
- * set up holiday gifting (none of the wizard's source pages exist).
+ * Why the gifting sheet isn't feeding the Sales Console, or [] when it's fine,
+ * plus what LP Studio is using from its backup meanwhile. Both empty for a
+ * tenant that never set up holiday gifting (none of the source pages exist).
  */
-export async function giftSheetProblems(tenantId: number): Promise<string[]> {
+export async function giftSheetHealth(tenantId: number): Promise<{ problems: string[]; backup: string[] }> {
   const src = await giftSource(tenantId);
-  if (!src.pagesFound) return [];
-  if (!src.formId) return [`The holiday gift source pages (${GIFT_SOURCE_SLUGS.join(", ")}) have no gift form with a form selected, so LP Studio doesn't know which sheet to read.`];
-  return (await loadSheetWithProblems(tenantId, src.formId)).problems;
+  if (!src.pagesFound) return { problems: [], backup: [] };
+  if (!src.formId) return { problems: [`The holiday gift source pages (${GIFT_SOURCE_SLUGS.join(", ")}) have no gift form with a form selected, so LP Studio doesn't know which sheet to read.`], backup: [] };
+  const e = await loadSheetWithProblems(tenantId, src.formId);
+  return { problems: e.problems, backup: e.backup };
 }
 
 function formIdOf(raw: unknown): number | null {
