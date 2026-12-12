@@ -13,6 +13,7 @@ import { ComposeButtons, useEmailPreviewCopy, useMailClient, useOutreachTemplate
 import { GiftSendDialog } from "@/components/sales/GiftSendDialog";
 import { useGoogleMail } from "@/lib/google-mail";
 import { GiftSendHelp } from "@/components/sales/GiftSendHelp";
+import { GiftClaimsExport } from "@/components/sales/GiftClaimsExport";
 import { buildEmailPreviewHtml } from "@/lib/email-preview";
 
 interface GiftPageRow {
@@ -147,6 +148,7 @@ export function GiftPagesTab() {
           <label className="flex items-center gap-2 text-sm text-muted-foreground">
             <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} /> Only mine
           </label>
+          <GiftClaimsExport />
           <Button size="sm" variant="outline" className="gap-1.5" disabled={visible.length === 0 || exporting !== null} title={outreachFields ? "Download the pages shown here as a CSV, with the Outreach preview columns" : "Download the pages shown here, with their links and details, as a CSV"} onClick={() => void exportCsv()}>
             {exporting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
             {exporting ? `Preparing previews ${exporting.done} of ${exporting.total}` : outreachFields ? "Export CSV for Outreach" : "Export CSV"}

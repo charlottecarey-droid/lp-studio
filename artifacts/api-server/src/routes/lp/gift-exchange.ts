@@ -6,6 +6,7 @@
 //   POST   /lp/gifts/exchange/drop-all         → put every free gift up for grabs
 //   DELETE /lp/gifts/exchange/posts/:id        → poster cancels their own post
 //   POST   /lp/gifts/exchange/send             → { toEmail, tier, qty, note }: give gifts straight to one rep
+//   GET    /lp/gifts/claims/export?since=   → CSV of every gift claim (forms_leads permission)
 //   POST   /lp/gifts/exchange/thanks           → { giverEmail, message }: thank a rep for gifts they gave you
 // Signed-in tenant users only; the acting rep is always the signed-in user.
 // Allocation + recipient claims come from the gifting sheet (gift-status.ts);
@@ -15,7 +16,11 @@
 import { Router, type Request, type Response } from "express";
 import rateLimit from "express-rate-limit";
 import { and, asc, desc, eq, gte, isNotNull, isNull, sql } from "drizzle-orm";
-import { db, lpGiftPostsTable, lpGiftTransfersTable, lpPagesTable } from "@workspace/db";
+import { db, lpGiftPostsTable, lpGiftTransfersTable, lpLeadsTable, lpPagesTable, lpVariantsTable } from "@workspace/db";
+import { requirePermission } from "../../middleware/requireAuth";
+import { giftClaimsCsv } from "../../lib/giftClaimsCsv";
+import { lookupSfdcByEmails } from "../../lib/sales/sfdc-lookup";
+import { normEmail, sfSheetColumns } from "../../lib/sales/sfdc-match";
 import { appendRowToTab } from "../../lib/google-sheets";
 import { giftKey, repGiftSummary, type GiftTierKey } from "../../lib/gift-sheet-status";
 import { buildGiftingDigest, runningLowGifts } from "../../lib/gifting-digest";
@@ -118,6 +123,62 @@ router.get("/lp/gifts/my-allocation", limiter, async (req, res): Promise<void> =
   } catch (err) {
     console.error("gift-exchange: allocation failed:", err);
     res.status(500).json({ error: "Couldn't load the gift allocation." });
+  }
+});
+
+/**
+ * Every gift claim stored in LP Studio, as a CSV shaped like the gifting
+ * sheet's orders tab: the backup when the sheet is wrong or was disconnected.
+ * Claims carry recipients' addresses, so it needs the Forms & Leads permission.
+ * `since` (a date) limits it to claims from then on, to fill a gap.
+ */
+router.get("/lp/gifts/claims/export", limiter, requirePermission("forms_leads"), async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  const me = signedIn(req, res);
+  if (!me) return;
+  const sinceRaw = typeof req.query.since === "string" ? req.query.since.trim() : "";
+  const since = sinceRaw ? new Date(sinceRaw) : null;
+  if (since && Number.isNaN(since.getTime())) { res.status(400).json({ error: "since must be a date, like 2026-12-01" }); return; }
+  try {
+    const rows = await db
+      .select({
+        leadId: lpLeadsTable.id, createdAt: lpLeadsTable.createdAt, fields: lpLeadsTable.fields,
+        pageTitle: lpPagesTable.title, pageSlug: lpPagesTable.slug, pageVariables: lpPagesTable.pageVariables, variantName: lpVariantsTable.name,
+      })
+      .from(lpLeadsTable)
+      .innerJoin(lpPagesTable, eq(lpPagesTable.id, lpLeadsTable.pageId))
+      .leftJoin(lpVariantsTable, eq(lpVariantsTable.id, lpLeadsTable.variantId))
+      .where(and(
+        eq(lpLeadsTable.tenantId, me.tenantId),
+        eq(lpPagesTable.tenantId, me.tenantId),
+        eq(lpPagesTable.isTemplate, false),
+        sql`${lpPagesTable.blocks}::text like '%"gift-form"%'`,
+        ...(since ? [gte(lpLeadsTable.createdAt, since)] : []),
+      ))
+      .orderBy(asc(lpLeadsTable.createdAt))
+      .limit(50_000);
+    // Salesforce IDs as the sheet writes them: the submitted email, else the page's recipient email.
+    const emailOf = (r: typeof rows[number]) =>
+      normEmail((r.fields as Record<string, unknown> | null)?.Email) || normEmail((r.pageVariables as Record<string, unknown> | null)?.email);
+    const sf = await lookupSfdcByEmails(me.tenantId, rows.map(emailOf)).catch((err) => {
+      console.error("gift-exchange: claims export salesforce lookup failed:", err);
+      return new Map();
+    });
+    const csv = giftClaimsCsv(rows.map((r) => {
+      const email = emailOf(r);
+      return {
+        leadId: r.leadId, submittedAt: r.createdAt, pageTitle: r.pageTitle ?? "", pageSlug: r.pageSlug ?? "", variantName: r.variantName ?? "",
+        fields: (r.fields ?? {}) as Record<string, unknown>,
+        sf: sfSheetColumns(email ? sf.get(email) ?? null : null),
+      };
+    }));
+    const day = new Date().toISOString().slice(0, 10);
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="gift-claims-${day}.csv"`);
+    res.send(csv);
+  } catch (err) {
+    console.error("gift-exchange: claims export failed:", err);
+    res.status(500).json({ error: "Couldn't export gift claims." });
   }
 });
 

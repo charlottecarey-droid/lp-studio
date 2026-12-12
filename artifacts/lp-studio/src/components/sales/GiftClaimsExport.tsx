@@ -1,0 +1,59 @@
+import { useState } from "react";
+import { Download, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useAuth } from "@/context/AuthContext";
+
+/**
+ * "Export all gift claims" on My gift pages: every gift claim LP Studio has
+ * stored (all reps, all gift pages) as a CSV laid out like the gifting
+ * sheet's orders tab, to restore or fill in the sheet. Only for people with
+ * the Forms & Leads permission, since claims include recipients' addresses.
+ */
+export function GiftClaimsExport() {
+  const { hasPerm } = useAuth();
+  const [since, setSince] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!hasPerm("forms_leads")) return null;
+
+  const download = async () => {
+    setBusy(true); setError(null);
+    try {
+      const r = await fetch(`/api/lp/gifts/claims/export${since ? `?since=${encodeURIComponent(since)}` : ""}`);
+      if (!r.ok) { setError(((await r.json().catch(() => null)) as { error?: string } | null)?.error || "Couldn't export gift claims."); return; }
+      const name = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") ?? "")?.[1] ?? "gift-claims.csv";
+      const url = URL.createObjectURL(await r.blob());
+      const a = Object.assign(document.createElement("a"), { href: url, download: name });
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setError("Couldn't export gift claims.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button size="sm" variant="outline" className="gap-1.5"><Download className="h-3.5 w-3.5" />All gift claims</Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-80 space-y-3 text-sm">
+        <div>
+          <div className="font-medium">Export all gift claims</div>
+          <p className="mt-1 text-xs text-muted-foreground">Every claim LP Studio has saved, from every rep's gift pages, as a CSV with the same columns as the gifting sheet's claims tab. Ship and delivered dates live only on the sheet, so they aren't included.</p>
+        </div>
+        <label className="block space-y-1">
+          <span className="text-xs text-muted-foreground">Only claims from this date on (optional)</span>
+          <Input type="date" value={since} onChange={(e) => setSince(e.target.value)} className="h-8 text-xs" />
+        </label>
+        {error && <p className="text-xs text-red-700">{error}</p>}
+        <Button size="sm" className="w-full gap-1.5" disabled={busy} onClick={() => void download()}>
+          {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}Download CSV
+        </Button>
+      </PopoverContent>
+    </Popover>
+  );
+}
