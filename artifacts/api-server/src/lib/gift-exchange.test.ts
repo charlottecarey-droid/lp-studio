@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { availableToOffer, balancesWithTransfers, claimCountLeaderboard, claimLeaderboard, dropAllPlan, parsePostInput, planPileFill, parseSendInput, parseThanks, transferForAction } from "./gift-exchange";
+import { availableToOffer, balancesWithTransfers, claimCountLeaderboard, claimLeaderboard, leaderNames, dropAllPlan, parsePostInput, planPileFill, parseSendInput, parseThanks, transferForAction } from "./gift-exchange";
 
 const summary = {
   tiers: [
@@ -84,5 +84,24 @@ describe("gift exchange", () => {
   it("plans dropping everything free", () => {
     const b = balancesWithTransfers(summary, [], "a@x.com");
     expect(dropAllPlan(b, [{ repEmail: "a@x.com", tier: "premium", remaining: 3 }], "a@x.com")).toEqual([{ tier: "premium", qty: 5 }, { tier: "mid", qty: 6 }]);
+  });
+});
+
+describe("leaderNames", () => {
+  it("prefers the Allocations tab, then the pages' rep name", () => {
+    const names = leaderNames(new Map([["a@x.com", "Ann P"], ["b@x.com", "Bo"], ["c@x.com", " "]]), new Map([["a@x.com", { name: "Ann Sheet" }]]));
+    expect(names.get("a@x.com")?.name).toBe("Ann Sheet");
+    expect(names.get("b@x.com")?.name).toBe("Bo");
+    expect(names.has("c@x.com")).toBe(false);
+  });
+  it("works with no sheet", () => {
+    expect(leaderNames(new Map([["b@x.com", "Bo"]]), undefined).get("b@x.com")?.name).toBe("Bo");
+  });
+  it("feeds the boards from LP Studio claims", () => {
+    const pages = new Map([["a@x.com", 5], ["b@x.com", 2]]);
+    const claims = [{ repEmail: "a@x.com" }, { repEmail: "a@x.com" }, { repEmail: "b@x.com" }];
+    const names = leaderNames(new Map([["a@x.com", "Ann"]]), undefined);
+    expect(claimCountLeaderboard(pages, claims, names).map((r) => [r.name, r.claimed])).toEqual([["Ann", 2], ["b@x.com", 1]]);
+    expect(claimLeaderboard(pages, claims, names).map((r) => [r.name, r.rate])).toEqual([["Ann", 0.4]]);
   });
 });

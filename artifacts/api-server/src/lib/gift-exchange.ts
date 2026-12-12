@@ -102,7 +102,7 @@ export interface LeaderRow { email: string; name: string; pagesSent: number; cla
 export function claimLeaderboard(
   pagesByRep: Map<string, number>,
   orders: Pick<GiftOrderRow, "repEmail">[],
-  allocations: Map<string, RepAllocation> | undefined,
+  allocations: Map<string, Pick<RepAllocation, "name">> | undefined,
   minPages = 5,
 ): LeaderRow[] {
   const claims = new Map<string, number>();
@@ -124,7 +124,7 @@ export function claimLeaderboard(
 export function claimCountLeaderboard(
   pagesByRep: Map<string, number>,
   orders: Pick<GiftOrderRow, "repEmail">[],
-  allocations: Map<string, RepAllocation> | undefined,
+  allocations: Map<string, Pick<RepAllocation, "name">> | undefined,
 ): LeaderRow[] {
   const claims = new Map<string, number>();
   for (const o of orders) if (o.repEmail) claims.set(o.repEmail, (claims.get(o.repEmail) ?? 0) + 1);
@@ -167,4 +167,15 @@ export function planPileFill(offers: PileOffer[], requester: string, qty: number
 /** Everything a rep can drop in the pile at once: per tier, what's free (left minus open offers). */
 export function dropAllPlan(balances: TierBalance[], openOffers: OpenOfferLike[], email: string): Array<{ tier: GiftTierKey; qty: number }> {
   return GIFT_TIER_KEYS.map((tier) => ({ tier, qty: Math.min(50, availableToOffer(balances, openOffers, email, tier)) })).filter((t) => t.qty > 0);
+}
+
+/**
+ * Rep names for the leaderboards: the gifting sheet's Allocations tab when it
+ * loaded, else the rep name on their gift pages, else (later) the email.
+ */
+export function leaderNames(pageNames: Map<string, string>, allocations: Map<string, Pick<RepAllocation, "name">> | undefined): Map<string, { name: string }> {
+  const out = new Map<string, { name: string }>();
+  for (const [email, name] of pageNames) if (name.trim()) out.set(email, { name: name.trim() });
+  for (const [email, a] of allocations ?? []) if (a.name?.trim()) out.set(email, { name: a.name.trim() });
+  return out;
 }

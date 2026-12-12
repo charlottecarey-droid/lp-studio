@@ -13,7 +13,7 @@ interface Balance { tier: TierId; left: number }
 interface ToThank { giverEmail: string; giverName: string; gifts: Partial<Record<TierId, number>> }
 interface LeaderRow { name: string; pagesSent: number; claimed: number; rate: number; me: boolean }
 interface Leaderboard { top: LeaderRow[]; myRank: number | null; mine: LeaderRow | null; ranked: number; minPages: number }
-interface ExchangeData { me: string; sheetProblems?: string[]; balances: Balance[]; posts: Post[]; reps?: Array<{ email: string; name: string }>; toThank?: ToThank[]; leaderboard?: Leaderboard; mostClaimed?: Leaderboard }
+interface ExchangeData { me: string; balances: Balance[]; posts: Post[]; reps?: Array<{ email: string; name: string }>; toThank?: ToThank[]; leaderboard?: Leaderboard; mostClaimed?: Leaderboard }
 type FormKind = Kind | "give";
 
 const LABELS: Record<TierId, string> = { premium: "Premium", mid: "Mid-value", swag: "Swag" };
@@ -214,7 +214,6 @@ export function GiftExchangeSection({ onChange }: { onChange?: () => void }) {
     </Card>
     {(data.leaderboard || data.mostClaimed) && (
       <div className="grid gap-4 md:grid-cols-2">
-        {!!data.sheetProblems?.length && <p className="text-xs text-red-700 md:col-span-2">Leaderboards are paused: the gifting sheet isn't connected (see the note above).</p>}
         {data.mostClaimed && <ClaimLeaderboard board={data.mostClaimed} mode="count" />}
         {data.leaderboard && <ClaimLeaderboard board={data.leaderboard} mode="rate" />}
       </div>

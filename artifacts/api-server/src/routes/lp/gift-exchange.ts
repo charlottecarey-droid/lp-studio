@@ -24,7 +24,7 @@ import { normEmail, sfSheetColumns } from "../../lib/sales/sfdc-match";
 import { appendRowToTab } from "../../lib/google-sheets";
 import { giftKey, repGiftSummary, type GiftTierKey } from "../../lib/gift-sheet-status";
 import { buildGiftingDigest, runningLowGifts } from "../../lib/gifting-digest";
-import { availableToOffer, balancesWithTransfers, claimCountLeaderboard, claimLeaderboard, dropAllPlan, parsePostInput, planPileFill, parseSendInput, parseThanks, transferForAction, type TierBalance } from "../../lib/gift-exchange";
+import { availableToOffer, balancesWithTransfers, claimCountLeaderboard, claimLeaderboard, dropAllPlan, leaderNames, parsePostInput, planPileFill, parseSendInput, parseThanks, transferForAction, type TierBalance } from "../../lib/gift-exchange";
 import { giftSheetConfig, giftSheetProblems, giftSourceFormId, loadSheet } from "./gift-status";
 
 const router = Router();
@@ -77,13 +77,34 @@ function giftPageFilter(tenantId: number, formId: number | null) {
   );
 }
 
-async function pagesByRep(tenantId: number, formId: number | null): Promise<Map<string, number>> {
+/**
+ * Leaderboard inputs from LP Studio's own data, so the boards work whether or
+ * not the gifting sheet can be read. Per rep (the page's rep_email): gift
+ * pages sent, recipients who claimed (gift pages with at least one claim
+ * saved), and the rep name on their pages. Claims are returned as one
+ * { repEmail } per claimed page, the shape the leaderboard functions take.
+ */
+async function giftActivityByRep(tenantId: number, formId: number | null): Promise<{ pages: Map<string, number>; claims: Array<{ repEmail: string }>; names: Map<string, string> }> {
+  const repEmail = sql<string>`lower(trim(${lpPagesTable.pageVariables}->>'rep_email'))`;
   const rows = await db
-    .select({ email: sql<string>`lower(${lpPagesTable.pageVariables}->>'rep_email')`, n: sql<number>`count(*)::int` })
+    .select({
+      email: repEmail,
+      pages: sql<number>`count(*)::int`,
+      claimed: sql<number>`count(*) filter (where exists (select 1 from ${lpLeadsTable} l where l.page_id = ${lpPagesTable.id} and l.tenant_id = ${tenantId}))::int`,
+      name: sql<string | null>`max(${lpPagesTable.pageVariables}->>'rep_name')`,
+    })
     .from(lpPagesTable)
-    .where(and(giftPageFilter(tenantId, formId), sql`coalesce(${lpPagesTable.pageVariables}->>'rep_email', '') <> ''`))
-    .groupBy(sql`1`);
-  return new Map(rows.map((r) => [r.email, r.n]));
+    .where(and(giftPageFilter(tenantId, formId), sql`coalesce(trim(${lpPagesTable.pageVariables}->>'rep_email'), '') <> ''`))
+    .groupBy(repEmail);
+  const pages = new Map<string, number>();
+  const names = new Map<string, string>();
+  const claims: Array<{ repEmail: string }> = [];
+  for (const r of rows) {
+    pages.set(r.email, r.pages);
+    if (r.name) names.set(r.email, r.name);
+    for (let i = 0; i < r.claimed; i++) claims.push({ repEmail: r.email });
+  }
+  return { pages, claims, names };
 }
 
 function nameFor(allocations: Map<string, { name: string }> | undefined, email: string): string {
@@ -207,10 +228,12 @@ router.get("/lp/gifts/exchange", limiter, async (req, res): Promise<void> => {
       row.gifts[t.tier] = (row.gifts[t.tier] ?? 0) + t.qty;
       byGiver.set(g, row);
     }
-    const pages = await pagesByRep(me.tenantId, formId);
-    const board = claimLeaderboard(pages, sheet?.orders ?? [], sheet?.allocations);
+    // Leaderboards come from LP Studio's own pages and claims, not the sheet, so they keep working when it can't be read.
+    const activity = await giftActivityByRep(me.tenantId, formId);
+    const names = leaderNames(activity.names, sheet?.allocations);
+    const board = claimLeaderboard(activity.pages, activity.claims, names);
     const myRank = board.findIndex((r) => r.email === me.email);
-    const countBoard = claimCountLeaderboard(pages, sheet?.orders ?? [], sheet?.allocations);
+    const countBoard = claimCountLeaderboard(activity.pages, activity.claims, names);
     const myCountRank = countBoard.findIndex((r) => r.email === me.email);
     const reps = [...(sheet?.allocations?.values() ?? [])]
       .filter((r) => r.email !== me.email)
@@ -472,7 +495,8 @@ export async function giftingDigestFor(tenantId: number, opts: { now: Date; sinc
     .where(and(eq(lpGiftPostsTable.tenantId, tenantId), eq(lpGiftPostsTable.status, "open")))
     .orderBy(asc(lpGiftPostsTable.createdAt));
   const asRow = (p: typeof open[number]) => ({ name: p.repName || nameFor(sheet.allocations, p.repEmail.toLowerCase()), tier: p.tier as GiftTierKey, remaining: p.remaining });
-  const pageCounts = await pagesByRep(tenantId, formId);
+  const activity = await giftActivityByRep(tenantId, formId);
+  const leaderNamesMap = leaderNames(activity.names, sheet.allocations);
   return buildGiftingDigest({
     now: opts.now,
     claimedInWindow,
@@ -481,8 +505,8 @@ export async function giftingDigestFor(tenantId: number, opts: { now: Date; sinc
     totals,
     offers: open.filter((p) => p.kind === "offer").map(asRow),
     requests: open.filter((p) => p.kind === "request").map(asRow),
-    mostClaimed: claimCountLeaderboard(pageCounts, sheet.orders, sheet.allocations).slice(0, 3).map((r) => ({ name: r.name, claimed: r.claimed })),
-    bestRate: claimLeaderboard(pageCounts, sheet.orders, sheet.allocations).slice(0, 3).map((r) => ({ name: r.name, rate: r.rate })),
+    mostClaimed: claimCountLeaderboard(activity.pages, activity.claims, leaderNamesMap).slice(0, 3).map((r) => ({ name: r.name, claimed: r.claimed })),
+    bestRate: claimLeaderboard(activity.pages, activity.claims, leaderNamesMap).slice(0, 3).map((r) => ({ name: r.name, rate: r.rate })),
     runningLow: runningLowGifts(gifts).map((g) => ({ ...g, name: display.get(g.name) ?? g.name })),
     appUrl: GIFTING_URL,
   }, { force: opts.force });
