@@ -49,8 +49,8 @@ export async function sendPageEmail(input: PageEmailInput): Promise<string | nul
   }
 }
 
-/** Send a drafted email to a contact (their address on file) from the member's Gmail. Resolves to an error message, or null when it went out. */
-export async function sendDraftEmail(input: { contactId: number; subject: string; body: string }): Promise<string | null> {
+/** Send a drafted email to a contact (their address on file) from the member's Gmail, as rich text; with a hotlink, the page link line becomes the picture + link card. Resolves to an error message, or null when it went out. */
+export async function sendDraftEmail(input: { contactId: number; subject: string; body: string; hotlinkId?: number | null; imageUrl?: string; linkLabel?: string }): Promise<string | null> {
   try {
     const r = await fetch("/api/lp/google/send-draft-email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
     if (r.ok) return null;

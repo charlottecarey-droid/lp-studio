@@ -1356,6 +1356,19 @@ router.get("/campaigns/:id/sends", async (req, res): Promise<void> => {
 
 // ─── Email tracking endpoints ───────────────────────────────
 
+/**
+ * Whose signal an open/click is. Campaign sends carry the tenant on the
+ * campaign; one-off sends (a drafted email sent from Gmail) have no campaign,
+ * so the tenant and account come from the contact. Without this their opens
+ * and clicks were filed under tenant 0 and never showed up anywhere.
+ */
+async function sendOwner(contactId: number, campaignTenantId: number | null): Promise<{ tenantId: number; accountId: number | null }> {
+  const [c] = await db.select({ tenantId: salesContactsTable.tenantId, accountId: salesContactsTable.accountId })
+    .from(salesContactsTable).where(eq(salesContactsTable.id, contactId)).limit(1);
+  // Campaign signals keep their existing shape (no account); only one-off sends gain it.
+  return { tenantId: campaignTenantId ?? c?.tenantId ?? 0, accountId: campaignTenantId == null ? c?.accountId ?? null : null };
+}
+
 router.get("/track/open", async (req, res): Promise<void> => {
   const id = req.query.id as string;
   if (id) {
@@ -1374,8 +1387,10 @@ router.get("/track/open", async (req, res): Promise<void> => {
           .set({ status: "opened", openedAt: new Date() })
           .where(eq(salesEmailSendsTable.id, Number(id)));
 
+        const owner = await sendOwner(send.contactId, tenantId);
         const [sig2] = await db.insert(salesSignalsTable).values({
-          tenantId: tenantId ?? 0, // fallback to 0 if no campaign
+          tenantId: owner.tenantId,
+          accountId: owner.accountId,
           contactId: send.contactId,
           hotlinkId: send.hotlinkId,
           type: "email_open",
@@ -1411,8 +1426,10 @@ router.get("/track/click", async (req, res): Promise<void> => {
           .set({ status: "clicked", clickedAt: new Date() })
           .where(eq(salesEmailSendsTable.id, Number(sendId)));
 
+        const owner = await sendOwner(send.contactId, tenantId);
         const [sig3] = await db.insert(salesSignalsTable).values({
-          tenantId: tenantId ?? 0, // fallback to 0 if no campaign
+          tenantId: owner.tenantId,
+          accountId: owner.accountId,
           contactId: send.contactId,
           hotlinkId: send.hotlinkId,
           type: "email_click",

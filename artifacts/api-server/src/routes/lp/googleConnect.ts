@@ -16,8 +16,11 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db, lpGoogleConnectionsTable, lpPagesTable, lpRoomSettingsTable, salesContactsTable, salesEmailSendsTable, salesHotlinksTable, salesSignalsTable } from "@workspace/db";
 import { broadcastSignal } from "../sales/signals";
+import { applyEmailTracking } from "../sales/campaigns";
+import { getTenantOutboundOrigin } from "../../lib/tenantHosts";
+import { visiblePagesWhere } from "../../lib/pagePrivacy";
 import { sfdcService } from "../../lib/sfdc-service";
-import { buildPageEmailMime, buildTextEmailMime, canSendMail, isEmailAddress, isWebUrl, sendGmail } from "../../lib/gmailSend";
+import { buildDraftEmailHtml, buildDraftEmailMime, buildDraftEmailText, buildPageEmailMime, canSendMail, type DraftEmailCard, isEmailAddress, isWebUrl, sendGmail } from "../../lib/gmailSend";
 import { getTenantId } from "../../middleware/requireAuth";
 import { encryptCredential } from "../../lib/encryption";
 import { getRequestHost } from "../../lib/requestHost";
@@ -233,13 +236,45 @@ router.post("/lp/google/send-draft-email", async (req: Request, res: Response): 
       res.status(400).json({ error: "This contact has no valid email address." });
       return;
     }
+    // Optional page link: one of THIS contact's own active hotlinks, on a published page the member may see.
+    const hotlinkId = req.body?.hotlinkId == null ? null : Number(req.body.hotlinkId);
+    const imageUrl = text(req.body?.imageUrl, 2000).trim();
+    if (hotlinkId !== null && !Number.isInteger(hotlinkId) || (imageUrl && !isWebUrl(imageUrl))) {
+      res.status(400).json({ error: "That page link or picture isn't valid." });
+      return;
+    }
+    const host = await getTenantOutboundOrigin(tenantId, req);
+    let card: DraftEmailCard | null = null;
+    let pageId: number | null = null;
+    if (hotlinkId !== null) {
+      const [hl] = await db.select({ token: salesHotlinksTable.token, pageId: salesHotlinksTable.pageId, status: lpPagesTable.status })
+        .from(salesHotlinksTable)
+        .innerJoin(lpPagesTable, eq(salesHotlinksTable.pageId, lpPagesTable.id))
+        .where(and(eq(salesHotlinksTable.id, hotlinkId), eq(salesHotlinksTable.tenantId, tenantId), eq(salesHotlinksTable.contactId, contact.id), eq(salesHotlinksTable.isActive, true), eq(lpPagesTable.tenantId, tenantId), visiblePagesWhere(req.authUser)))
+        .limit(1);
+      if (!hl) {
+        res.status(404).json({ error: "That page link no longer exists for this contact. Pick another page or remove the link." });
+        return;
+      }
+      // Never email a link that shows "not found".
+      if (hl.status !== "published") {
+        res.status(409).json({ error: "Publish this page before sending it." });
+        return;
+      }
+      pageId = hl.pageId;
+      card = { pageUrl: `${host}/p/${hl.token}`, imageUrl, linkLabel: text(req.body?.linkLabel, 120) };
+    }
     const [conn] = await db.select().from(lpGoogleConnectionsTable).where(mine(tenantId, userId)).limit(1);
     if (!canSendMail(conn)) {
       res.status(409).json({ error: "Connect Google with sending turned on in Settings first.", reconnect: true });
       return;
     }
-    const sent = await sendGmail(conn!.id, buildTextEmailMime({ to, subject, body }));
+    // The send row comes first: its id is what the open pixel and click links report back on.
+    const [row] = await db.insert(salesEmailSendsTable).values({ contactId: contact.id, hotlinkId, email: to, status: "sent", sentAt: new Date(), metadata: { via: "gmail", draft: true, pageId, sentBy: conn!.googleEmail } }).returning({ id: salesEmailSendsTable.id });
+    const html = applyEmailTracking(buildDraftEmailHtml(body, card), host, row.id);
+    const sent = await sendGmail(conn!.id, buildDraftEmailMime({ to, subject, text: buildDraftEmailText(body, card), html }));
     if (!sent.ok) {
+      await db.delete(salesEmailSendsTable).where(eq(salesEmailSendsTable.id, row.id)).catch(() => {});
       req.log.warn({ connectionId: conn!.id, reason: sent.reason }, "gmail draft send failed");
       res.status(sent.reason === "reconnect" ? 409 : 502).json({ error: sent.error, reconnect: sent.reason === "reconnect" });
       return;
@@ -248,8 +283,7 @@ router.post("/lp/google/send-draft-email", async (req: Request, res: Response): 
 
     // Activity log, after the reply: the email is already out, so a logging hiccup must not look like a failed send.
     void (async () => {
-      await db.insert(salesEmailSendsTable).values({ contactId: contact.id, hotlinkId: null, email: to, status: "sent", sentAt: new Date(), metadata: { via: "gmail", draft: true, gmailMessageId: sent.messageId, sentBy: conn!.googleEmail } });
-      const [sig] = await db.insert(salesSignalsTable).values({ tenantId, accountId: contact.accountId, contactId: contact.id, hotlinkId: null, type: "email_sent", source: subject, metadata: { single: true, via: "gmail", draft: true } }).returning();
+      const [sig] = await db.insert(salesSignalsTable).values({ tenantId, accountId: contact.accountId, contactId: contact.id, hotlinkId, type: "email_sent", source: subject, metadata: { single: true, via: "gmail", draft: true, pageId } }).returning();
       if (sig) broadcastSignal(sig);
       if (contact.salesforceId) {
         const sf = await sfdcService.getActiveConnection(tenantId);

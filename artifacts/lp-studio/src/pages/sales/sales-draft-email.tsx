@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { useRoute, useLocation } from "wouter";
-import { Copy, Check, Loader2, Sparkles, Globe, ChevronDown, ChevronUp, ExternalLink, FileText, ArrowLeft, RefreshCw, Save, AlertTriangle } from "lucide-react";
+import { Copy, Check, Loader2, Mail, Sparkles, Globe, ChevronDown, ChevronUp, ExternalLink, FileText, ArrowLeft, RefreshCw, Save, AlertTriangle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { SalesLayout } from "@/components/layout/sales-layout";
 import { SearchableDropdown, type DropdownItem } from "@/components/ui/searchable-dropdown";
 import { useEmailDraft } from "@/hooks/use-email-draft";
-import { GmailSendButton, researchSummary } from "@/components/sales/DraftEmailSend";
+import { DraftLinkPanel, GmailSendButton, researchSummary, useNoGoogleConnection } from "@/components/sales/DraftEmailSend";
 
 function formatSourceLabel(url: string): string {
   try { return new URL(url).hostname.replace(/^www\./, ""); }
@@ -54,6 +54,7 @@ export default function SalesDraftEmail() {
   const [matched, params] = useRoute("/sales/draft-email/:contactId");
   const urlContactId = matched && params?.contactId ? parseInt(params.contactId, 10) : null;
 
+  const noGoogle = useNoGoogleConnection();
   const d = useEmailDraft(urlContactId);
 
   // ── Save as Template ──────────────────────────────────────
@@ -259,18 +260,8 @@ export default function SalesDraftEmail() {
                   )}
                 </div>
 
-                {/* Microsite badge */}
-                {d.hasMicrosite && d.micrositeUrl && (
-                  <div className="flex items-center gap-2 px-3 py-2 rounded-lg border" style={{ background: "rgba(199,231,56,0.12)", borderColor: "rgba(199,231,56,0.35)" }}>
-                    <Globe className="w-3.5 h-3.5 shrink-0" style={{ color: "#5a6e00" }} />
-                    <p className="text-[12px] font-medium flex-1 truncate" style={{ color: "#3d4c00" }} title={d.micrositeUrl}>
-                      Microsite link inserted: <span className="font-mono">{d.micrositeUrl}</span>
-                    </p>
-                    <button onClick={d.copyMicrosite} title="Copy microsite link" className="shrink-0" style={{ color: "#5a6e00" }}>
-                      {d.copiedMicrosite ? <Check className="w-3.5 h-3.5 text-green-600" /> : <Copy className="w-3.5 h-3.5" />}
-                    </button>
-                  </div>
-                )}
+                {/* Page link: switch, remove, and the picture it is sent with */}
+                <DraftLinkPanel state={d.linkState} />
 
                 {/* Task #1138 — advisory fact-review notice (non-blocking). */}
                 {d.factWarnings.length > 0 && (
@@ -340,7 +331,15 @@ export default function SalesDraftEmail() {
                         toEmail={d.selectedContact.email}
                         getSubject={() => d.subject}
                         getBody={() => d.textareaRef.current?.value ?? d.body}
+                        link={d.linkState.link}
+                        preview={d.linkState.preview}
                       />
+                      {noGoogle && (
+                        <Button onClick={d.openInEmailClient} variant="outline" className="gap-2" title="Open in default email client">
+                          <Mail className="w-4 h-4" />
+                          Email client
+                        </Button>
+                      )}
                       <Button onClick={d.openInGmail} className="gap-2 bg-[#EA4335] text-white hover:bg-[#d33426]" title="Open in Gmail">
                         <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
                           <path d="M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.272H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L5.455 4.64 12 9.548l6.545-4.91 1.528-1.145C21.69 2.28 24 3.434 24 5.457z" />

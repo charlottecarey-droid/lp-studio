@@ -875,12 +875,16 @@ router.post("/draft-email", requireAuth, async (req, res): Promise<void> => {
     // email body below so reps don't have to look anything up.
     let hasMicrosite = false;
     let micrositeUrl: string | null = null;
+    let micrositeHotlinkId: number | null = null;
+    let micrositePageId: number | null = null;
+    // Where this tenant's /p/<token> links live; the composer needs it to swap in another page.
+    const linkOrigin = await getTenantOutboundOrigin(tenantId, req);
     if (verifiedContactId !== null) {
       // Hotlinks have no tenantId column — gate on the verified, tenant-scoped
       // contact ID loaded above so we can never leak a foreign tenant's hotlink.
       // Also require the linked page to be PUBLISHED; we never share or
       // auto-insert links to draft / pending-review microsites.
-      const [hl] = await db.select({ token: salesHotlinksTable.token })
+      const [hl] = await db.select({ token: salesHotlinksTable.token, id: salesHotlinksTable.id, pageId: salesHotlinksTable.pageId })
         .from(salesHotlinksTable)
         .innerJoin(lpPagesTable, eq(salesHotlinksTable.pageId, lpPagesTable.id))
         .where(and(
@@ -894,8 +898,9 @@ router.post("/draft-email", requireAuth, async (req, res): Promise<void> => {
         .limit(1);
       if (hl?.token) {
         hasMicrosite = true;
-        const host = await getTenantOutboundOrigin(tenantId, req);
-        micrositeUrl = `${host}/p/${hl.token}`;
+        micrositeUrl = `${linkOrigin}/p/${hl.token}`;
+        micrositeHotlinkId = hl.id;
+        micrositePageId = hl.pageId;
       }
     }
 
@@ -1130,6 +1135,11 @@ router.post("/draft-email", requireAuth, async (req, res): Promise<void> => {
       factWarnings,
       hasMicrosite,
       micrositeUrl,
+      micrositeHotlinkId,
+      micrositePageId,
+      linkOrigin,
+      // Prospect-facing account name (CRM decoration stripped), for wording added client-side.
+      accountName,
       contactEmail,
       hookSource: hookSource ?? (hookSourceRaw === "pain point" ? "pain point" : null),
       emailTheme: emailTheme || null,

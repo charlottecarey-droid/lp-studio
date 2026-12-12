@@ -85,16 +85,54 @@ export function buildPageEmailMime(e: PageEmail, boundary = `lp_${Date.now().toS
   ].join("\r\n");
 }
 
-/** A drafted plain-text email as HTML: escaped, line breaks kept, bare http(s) links made clickable. */
-export function buildTextEmailHtml(body: string): string {
-  const html = esc(body.trim())
-    .replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)\]]/g, (u) => `<a href="${u}" target="_blank" style="color:#2563eb;">${u}</a>`)
-    .replace(/\r?\n/g, "<br>");
-  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#111;">${html}</div>`;
+/** The page a drafted email links to, shown as the same picture + link card a gift send carries. */
+export interface DraftEmailCard {
+  pageUrl: string;
+  /** Absolute URL of the page's preview picture; "" sends the link alone. */
+  imageUrl: string;
+  linkLabel: string;
 }
 
-/** A rep's drafted email (plain text in, never caller HTML). No From header: Gmail fills in the connected account. */
-export function buildTextEmailMime(e: { to: string; subject: string; body: string }, boundary = `lp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}`): string {
+const linkify = (escaped: string): string =>
+  escaped.replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)\]]/g, (u) => `<a href="${u}" target="_blank" style="color:#2563eb;">${u}</a>`);
+
+function cardHtml(c: DraftEmailCard): string {
+  const href = esc(c.pageUrl);
+  const label = esc(c.linkLabel.trim() || "Visit your personalized page");
+  const img = c.imageUrl
+    ? `<a href="${href}" target="_blank" style="text-decoration:none;"><img src="${esc(c.imageUrl)}" alt="${label}" width="480" style="display:block;width:480px;max-width:100%;border:1px solid #e4e7ec;border-radius:12px;" /></a>`
+    : "";
+  return `<div style="margin:0 0 14px;">${img}<p style="margin:10px 0 0;"><a href="${href}" target="_blank" style="color:#2563eb;font-weight:bold;">${label} &rarr;</a></p></div>`;
+}
+
+/** True when the paragraph is just the page link (the layout the draft prompt asks for). */
+const isLinkLine = (para: string, pageUrl: string): boolean => para.trim().replace(/[.,;:]+$/, "") === pageUrl;
+
+/**
+ * A drafted plain-text email as rich HTML: one paragraph per block, text
+ * escaped, bare links clickable. With a card, the paragraph that is just the
+ * page link becomes the picture + link card; if the rep deleted that line the
+ * card goes above the sign-off so the page is never silently dropped.
+ */
+export function buildDraftEmailHtml(body: string, card?: DraftEmailCard | null): string {
+  const paras = body.trim().split(/\r?\n[ \t]*\r?\n/).map((p) => p.trim()).filter(Boolean);
+  let placed = false;
+  const parts = paras.map((p) => {
+    if (card && !placed && isLinkLine(p, card.pageUrl)) { placed = true; return cardHtml(card); }
+    return `<p style="margin:0 0 14px;">${linkify(esc(p)).replace(/\r?\n/g, "<br>")}</p>`;
+  });
+  if (card && !placed) parts.splice(Math.max(parts.length - 1, 0), 0, cardHtml(card));
+  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#111;">${parts.join("")}</div>`;
+}
+
+/** Plain-text twin: the body as written, plus the page link when the body no longer carries it. */
+export function buildDraftEmailText(body: string, card?: DraftEmailCard | null): string {
+  const text = body.trim();
+  return card && !text.includes(card.pageUrl) ? `${text}\n\n${card.pageUrl}\n` : `${text}\n`;
+}
+
+/** A rep's drafted email. `html` is passed in so the caller can add tracking to what buildDraftEmailHtml made. No From header: Gmail fills in the connected account. */
+export function buildDraftEmailMime(e: { to: string; subject: string; text: string; html: string }, boundary = `lp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}`): string {
   return [
     `To: ${e.to}`,
     `Subject: ${encodeHeader(e.subject)}`,
@@ -105,12 +143,12 @@ export function buildTextEmailMime(e: { to: string; subject: string; body: strin
     "Content-Type: text/plain; charset=UTF-8",
     "Content-Transfer-Encoding: base64",
     "",
-    b64Lines(`${e.body.trim()}\n`),
+    b64Lines(e.text),
     `--${boundary}`,
     "Content-Type: text/html; charset=UTF-8",
     "Content-Transfer-Encoding: base64",
     "",
-    b64Lines(buildTextEmailHtml(e.body)),
+    b64Lines(e.html),
     `--${boundary}--`,
     "",
   ].join("\r\n");

@@ -1,5 +1,7 @@
-import { useState, useEffect, useRef } from "react";
-import { GmailSendButton, researchSummary } from "@/components/sales/DraftEmailSend";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { DraftLinkPanel, GmailSendButton, copyDraftBody, researchSummary, useDraftLink, useNoGoogleConnection, type DraftLink } from "@/components/sales/DraftEmailSend";
+import { buildMailtoUrl } from "@/lib/email-preview";
+import { AlertTriangle, Mail } from "lucide-react";
 import { X, Copy, Check, Loader2, Sparkles, Globe, ChevronDown, ChevronUp, ExternalLink, FileText } from "lucide-react";
 
 const API_BASE = "/api";
@@ -30,7 +32,12 @@ export default function DraftEmailModal({ contact, accountId, accountName, onClo
   const [loading, setLoading] = useState(true);
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
-  const [hasMicrosite, setHasMicrosite] = useState(false);
+  const [initialLink, setInitialLink] = useState<DraftLink | null>(null);
+  const [linkOrigin, setLinkOrigin] = useState("");
+  const [cleanAccountName, setCleanAccountName] = useState("");
+  const [titleUpdate, setTitleUpdate] = useState<string | null>(null);
+  const [draftKey, setDraftKey] = useState(0);
+  const noGoogle = useNoGoogleConnection();
   const [researchUsed, setResearchUsed] = useState(false);
   const [sources, setSources] = useState<string[]>([]);
   const [sourcesOpen, setSourcesOpen] = useState(false);
@@ -69,7 +76,12 @@ export default function DraftEmailModal({ contact, accountId, accountName, onClo
         const data = await res.json() as {
           subject?: string;
           body?: string;
-          hasMicrosite?: boolean;
+          micrositeUrl?: string | null;
+          micrositeHotlinkId?: number | null;
+          micrositePageId?: number | null;
+          linkOrigin?: string;
+          accountName?: string;
+          titleUpdate?: string | null;
           researchUsed?: boolean;
           sources?: string[];
           hookSource?: string | null;
@@ -78,7 +90,13 @@ export default function DraftEmailModal({ contact, accountId, accountName, onClo
         };
         setSubject(data.subject ?? "");
         setBody(data.body ?? "");
-        setHasMicrosite(!!data.hasMicrosite);
+        setInitialLink(data.micrositeUrl && data.micrositeHotlinkId && data.micrositePageId
+          ? { url: data.micrositeUrl, hotlinkId: data.micrositeHotlinkId, pageId: data.micrositePageId }
+          : null);
+        setLinkOrigin(data.linkOrigin ?? "");
+        setCleanAccountName(data.accountName ?? "");
+        setTitleUpdate(data.titleUpdate ?? null);
+        setDraftKey((k) => k + 1);
         setResearchUsed(!!data.researchUsed);
         setSources(data.sources ?? []);
         setHookSource(data.hookSource ?? null);
@@ -125,12 +143,35 @@ export default function DraftEmailModal({ contact, accountId, accountName, onClo
     setTimeout(() => setCopiedSubject(false), 1800);
   }
 
+  // Rewrite the (uncontrolled) body textarea, e.g. when the page link is switched or removed.
+  const applyBody = useCallback((fn: (b: string) => string) => {
+    const el = textareaRef.current;
+    const next = fn(el?.value ?? body);
+    setBody(next);
+    if (el) el.value = next;
+  }, [body]);
+
+  const linkState = useDraftLink({
+    accountId,
+    contactId: contact.id,
+    accountName: cleanAccountName,
+    initial: initialLink,
+    origin: linkOrigin,
+    resetKey: String(draftKey),
+    applyBody,
+  });
+
+  // Rich copy: pasted into a compose window, the link line arrives as the page picture + link.
   function copyFull() {
     const currentBody = textareaRef.current?.value ?? body;
-    const full = subject ? `Subject: ${subject}\n\n${currentBody}` : currentBody;
-    navigator.clipboard.writeText(full);
+    const p = linkState.preview && linkState.preview !== "loading" ? linkState.preview : null;
+    void copyDraftBody(currentBody, linkState.link, p);
     setCopiedFull(true);
     setTimeout(() => setCopiedFull(false), 1800);
+  }
+
+  function openInEmailClient() {
+    window.location.href = buildMailtoUrl({ to: contact.email ?? "", subject, body: textareaRef.current?.value ?? body });
   }
 
   function openInGmail() {
@@ -338,16 +379,15 @@ export default function DraftEmailModal({ contact, accountId, accountName, onClo
                 )}
               </div>
 
-              {/* Microsite badge */}
-              {hasMicrosite && (
-                <div className="flex items-center gap-2 px-3 py-2 rounded-lg border"
-                  style={{ background: "rgba(199,231,56,0.12)", borderColor: "rgba(199,231,56,0.35)" }}>
-                  <Globe className="w-3.5 h-3.5 shrink-0" style={{ color: "#5a6e00" }} />
-                  <p className="text-[12px] font-medium" style={{ color: "#3d4c00" }}>
-                    Microsite for {accountName} is referenced — replace [MICROSITE_URL] before sending.
-                  </p>
+              {titleUpdate && (
+                <div className="flex items-start gap-2 px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-xs">
+                  <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-500" />
+                  <p>Research shows their title is now <span className="font-semibold">{titleUpdate}</span>{contact.title ? <> — your records say “{contact.title}”</> : null}. The email was written for the newer title.</p>
                 </div>
               )}
+
+              {/* Page link: switch, remove, and the picture it is sent with */}
+              <DraftLinkPanel state={linkState} />
 
               {/* Subject */}
               {subject && (
@@ -405,7 +445,19 @@ export default function DraftEmailModal({ contact, accountId, accountName, onClo
                   toEmail={contact.email}
                   getSubject={() => subject}
                   getBody={() => textareaRef.current?.value ?? body}
+                  link={linkState.link}
+                  preview={linkState.preview}
                 />
+                {noGoogle && (
+                  <button
+                    onClick={openInEmailClient}
+                    title="Open in default email client"
+                    className="flex items-center gap-2 px-3 py-2 border border-border bg-card text-foreground text-[12px] font-semibold rounded-lg hover:bg-muted/50 transition-colors"
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                    Email client
+                  </button>
+                )}
                 <button
                   onClick={openInGmail}
                   className="flex items-center gap-2 px-4 py-2 text-[12px] font-semibold rounded-lg text-white transition-opacity hover:opacity-90"

@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { copyDraftBody, useDraftLink, type DraftLink } from "@/components/sales/DraftEmailSend";
+import { buildMailtoUrl } from "@/lib/email-preview";
 
 const API_BASE = "/api";
 
@@ -33,6 +35,10 @@ interface EmailDraftResult {
   body?: string;
   hasMicrosite?: boolean;
   micrositeUrl?: string | null;
+  micrositeHotlinkId?: number | null;
+  micrositePageId?: number | null;
+  linkOrigin?: string;
+  accountName?: string;
   researchUsed?: boolean;
   sources?: string[];
   hookSource?: string | null;
@@ -63,7 +69,10 @@ export function useEmailDraft(urlContactId: number | null) {
   const [body, setBody] = useState("");
   const [hasMicrosite, setHasMicrosite] = useState(false);
   const [micrositeUrl, setMicrositeUrl] = useState<string | null>(null);
-  const [copiedMicrosite, setCopiedMicrosite] = useState(false);
+  const [initialLink, setInitialLink] = useState<DraftLink | null>(null);
+  const [linkOrigin, setLinkOrigin] = useState("");
+  const [cleanAccountName, setCleanAccountName] = useState("");
+  const [draftKey, setDraftKey] = useState(0);
   const [researchUsed, setResearchUsed] = useState(false);
   const [sources, setSources] = useState<string[]>([]);
   const [sourcesOpen, setSourcesOpen] = useState(false);
@@ -200,6 +209,12 @@ export function useEmailDraft(urlContactId: number | null) {
       setBody(data.body ?? "");
       setHasMicrosite(!!data.hasMicrosite);
       setMicrositeUrl(data.micrositeUrl ?? null);
+      setInitialLink(data.micrositeUrl && data.micrositeHotlinkId && data.micrositePageId
+        ? { url: data.micrositeUrl, hotlinkId: data.micrositeHotlinkId, pageId: data.micrositePageId }
+        : null);
+      setLinkOrigin(data.linkOrigin ?? "");
+      setCleanAccountName(data.accountName ?? "");
+      setDraftKey((k) => k + 1);
       setResearchUsed(!!data.researchUsed);
       setSources(data.sources ?? []);
       setHookSource(data.hookSource ?? null);
@@ -261,19 +276,36 @@ export function useEmailDraft(urlContactId: number | null) {
     setTimeout(() => setCopiedSubject(false), 1800);
   }
 
-  function copyMicrosite() {
-    if (!micrositeUrl) return;
-    navigator.clipboard.writeText(micrositeUrl);
-    setCopiedMicrosite(true);
-    setTimeout(() => setCopiedMicrosite(false), 1800);
-  }
+  // Rewrite the (uncontrolled) body textarea, e.g. when the page link is switched or removed.
+  const applyBody = useCallback((fn: (b: string) => string) => {
+    const el = textareaRef.current;
+    const next = fn(el?.value ?? body);
+    setBody(next);
+    if (el) { el.value = next; el.style.height = "auto"; el.style.height = `${el.scrollHeight}px`; }
+  }, [body]);
 
+  const linkState = useDraftLink({
+    accountId: selectedAccountId,
+    contactId: selectedContactId,
+    accountName: cleanAccountName,
+    initial: initialLink,
+    origin: linkOrigin,
+    resetKey: String(draftKey),
+    applyBody,
+  });
+
+  // Rich copy: pasted into a compose window, the link line arrives as the page picture + link.
   function copyFull() {
     const currentBody = textareaRef.current?.value ?? body;
-    const full = subject ? `Subject: ${subject}\n\n${currentBody}` : currentBody;
-    navigator.clipboard.writeText(full);
+    const p = linkState.preview && linkState.preview !== "loading" ? linkState.preview : null;
+    void copyDraftBody(currentBody, linkState.link, p);
     setCopiedFull(true);
     setTimeout(() => setCopiedFull(false), 1800);
+  }
+
+  function openInEmailClient() {
+    if (!selectedContact?.email) return;
+    window.location.href = buildMailtoUrl({ to: selectedContact.email, subject, body: textareaRef.current?.value ?? body });
   }
 
   function openInGmail() {
@@ -327,9 +359,10 @@ export function useEmailDraft(urlContactId: number | null) {
     textareaRef,
 
     // Copy
-    copiedSubject, copiedFull, copiedMicrosite,
-    copySubject, copyFull, copyMicrosite,
-    openInGmail,
+    copiedSubject, copiedFull,
+    copySubject, copyFull,
+    openInEmailClient, openInGmail,
+    linkState,
 
     // Brief
     briefLoading, brief, briefError, briefOpen, setBriefOpen,

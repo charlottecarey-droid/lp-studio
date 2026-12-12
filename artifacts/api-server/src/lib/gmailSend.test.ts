@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@workspace/db", () => ({ db: {}, lpGoogleConnectionsTable: {} }));
 
-import { buildPageEmailHtml, buildPageEmailMime, buildTextEmailHtml, buildTextEmailMime, canSendMail, isEmailAddress, isWebUrl } from "./gmailSend";
+import { buildPageEmailHtml, buildPageEmailMime, buildDraftEmailHtml, buildDraftEmailMime, buildDraftEmailText, canSendMail, isEmailAddress, isWebUrl } from "./gmailSend";
 import { GMAIL_SEND_SCOPE, GOOGLE_WORKSPACE_SCOPES, googleConsentUrl } from "./googleWorkspace";
 
 const email = { to: "ada@example.com", subject: "A holiday gift for you 🎁", message: "Hi Ada,\n<b>thanks</b>", pageUrl: "https://x.com/p/abc", imageUrl: "https://x.com/card.png", linkLabel: "" };
@@ -37,16 +37,30 @@ describe("sending a page from Gmail", () => {
   it("keeps a line break in the subject from adding a header", () => {
     expect(buildPageEmailMime({ ...email, subject: "Hi\r\nBcc: evil@example.com" }, "B")).not.toMatch(/^Bcc:/m);
   });
-  it("sends a drafted email as escaped text with clickable links", () => {
-    const body = "Hi Ada,\n<b>look</b>:\nhttps://x.com/p/abc\nWorth a call?";
-    const html = buildTextEmailHtml(body);
-    expect(html).toContain("&lt;b&gt;look&lt;/b&gt;:<br>");
-    expect(html).toContain('<a href="https://x.com/p/abc" target="_blank"');
-    const mime = buildTextEmailMime({ to: "ada@example.com", subject: "Hi\r\nBcc: evil@example.com", body }, "B");
+  it("sends a drafted email as rich text, with the page link line turned into the picture card", () => {
+    const card = { pageUrl: "https://x.com/p/abc", imageUrl: "https://x.com/card.png", linkLabel: "" };
+    const body = "Hi Ada,\n\n<b>look</b>:\n\nhttps://x.com/p/abc\n\nWorth a call?\n\nBest,\nSam";
+    const html = buildDraftEmailHtml(body, card);
+    expect(html).toContain("&lt;b&gt;look&lt;/b&gt;:</p>");
+    expect(html).toContain('<img src="https://x.com/card.png"');
+    expect(html).toContain("Visit your personalized page");
+    expect(html.match(/x\.com\/p\/abc/g)?.length).toBe(2); // picture + label, no bare URL paragraph
+    expect(html).toContain("Best,<br>Sam</p>");
+    expect(html.indexOf("<img")).toBeLessThan(html.indexOf("Worth a call?"));
+    // No card: the link stays a plain clickable link.
+    expect(buildDraftEmailHtml(body)).toContain('<a href="https://x.com/p/abc" target="_blank"');
+    expect(buildDraftEmailHtml(body)).not.toContain("<img");
+    // Link line deleted by the rep: the card still goes in, above the sign-off.
+    const cut = buildDraftEmailHtml("Hi Ada,\n\nWorth a call?\n\nBest,\nSam", card);
+    expect(cut.indexOf("<img")).toBeGreaterThan(cut.indexOf("Worth a call?"));
+    expect(cut.indexOf("<img")).toBeLessThan(cut.indexOf("Best,"));
+    expect(buildDraftEmailText("Hi", card)).toBe("Hi\n\nhttps://x.com/p/abc\n");
+    expect(buildDraftEmailText(body, card)).toBe(`${body}\n`);
+    const mime = buildDraftEmailMime({ to: "ada@example.com", subject: "Hi\r\nBcc: evil@example.com", text: "T", html: "<p>H</p>" }, "B");
     expect(mime).toContain("To: ada@example.com\r\n");
     expect(mime).not.toMatch(/^(From|Bcc):/m);
-    expect(part(mime, 1)).toBe(`${body}\n`);
-    expect(part(mime, 2)).toBe(html);
+    expect(part(mime, 1)).toBe("T");
+    expect(part(mime, 2)).toBe("<p>H</p>");
   });
   it("accepts only real addresses and web links", () => {
     expect(isEmailAddress("ada@example.com")).toBe(true);
