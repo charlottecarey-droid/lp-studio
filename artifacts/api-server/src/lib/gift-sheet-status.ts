@@ -248,3 +248,28 @@ export function fallbackNote(fb: GiftFallback): string {
   if (fb.kind === "tier") return "Your first choice went fast, so here are a few more we think you'll love.";
   return `Our ${label ? `${label} ` : ""}gifts went fast. Pick something from our swag instead.`;
 }
+
+/**
+ * Plain-English reason the gifting sheet couldn't be read, from a Google
+ * Sheets API error, for the banner on the Sales Console gifting page.
+ */
+export function describeSheetReadError(err: unknown, ordersTab: string): string {
+  const e = (err ?? {}) as { code?: unknown; status?: unknown; message?: unknown; response?: { status?: unknown } };
+  const status = Number(e.code ?? e.status ?? e.response?.status);
+  const msg = String(e.message ?? err ?? "").trim();
+  if (/unable to parse range/i.test(msg)) return `The gifting sheet has no tab named "${ordersTab}". Rename the orders tab back, or update the tab name in the gift form's Sheets settings.`;
+  if (status === 403 || /permission|forbidden/i.test(msg)) return "The gifting sheet isn't shared with the Google Sheets service account. Share the sheet with the service account's email (as Editor).";
+  if (status === 404 || /not found/i.test(msg)) return "The gifting sheet can't be found. It may have been deleted, or its sheet ID changed.";
+  if (status === 401 || /invalid_grant|invalid jwt|private key|decoder/i.test(msg)) return "Google rejected the Sheets service account's credentials. Check them in Settings → Integrations → Google Sheets.";
+  return `The gifting sheet couldn't be read${msg ? `: ${msg.slice(0, 200)}` : ""}.`;
+}
+
+/** What's missing from tabs that did load: orders-tab columns and the Allocations tab. */
+export function sheetContentProblems(ordersValues: string[][], ordersTab: string, allocations: Map<string, RepAllocation>): string[] {
+  const out: string[] = [];
+  const header = (ordersValues[0] ?? []).map((c) => String(c).trim());
+  if (!header.some((h) => /^gift$/i.test(h))) out.push(`The "${ordersTab}" tab has no "Gift" column, so no claimed gifts can be counted.`);
+  else if (!header.some((h) => /^rep[ _-]?email$/i.test(h))) out.push(`The "${ordersTab}" tab has no "Rep Email" column, so claims can't be credited to reps (leaderboards and gifts left).`);
+  if (allocations.size === 0) out.push(`The "Allocations" tab is missing or has no rows with a "Rep Email", so reps can't see their gift allocations.`);
+  return out;
+}

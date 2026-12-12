@@ -2,12 +2,15 @@ import { useEffect, useState } from "react";
 import { Gift } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { GiftSheetProblems } from "./GiftSheetProblems";
 
 type TierId = "premium" | "mid" | "swag";
 interface TierRow { tier: TierId; allocated: number; redeemed: number; received: number; given: number; left: number }
 export interface GiftAllocation {
   email: string;
   configured: boolean;
+  /** Why the gifting sheet can't be read; empty when it's fine. */
+  sheetProblems?: string[];
   linksSent: number;
   allocated?: boolean;
   name?: string;
@@ -35,6 +38,7 @@ export function GiftAllocationCard({ version = 0, onTrade }: { version?: number;
     return () => { cancelled = true; };
   }, [version]);
 
+  if (data?.sheetProblems?.length) return <GiftSheetProblems problems={data.sheetProblems} />;
   if (!data || !data.configured) return null;
 
   if (!data.allocated) {

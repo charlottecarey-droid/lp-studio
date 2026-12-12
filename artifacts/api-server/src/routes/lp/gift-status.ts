@@ -17,7 +17,7 @@ import { getRequestHost } from "../../lib/requestHost";
 import { findTenantByHost } from "../../lib/tenantHosts";
 import { getIntegration } from "../../lib/lpIntegrationsStore";
 import { readTabValues, type SheetsConfig } from "../../lib/google-sheets";
-import { decideGiftClaim, fallbackNote, giftKey, orderStatusForSlug, pickFallback, parseAllocationsTab, parseInventoryTab, parseInventoryTiers, parseOrdersTab, soldOutGifts, type GiftSheetData, type GiftTierKey, type GiftTierSource } from "../../lib/gift-sheet-status";
+import { decideGiftClaim, describeSheetReadError, sheetContentProblems, fallbackNote, giftKey, orderStatusForSlug, pickFallback, parseAllocationsTab, parseInventoryTab, parseInventoryTiers, parseOrdersTab, soldOutGifts, type GiftSheetData, type GiftTierKey, type GiftTierSource } from "../../lib/gift-sheet-status";
 
 const router = Router();
 const limiter = rateLimit({ windowMs: 60_000, max: 120, standardHeaders: true, legacyHeaders: false });
@@ -27,7 +27,8 @@ const ALLOCATIONS_TAB = "Allocations";
 const GIFT_SOURCE_BY_TIER: Record<GiftTierKey, string> = { premium: "holiday-gifts-premium", mid: "holiday-gifts-mid", swag: "holiday-gifts-swag" };
 const GIFT_SOURCE_SLUGS = Object.values(GIFT_SOURCE_BY_TIER);
 const TTL_MS = 60_000;
-const cache = new Map<string, { at: number; data: GiftSheetData | null }>();
+type CacheEntry = { at: number; data: GiftSheetData | null; problems: string[] };
+const cache = new Map<string, CacheEntry>();
 
 async function tenantFor(req: Parameters<typeof getRequestHost>[0]): Promise<number | null> {
   const authed = (req as { authUser?: { tenantId?: number | null } }).authUser?.tenantId;
@@ -39,28 +40,47 @@ async function tenantFor(req: Parameters<typeof getRequestHost>[0]): Promise<num
 
 /** The sheet a tenant's gift form writes to (the form's override on the tenant's Sheets integration), or null. */
 export async function giftSheetConfig(tenantId: number, formId: number): Promise<SheetsConfig | null> {
+  const out = await giftSheetConfigOrProblem(tenantId, formId);
+  return "problem" in out ? null : out.cfg;
+}
+
+/** The gift form's sheet config, or why there isn't one (for the gifting page's banner). */
+async function giftSheetConfigOrProblem(tenantId: number, formId: number): Promise<{ cfg: SheetsConfig } | { problem: string }> {
   const [form] = await db
     .select({ sheetsConfig: lpFormsTable.sheetsConfig })
     .from(lpFormsTable)
     .where(and(eq(lpFormsTable.tenantId, tenantId), eq(lpFormsTable.id, formId)));
-  const override = form?.sheetsConfig as { enabled?: boolean; sheetId?: string; tabName?: string } | null | undefined;
+  if (!form) return { problem: `The gift pages point at a form (#${formId}) that no longer exists. Pick the gift form again on the holiday-gifts source pages.` };
+  const override = form.sheetsConfig as { enabled?: boolean; sheetId?: string; tabName?: string } | null | undefined;
+  if (override?.enabled === false) return { problem: "Google Sheets is turned off on the gift form. Turn it back on in the form's Sheets settings." };
   const row = await getIntegration("google_sheets", tenantId);
-  const base = row?.enabled ? (row.config as SheetsConfig) : null;
-  if (override?.enabled === false || !base?.serviceAccountEmail || !base.privateKey) return null;
+  if (!row?.enabled) return { problem: "The Google Sheets integration is off. Turn it on in Settings → Integrations." };
+  const base = row.config as SheetsConfig;
+  if (!base?.serviceAccountEmail || !base.privateKey) return { problem: "The Google Sheets integration is missing its service account credentials. Add them in Settings → Integrations." };
   const cfg: SheetsConfig = { ...base, sheetId: override?.sheetId?.trim() || base.sheetId, tabName: override?.tabName?.trim() || base.tabName };
-  return cfg.sheetId ? cfg : null;
+  return cfg.sheetId ? { cfg } : { problem: "No gifting sheet is chosen: neither the gift form nor the Google Sheets integration has a sheet ID." };
 }
 
 export async function loadSheet(tenantId: number, formId: number, fresh = false): Promise<GiftSheetData | null> {
+  return (await loadSheetWithProblems(tenantId, formId, fresh)).data;
+}
+
+async function loadSheetWithProblems(tenantId: number, formId: number, fresh = false): Promise<CacheEntry> {
   const key = `${tenantId}:${formId}`;
   const hit = cache.get(key);
-  if (!fresh && hit && Date.now() - hit.at < TTL_MS) return hit.data;
+  if (!fresh && hit && Date.now() - hit.at < TTL_MS) return hit;
   let data: GiftSheetData | null = null;
+  let problems: string[] = [];
+  let ordersTab = "Leads";
   try {
-    const cfg = await giftSheetConfig(tenantId, formId);
-    if (cfg) {
+    const got = await giftSheetConfigOrProblem(tenantId, formId);
+    if ("problem" in got) {
+      problems = [got.problem];
+    } else {
+      const { cfg } = got;
+      ordersTab = cfg.tabName || "Leads";
       const [ordersValues, inventoryValues, allocationValues] = await Promise.all([
-        readTabValues(cfg, cfg.tabName || "Leads"),
+        readTabValues(cfg, ordersTab),
         readTabValues(cfg, INVENTORY_TAB).catch(() => [] as string[][]),
         readTabValues(cfg, ALLOCATIONS_TAB).catch(() => [] as string[][]),
       ]);
@@ -69,12 +89,27 @@ export async function loadSheet(tenantId: number, formId: number, fresh = false)
         stock: parseInventoryTab(inventoryValues), claimed, orders,
         tiers: parseInventoryTiers(inventoryValues), allocations: parseAllocationsTab(allocationValues),
       };
+      problems = sheetContentProblems(ordersValues, ordersTab, data.allocations ?? new Map());
     }
   } catch (err) {
     console.error("gift-status: sheet read failed:", err);
+    problems = [describeSheetReadError(err, ordersTab)];
   }
-  cache.set(key, { at: Date.now(), data });
-  return data;
+  const entry: CacheEntry = { at: Date.now(), data, problems };
+  cache.set(key, entry);
+  return entry;
+}
+
+/**
+ * Why the gifting sheet isn't feeding the Sales Console (allocations, claimed
+ * gifts, leaderboards), or [] when it's fine. Also [] for a tenant that never
+ * set up holiday gifting (none of the wizard's source pages exist).
+ */
+export async function giftSheetProblems(tenantId: number): Promise<string[]> {
+  const src = await giftSource(tenantId);
+  if (!src.pagesFound) return [];
+  if (!src.formId) return [`The holiday gift source pages (${GIFT_SOURCE_SLUGS.join(", ")}) have no gift form with a form selected, so LP Studio doesn't know which sheet to read.`];
+  return (await loadSheetWithProblems(tenantId, src.formId)).problems;
 }
 
 function formIdOf(raw: unknown): number | null {
@@ -109,16 +144,22 @@ router.get("/lp/gifts/order-status", limiter, async (req, res): Promise<void> =>
 
 /** The gift form the wizard's source pages use (first one found), or null. */
 export async function giftSourceFormId(tenantId: number): Promise<number | null> {
+  return (await giftSource(tenantId)).formId;
+}
+
+async function giftSource(tenantId: number): Promise<{ formId: number | null; pagesFound: number }> {
+  let pagesFound = 0;
   for (const slug of GIFT_SOURCE_SLUGS) {
     const [page] = await db
       .select({ blocks: lpPagesTable.blocks })
       .from(lpPagesTable)
       .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.slug, slug)));
+    if (page) pagesFound++;
     const blocks = Array.isArray(page?.blocks) ? (page.blocks as Array<{ type?: string; props?: { formId?: unknown } }>) : [];
     const id = formIdOf(blocks.find((b) => b?.type === "gift-form")?.props?.formId);
-    if (id) return id;
+    if (id) return { formId: id, pagesFound };
   }
-  return null;
+  return { formId: null, pagesFound };
 }
 
 type BlockLike = { type?: string; props?: Record<string, unknown> };
