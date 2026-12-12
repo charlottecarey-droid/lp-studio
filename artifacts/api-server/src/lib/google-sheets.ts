@@ -301,13 +301,23 @@ export async function replaceTabValues(config: SheetsConfig, tabName: string, he
   if (!(spreadsheet.data.sheets ?? []).some((s) => s.properties?.title === tabName)) {
     await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests: [{ addSheet: { properties: { title: tabName, gridProperties: { frozenRowCount: 1 } } } }] } });
   }
-  await sheets.spreadsheets.values.clear({ spreadsheetId, range: `'${tabName}'!A:AZ` });
-  await sheets.spreadsheets.values.update({
-    spreadsheetId,
-    range: `'${tabName}'!A1`,
-    valueInputOption: "RAW",
-    requestBody: { values: [header, ...rows] },
-  });
+  // Row 1 is left alone when it already says what we'd write, so a tab whose
+  // header row is protected (a common way to stop it being deleted) can still
+  // be refreshed: only rows 2 and down are cleared and rewritten.
+  const row1 = ((await sheets.spreadsheets.values.get({ spreadsheetId, range: `'${tabName}'!1:1` })).data.values ?? [])[0] ?? [];
+  const sameHeader = row1.length === header.length && header.every((h, i) => String(row1[i] ?? "").trim() === h.trim());
+  if (!sameHeader) {
+    await sheets.spreadsheets.values.update({ spreadsheetId, range: `'${tabName}'!1:1`, valueInputOption: "RAW", requestBody: { values: [[...header, ...Array(Math.max(0, row1.length - header.length)).fill("")]] } });
+  }
+  await sheets.spreadsheets.values.clear({ spreadsheetId, range: `'${tabName}'!A2:AZ` });
+  if (rows.length) {
+    await sheets.spreadsheets.values.update({
+      spreadsheetId,
+      range: `'${tabName}'!A2`,
+      valueInputOption: "RAW",
+      requestBody: { values: rows },
+    });
+  }
 }
 
 /**

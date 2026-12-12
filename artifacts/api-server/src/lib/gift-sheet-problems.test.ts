@@ -4,6 +4,9 @@ import { describeSheetReadError, sheetContentProblems, type RepAllocation } from
 const reps = new Map<string, RepAllocation>([["a@x.com", { email: "a@x.com", name: "A", allocated: { premium: 1, mid: 0, swag: 0 } }]]);
 
 describe("describeSheetReadError", () => {
+  it("names sheet protection when a write hits a protected range", () => {
+    expect(describeSheetReadError(new Error("You are trying to edit a protected cell or object. Please contact the spreadsheet owner to remove protection if you need to edit."), "Gifting Landing Pages")).toMatch(/protected/);
+  });
   it("names a missing tab", () => {
     expect(describeSheetReadError(new Error("Unable to parse range: 'Holiday Gifts'!A:ZZ"), "Holiday Gifts")).toMatch(/no tab named "Holiday Gifts"/);
   });

@@ -277,6 +277,7 @@ export function describeSheetReadError(err: unknown, ordersTab: string): string 
   const e = (err ?? {}) as { code?: unknown; status?: unknown; message?: unknown; response?: { status?: unknown } };
   const status = Number(e.code ?? e.status ?? e.response?.status);
   const msg = String(e.message ?? err ?? "").trim();
+  if (/protected cell|protected range|protection/i.test(msg)) return "Part of the gifting sheet is protected, so LP Studio can't write there. Add the Google Sheets service account as an editor of the protected range (Data → Protect sheets and ranges), or protect only the header row.";
   if (/unable to parse range/i.test(msg)) return `The gifting sheet has no tab named "${ordersTab}". Rename the orders tab back, or update the tab name in the gift form's Sheets settings.`;
   if (status === 403 || /permission|forbidden/i.test(msg)) return "The gifting sheet isn't shared with the Google Sheets service account. Share the sheet with the service account's email (as Editor).";
   if (status === 404 || /not found/i.test(msg)) return "The gifting sheet can't be found. It may have been deleted, or its sheet ID changed.";
