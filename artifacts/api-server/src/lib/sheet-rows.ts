@@ -28,6 +28,12 @@ export function alignLeadRow(
   // adds a column, on the far right.
   const known = new Set(header.map(headerKey));
   for (const k of fieldKeys) if (!known.has(headerKey(k))) { header.push(k); known.add(headerKey(k)); }
+  // A fixed column someone renamed or removed ("Timestamp" → "Claimed at")
+  // comes back on the right rather than its value being dropped. An empty
+  // one (Variant, usually) isn't forced back.
+  FIXED_LEAD_COLUMNS.forEach((c, i) => {
+    if (fixed[i] && !known.has(headerKey(c))) { header.push(c); known.add(headerKey(c)); }
+  });
   const byName: Record<string, string> = {};
   FIXED_LEAD_COLUMNS.forEach((c, i) => { byName[headerKey(c)] = fixed[i]; });
   for (const k of fieldKeys) byName[headerKey(k)] = String(fields[k] ?? "");
@@ -49,6 +55,19 @@ export function looksLikeHeaderRow(row: unknown[] | null | undefined): boolean {
   return !cells.some((c) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(c) || /[^\s@]+@[^\s@]+\.[^\s@]+/.test(c));
 }
 
+/**
+ * Row 1 is this tab's lead header: it looks like column names AND names at
+ * least one column LP Studio writes (a fixed column or one of this lead's
+ * fields). A title or note someone put above the header ("Holiday gift
+ * claims") looks like names but matches none, and must not be taken as the
+ * header: Timestamp, Page and Slug would be dropped from every new row.
+ */
+export function isLeadHeaderRow(row: unknown[] | null | undefined, fields: Record<string, unknown>): boolean {
+  if (!looksLikeHeaderRow(row)) return false;
+  const ours = new Set([...FIXED_LEAD_COLUMNS, ...Object.keys(fields).filter((k) => !k.startsWith("_"))].map(headerKey));
+  return (row ?? []).some((c) => { const k = headerKey(String(c ?? "")); return !!k && ours.has(k); });
+}
+
 /** The remembered header, from its stored JSON; null when missing or malformed. */
 export function parseRememberedHeader(raw: string | null | undefined): string[] | null {
   if (!raw) return null;
@@ -64,8 +83,9 @@ export function parseRememberedHeader(raw: string | null | undefined): string[] 
  * How to file one lead row given what's in row 1 now:
  *  - "keep": row 1 is the header and already has every column;
  *  - "write": rewrite row 1 (a new column, or row 1 is blank);
- *  - "insert": row 1 holds data, i.e. the header row was deleted: insert a
- *    new row 1 above it and write the header there.
+ *  - "insert": row 1 holds data (the header row was deleted) or a title
+ *    someone put above the header: insert a new row 1 above it and write the
+ *    header there.
  * A blank or missing header is rebuilt from the remembered one when there is
  * one, so old rows line up again; columns this lead adds go on the end.
  */
@@ -75,7 +95,7 @@ export function planLeadRow(
   fixed: [string, string, string, string],
   fields: Record<string, unknown>,
 ): { header: string[]; row: string[]; action: "keep" | "write" | "insert" } {
-  if (looksLikeHeaderRow(row1)) {
+  if (isLeadHeaderRow(row1, fields)) {
     const { header, row, headerChanged } = alignLeadRow(row1 as string[], fixed, fields);
     return { header, row, action: headerChanged ? "write" : "keep" };
   }

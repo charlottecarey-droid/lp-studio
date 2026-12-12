@@ -14,7 +14,7 @@ import { lookupSfdcByEmails } from "./sales/sfdc-lookup";
 import { normEmail } from "./sales/sfdc-match";
 import { getIntegration } from "./lpIntegrationsStore";
 import { getTenantOutboundOrigin } from "./tenantHosts";
-import { GIFT_PAGES_TAB, GIFT_PAGES_HEADER, giftPagesSheetValues, isTestGiftPage, keptPagesTabRows, readPagesTabEdits, type GiftPageRow, type PagesTabEdits } from "./giftPagesSheetRows";
+import { GIFT_PAGES_TAB, GIFT_PAGES_HEADER, giftPagesSheetValues, isTestGiftPage, keptPagesTabRows, pagesTabWithHeader, readPagesTabEdits, SheetLayoutError, type GiftPageRow, type PagesTabEdits } from "./giftPagesSheetRows";
 import { backupSheetConfig, replaceTabValues, readTabValues, writeToSheets, type SheetsConfig } from "./google-sheets";
 import { orderStatusForSlug, parseOrdersTab } from "./gift-sheet-status";
 
@@ -170,7 +170,9 @@ async function rewriteGiftPagesTab(tenantId: number, req: Request): Promise<numb
   // wiping hand-entered dates is worse than a stale tab.
   let edits: PagesTabEdits;
   try {
-    edits = readPagesTabEdits(await readTabValues(cfg, GIFT_PAGES_TAB));
+    const onTab = pagesTabWithHeader(await readTabValues(cfg, GIFT_PAGES_TAB), new Set(all.map((p) => p.slug)));
+    if (!onTab) throw new SheetLayoutError(`The "${GIFT_PAGES_TAB}" tab has lost its header row (row 1 has no "Slug" column), so LP Studio didn't rewrite it: that would wipe the ship and delivered dates typed there. Put row 1 back from File → Version history, then try again.`);
+    edits = readPagesTabEdits(onTab);
   } catch (err) {
     if (!/unable to parse range/i.test(String((err as Error)?.message ?? err))) throw err;
     edits = readPagesTabEdits([]); // the tab doesn't exist yet

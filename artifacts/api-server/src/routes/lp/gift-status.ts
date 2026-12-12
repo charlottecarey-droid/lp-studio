@@ -20,7 +20,7 @@ import { findTenantByHost } from "../../lib/tenantHosts";
 import { getIntegration } from "../../lib/lpIntegrationsStore";
 import { backupSheetConfig, readTabValues, type SheetsConfig } from "../../lib/google-sheets";
 import { GIFT_PAGES_TAB, readPagesTabEdits } from "../../lib/giftPagesSheetRows";
-import { decideGiftClaim, giftPageAllowsManyClaims, describeSheetReadError, sheetContentProblems, fallbackNote, giftKey, orderStatusForSlug, pickFallback, parseAllocationsTab, parseInventoryTab, parseInventoryTiers, parseOrdersTab, soldOutGifts, type GiftSheetData, type GiftTierKey, type GiftTierSource } from "../../lib/gift-sheet-status";
+import { decideGiftClaim, ordersTabUsable, giftPageAllowsManyClaims, describeSheetReadError, sheetContentProblems, fallbackNote, giftKey, orderStatusForSlug, pickFallback, parseAllocationsTab, parseInventoryTab, parseInventoryTiers, parseOrdersTab, soldOutGifts, type GiftSheetData, type GiftTierKey, type GiftTierSource } from "../../lib/gift-sheet-status";
 
 const router = Router();
 const limiter = rateLimit({ windowMs: 60_000, max: 120, standardHeaders: true, legacyHeaders: false });
@@ -105,7 +105,7 @@ async function readGiftSheet(cfg: SheetsConfig): Promise<{ data: GiftSheetData |
     return {
       data,
       problems: sheetContentProblems(ordersValues, ordersTab, data.allocations ?? new Map()),
-      ordersOk: (ordersValues[0] ?? []).some((h) => /^gift$/i.test(String(h).trim())),
+      ordersOk: ordersTabUsable(ordersValues),
     };
   } catch (err) {
     console.error(`gift-status: sheet read failed (${cfg.sheetId}):`, err);

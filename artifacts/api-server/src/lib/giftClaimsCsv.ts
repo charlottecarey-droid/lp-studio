@@ -22,10 +22,15 @@ export interface GiftClaimRow {
 
 export const LEAD_ID_COLUMN = "LP Studio lead ID";
 
-/** One CSV cell. Text a spreadsheet would run as a formula (=, @, or +/- not followed by a number) is prefixed with '. */
+/**
+ * One CSV cell. Text a spreadsheet would run as a formula is prefixed with ':
+ * anything starting with =, @, a tab or a return, and anything starting with
+ * + or - unless the whole cell is a plain number or phone number ("-3",
+ * "+1 (555) 010-0100"). "-1+cmd|..." and "+1+HYPERLINK(...)" are formulas too.
+ */
 export function csvCell(v: unknown): string {
   let s = v == null ? "" : String(v);
-  if (/^[=@]/.test(s) || /^[+-](?![\d.\s(])/.test(s)) s = `'${s}`;
+  if (/^[=@\t\r]/.test(s) || (/^[+-]/.test(s) && !/^[+-][\d\s().-]*$/.test(s))) s = `'${s}`;
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

@@ -198,3 +198,18 @@ describe("parseOrdersTab: stray header rows", () => {
     expect(r.orders.map((o) => o.slug)).toEqual(["gift-a"]);
   });
 });
+
+import { parseOrdersTab as parseOrders, ordersTabUsable } from "./gift-sheet-status";
+
+describe("claims tab: duplicates and the Slug column", () => {
+  it("counts the same claim once when its row is on the tab twice", () => {
+    const row = ["2026-12-01T10:00:00.000Z", "gift-b", "Yeti", "rep@x.com"];
+    const { claimed, orders } = parseOrders([["Timestamp", "Slug", "Gift", "Rep email"], row, row, ["2026-12-02T10:00:00.000Z", "team", "Yeti", "rep@x.com"]]);
+    expect(orders).toHaveLength(2);
+    expect([...claimed.values()]).toEqual([2]);
+  });
+  it("needs both Gift and Slug to trust the tab for claims", () => {
+    expect(ordersTabUsable([["Timestamp", "Slug", "Gift"]])).toBe(true);
+    expect(ordersTabUsable([["Timestamp", "Gift"]])).toBe(false);
+  });
+});

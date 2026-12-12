@@ -74,3 +74,27 @@ describe("alignLeadRow: the sheet's own header", () => {
     expect(r.row).toEqual(["t", "Page", "slug", "", "Mug", "Bo", "b@x.com", ""]);
   });
 });
+
+describe("rows above or instead of the header", () => {
+  const fixed: [string, string, string, string] = ["2026-12-12T00:00:00.000Z", "Page", "gift-x", ""];
+  const header = ["Timestamp", "Page", "Slug", "Variant", "Gift", "Rep email"];
+
+  it("doesn't take a title row for the header: the remembered header goes in above it", () => {
+    const p = planLeadRow(["Holiday gift claims - vendor copy"], header, fixed, { Gift: "Hoodie", "Rep email": "r@x.com" });
+    expect(p.action).toBe("insert");
+    expect(p.header).toEqual(header);
+    expect(p.row).toEqual(["2026-12-12T00:00:00.000Z", "Page", "gift-x", "", "Hoodie", "r@x.com"]);
+  });
+
+  it("adds a fixed column back on the right when it was renamed, instead of dropping its value", () => {
+    const p = planLeadRow(["Claimed at", "Page", "Slug", "Variant", "Gift"], null, fixed, { Gift: "Hoodie" });
+    expect(p.action).toBe("write");
+    expect(p.header).toEqual(["Claimed at", "Page", "Slug", "Variant", "Gift", "Timestamp"]);
+    expect(p.row).toEqual(["", "Page", "gift-x", "", "Hoodie", "2026-12-12T00:00:00.000Z"]);
+  });
+
+  it("doesn't force back an empty Variant column someone removed", () => {
+    const p = planLeadRow(["Timestamp", "Page", "Slug", "Gift"], null, fixed, { Gift: "Hoodie" });
+    expect(p.action).toBe("keep");
+  });
+});

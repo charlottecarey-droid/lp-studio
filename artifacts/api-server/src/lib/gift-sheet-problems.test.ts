@@ -24,6 +24,13 @@ describe("describeSheetReadError", () => {
   });
 });
 
+describe("sheetContentProblems: Slug column", () => {
+  it("flags a claims tab with no Slug column", () => {
+    const reps = new Map<string, RepAllocation>([["a@x.com", { email: "a@x.com", name: "A", allocated: { premium: 1, mid: 1, swag: 1 } }]]);
+    expect(sheetContentProblems([["Gift", "Rep Email"]], "Leads", reps)[0]).toMatch(/no "Slug" column/);
+  });
+});
+
 describe("sheetContentProblems", () => {
   it("is empty for a healthy sheet", () => {
     expect(sheetContentProblems([["Gift", "Slug", "Rep Email"]], "Leads", reps)).toEqual([]);
@@ -32,9 +39,9 @@ describe("sheetContentProblems", () => {
     expect(sheetContentProblems([["Item", "Rep Email"]], "Leads", reps)[0]).toMatch(/no "Gift" column/);
   });
   it("flags a missing Rep Email column", () => {
-    expect(sheetContentProblems([["Gift", "Rep"]], "Leads", reps)[0]).toMatch(/no "Rep Email" column/);
+    expect(sheetContentProblems([["Gift", "Slug", "Rep"]], "Leads", reps)[0]).toMatch(/no "Rep Email" column/);
   });
   it("flags an empty or missing Allocations tab", () => {
-    expect(sheetContentProblems([["Gift", "Rep Email"]], "Leads", new Map())).toEqual([expect.stringMatching(/"Allocations" tab is missing/)]);
+    expect(sheetContentProblems([["Gift", "Slug", "Rep Email"]], "Leads", new Map())).toEqual([expect.stringMatching(/"Allocations" tab is missing/)]);
   });
 });

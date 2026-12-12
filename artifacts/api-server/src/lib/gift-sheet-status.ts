@@ -68,9 +68,20 @@ export function parseOrdersTab(values: string[][]): { claimed: Map<string, numbe
   if (giftCol < 0) return { claimed, orders };
   // A stray copy of column names lower down (pasted, or a header shifted out of row 1) isn't an order.
   const names = new Set([...header.map((h) => h.toLowerCase()), "gift", "slug", "timestamp", "variant", "page"]);
+  // The same claim on the tab twice (a fill-in that ran twice, a pasted copy)
+  // is one order: same page, same timestamp, same gift.
+  const seen = new Set<string>();
   for (const row of values.slice(1)) {
     const gift = cell(row, giftCol);
     if (!gift || names.has(gift.toLowerCase()) || (slugCol >= 0 && names.has(cell(row, slugCol).toLowerCase()))) continue;
+    const slug = cell(row, slugCol);
+    const ts = cell(row, tsCol);
+    // Only on LP Studio's own to-the-millisecond timestamps: two real claims never share one.
+    if (slug && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(ts)) {
+      const k = `${slug}|${ts}|${giftKey(gift)}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+    }
     claimed.set(giftKey(gift), (claimed.get(giftKey(gift)) ?? 0) + 1);
     orders.push({ slug: cell(row, slugCol), gift, shipDate: cell(row, shipCol), deliveredDate: cell(row, deliveredCol), repEmail: cell(row, repCol).toLowerCase(), fallback: cell(row, fallbackCol).toLowerCase(), timestamp: cell(row, tsCol) });
   }
@@ -277,6 +288,7 @@ export function describeSheetReadError(err: unknown, ordersTab: string): string 
   const e = (err ?? {}) as { code?: unknown; status?: unknown; message?: unknown; response?: { status?: unknown } };
   const status = Number(e.code ?? e.status ?? e.response?.status);
   const msg = String(e.message ?? err ?? "").trim();
+  if ((err as { name?: unknown } | null)?.name === "SheetLayoutError" && msg) return msg;
   if (/protected cell|protected range|protection/i.test(msg)) return "Part of the gifting sheet is protected, so LP Studio can't write there. Add the Google Sheets service account as an editor of the protected range (Data → Protect sheets and ranges), or protect only the header row.";
   if (/unable to parse range/i.test(msg)) return `The gifting sheet has no tab named "${ordersTab}". Rename the orders tab back, or update the tab name in the gift form's Sheets settings.`;
   if (status === 403 || /permission|forbidden/i.test(msg)) return "The gifting sheet isn't shared with the Google Sheets service account. Share the sheet with the service account's email (as Editor).";
@@ -285,11 +297,18 @@ export function describeSheetReadError(err: unknown, ordersTab: string): string 
   return `The gifting sheet couldn't be read${msg ? `: ${msg.slice(0, 200)}` : ""}.`;
 }
 
+/** The claims tab can be trusted for claims: it has the "Gift" and "Slug" columns the claim checks read. */
+export function ordersTabUsable(ordersValues: string[][]): boolean {
+  const header = (ordersValues[0] ?? []).map((c) => String(c).trim());
+  return header.some((h) => /^gift$/i.test(h)) && header.some((h) => /^slug$/i.test(h));
+}
+
 /** What's missing from tabs that did load: orders-tab columns and the Allocations tab. */
 export function sheetContentProblems(ordersValues: string[][], ordersTab: string, allocations: Map<string, RepAllocation>): string[] {
   const out: string[] = [];
   const header = (ordersValues[0] ?? []).map((c) => String(c).trim());
   if (!header.some((h) => /^gift$/i.test(h))) out.push(`The "${ordersTab}" tab has no "Gift" column, so no claimed gifts can be counted.`);
+  else if (!header.some((h) => /^slug$/i.test(h))) out.push(`The "${ordersTab}" tab has no "Slug" column, so LP Studio can't tell which gift pages have already been claimed.`);
   else if (!header.some((h) => /^rep[ _-]?email$/i.test(h))) out.push(`The "${ordersTab}" tab has no "Rep Email" column, so claims can't be credited to reps (leaderboards and gifts left).`);
   if (allocations.size === 0) out.push(`The "Allocations" tab is missing or has no rows with a "Rep Email", so reps can't see their gift allocations.`);
   return out;

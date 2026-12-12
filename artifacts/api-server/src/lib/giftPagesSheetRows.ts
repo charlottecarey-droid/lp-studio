@@ -96,6 +96,34 @@ export function readPagesTabEdits(values: string[][]): PagesTabEdits {
   return { bySlug, extraHeader: extraCols.map((i) => header[i]), rows };
 }
 
+/** The tab's layout is wrong in a way LP Studio won't guess around; the message is shown to the user as is. */
+export class SheetLayoutError extends Error {
+  constructor(message: string) { super(message); this.name = "SheetLayoutError"; }
+}
+
+/**
+ * The tab's cells with a usable header row, before readPagesTabEdits. The tab
+ * is matched to pages by its "Slug" column; if row 1 was deleted or sorted
+ * away, reading it as is would lose every typed ship / delivered date and turn
+ * a page's row into column names. So:
+ *  - an empty tab, or one whose row 1 names a Slug column: returned as is;
+ *  - no Slug header, but most rows hold a known page slug where LP Studio
+ *    writes it: the header row is gone, so the rows are read as LP Studio laid
+ *    them out (columns past its own are kept as "Column N");
+ *  - anything else: null. The caller must not rewrite the tab.
+ */
+export function pagesTabWithHeader(values: string[][], knownSlugs: Set<string>): string[][] | null {
+  const filled = values.filter((r) => r.some((c) => String(c ?? "").trim()));
+  if (!filled.length) return values;
+  if ((values[0] ?? []).some((h) => /^slug$/i.test(String(h ?? "").trim()))) return values;
+  const slugAt = GIFT_PAGES_HEADER.indexOf("Slug");
+  const hits = filled.filter((r) => knownSlugs.has(String(r[slugAt] ?? "").trim())).length;
+  if (!hits || hits * 2 < filled.length) return null;
+  const width = Math.max(GIFT_PAGES_HEADER.length, ...filled.map((r) => r.length));
+  const header = [...GIFT_PAGES_HEADER, ...Array.from({ length: width - GIFT_PAGES_HEADER.length }, (_, i) => `Column ${GIFT_PAGES_HEADER.length + i + 1}`)];
+  return [header, ...values];
+}
+
 /** Emails whose pages are testing, left out of the tracking sheet (comma list in GIFT_SHEET_TEST_EMAILS). */
 export function testEmails(env: string | undefined = process.env.GIFT_SHEET_TEST_EMAILS): string[] {
   return (env ?? "charlotte.carey@meetdandy.com").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);

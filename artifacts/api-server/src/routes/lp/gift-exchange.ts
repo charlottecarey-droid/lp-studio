@@ -24,7 +24,7 @@ import { syncGiftPagesToSheet } from "../../lib/giftPagesSheet";
 import { lookupSfdcByEmails } from "../../lib/sales/sfdc-lookup";
 import { normEmail, sfSheetColumns } from "../../lib/sales/sfdc-match";
 import { appendLeadRows, appendRowToTab, readTabValues, writeToSheets } from "../../lib/google-sheets";
-import { describeSheetReadError, giftKey, repGiftSummary, type GiftTierKey } from "../../lib/gift-sheet-status";
+import { describeSheetReadError, giftKey, ordersTabUsable, repGiftSummary, type GiftTierKey } from "../../lib/gift-sheet-status";
 import { buildGiftingDigest, runningLowGifts } from "../../lib/gifting-digest";
 import { availableToOffer, balancesWithTransfers, claimCountLeaderboard, claimLeaderboard, dropAllPlan, leaderNames, parsePostInput, planPileFill, parseSendInput, parseThanks, transferForAction, type TierBalance } from "../../lib/gift-exchange";
 import { giftSheetConfigs, giftSheetHealth, invalidateGiftSheetCache, giftSourceFormId, loadSheet } from "./gift-status";
@@ -164,7 +164,7 @@ router.get("/lp/gifts/my-allocation", limiter, async (req, res): Promise<void> =
  * Salesforce columns the sheet row carries: what the export and the sheet
  * fill-in both use. `since` limits it to claims from then on.
  */
-async function savedClaimsForSheet(tenantId: number, since: Date | null): Promise<GiftClaimRow[]> {
+async function savedClaimsForSheet(tenantId: number, since: Date | null, opts: { salesforce?: boolean } = {}): Promise<GiftClaimRow[]> {
   const rows = await db
     .select({
       leadId: lpLeadsTable.id, createdAt: lpLeadsTable.createdAt, fields: lpLeadsTable.fields,
@@ -185,7 +185,7 @@ async function savedClaimsForSheet(tenantId: number, since: Date | null): Promis
   // Salesforce IDs as the sheet writes them: the submitted email, else the page's recipient email.
   const emailOf = (r: typeof rows[number]) =>
     normEmail((r.fields as Record<string, unknown> | null)?.Email) || normEmail((r.pageVariables as Record<string, unknown> | null)?.email);
-  const sf = await lookupSfdcByEmails(tenantId, rows.map(emailOf)).catch((err) => {
+  const sf = opts.salesforce === false ? new Map() : await lookupSfdcByEmails(tenantId, rows.map(emailOf)).catch((err) => {
     console.error("gift-exchange: claims salesforce lookup failed:", err);
     return new Map();
   });
@@ -231,9 +231,13 @@ router.get("/lp/gifts/claims/export", limiter, requirePermission("forms_leads"),
  * already on the sheet are never touched, so typed ship dates stay. Puts the
  * header row back first if it was deleted. Forms & Leads permission.
  */
+const sheetSyncRunning = new Set<number>();
 router.post("/lp/gifts/claims/sync-sheet", limiter, requirePermission("forms_leads"), async (req, res): Promise<void> => {
   const me = signedIn(req, res);
   if (!me) return;
+  // Two runs at once would each see the same claims missing and add them twice.
+  if (sheetSyncRunning.has(me.tenantId)) { res.status(409).json({ error: "The gifting sheet is already being updated. Try again in a minute." }); return; }
+  sheetSyncRunning.add(me.tenantId);
   try {
     const formId = await giftSourceFormId(me.tenantId);
     const sheets = formId ? await giftSheetConfigs(me.tenantId, formId) : null;
@@ -244,7 +248,13 @@ router.post("/lp/gifts/claims/sync-sheet", limiter, requirePermission("forms_lea
       if (!cfg) continue;
       try {
         const tab = cfg.tabName || "Leads";
-        const values = await readTabValues(cfg, tab).catch(() => [] as string[][]);
+        // Only a tab that doesn't exist yet reads as empty. Any other read
+        // failure stops here: treating it as an empty tab would add every
+        // claim again on top of the rows already there.
+        const values = await readTabValues(cfg, tab).catch((err) => {
+          if (/unable to parse range/i.test(String((err as Error)?.message ?? err))) return [] as string[][];
+          throw err;
+        });
         const missing = claimsMissingFromTab(claims, values);
         await appendLeadRows(cfg, missing.map(claimAsLeadRow));
         result.push({ sheet: which, added: missing.length });
@@ -265,6 +275,8 @@ router.post("/lp/gifts/claims/sync-sheet", limiter, requirePermission("forms_lea
   } catch (err) {
     console.error("gift-exchange: sheet fill-in failed:", err);
     res.status(500).json({ error: "Couldn't update the gifting sheet." });
+  } finally {
+    sheetSyncRunning.delete(me.tenantId);
   }
 });
 
@@ -536,7 +548,50 @@ router.delete("/lp/gifts/exchange/posts/:id", limiter, async (req, res): Promise
   }
 });
 
-const GIFTING_URL = "https://app.lpstudio.ai/sales/gifting";
+export const GIFTING_URL = "https://app.lpstudio.ai/sales/gifting";
+
+/** Claims this recent may still be on their way to the sheet; the missing-claims check leaves them out. */
+const CLAIM_SETTLE_MS = 15 * 60_000;
+
+/**
+ * What the Slack alert check looks at for a tenant: why the gifting sheet
+ * isn't working (the same list the gifting page shows), claims saved in LP
+ * Studio that never reached the claims tab, and gifts running low or sold
+ * out. Null for a tenant with no holiday gifting set up.
+ */
+export async function giftAlertInputs(tenantId: number, now = new Date()): Promise<{ problems: string[]; backup: string[]; low: Array<{ name: string; left: number }> } | null> {
+  const formId = await giftSourceFormId(tenantId);
+  const health = await giftSheetHealth(tenantId);
+  if (!formId && !health.problems.length) return null;
+  const problems = [...health.problems];
+  let low: Array<{ name: string; left: number }> = [];
+  if (formId) {
+    // Claims LP Studio has that the main sheet's claims tab doesn't: a write
+    // that failed, or rows deleted on the sheet. Only when the tab reads properly.
+    try {
+      const sheets = await giftSheetConfigs(tenantId, formId);
+      if (sheets) {
+        const tab = sheets.main.tabName || "Leads";
+        const values = await readTabValues(sheets.main, tab);
+        if (ordersTabUsable(values)) {
+          const settled = (await savedClaimsForSheet(tenantId, null, { salesforce: false })).filter((c) => c.submittedAt.getTime() < now.getTime() - CLAIM_SETTLE_MS);
+          const n = claimsMissingFromTab(settled, values).length;
+          if (n) problems.push(`${n} gift claim${n === 1 ? "" : "s"} saved in LP Studio ${n === 1 ? "isn't" : "aren't"} on the "${tab}" tab. Use My gift pages → All gift claims → Update gifting sheet to add ${n === 1 ? "it" : "them"}.`);
+        }
+      }
+    } catch (err) {
+      console.error("gift-exchange: missing-claims check failed:", err);
+    }
+    const sheet = await loadSheet(tenantId, formId).catch(() => null);
+    if (sheet) {
+      const display = new Map<string, string>();
+      for (const o of sheet.orders) display.set(giftKey(o.gift), o.gift.trim());
+      const gifts = [...sheet.stock].filter(([name, ordered]) => ordered > 0 && sheet.tiers?.get(name)).map(([name, ordered]) => ({ name, ordered, claimed: sheet.claimed.get(name) ?? 0 }));
+      low = runningLowGifts(gifts).map((g) => ({ ...g, name: display.get(g.name) ?? g.name }));
+    }
+  }
+  return { problems, backup: health.backup, low };
+}
 
 /**
  * The daily Slack summary for a tenant (lib/gifting-digest.ts builds the

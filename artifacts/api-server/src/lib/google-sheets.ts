@@ -298,9 +298,12 @@ export async function replaceTabValues(config: SheetsConfig, tabName: string, he
   const sheets = google.sheets({ version: "v4", auth: makeAuth(config) });
   const spreadsheetId = config.sheetId;
   const spreadsheet = await sheets.spreadsheets.get({ spreadsheetId });
-  if (!(spreadsheet.data.sheets ?? []).some((s) => s.properties?.title === tabName)) {
+  const existingTab = (spreadsheet.data.sheets ?? []).find((s) => s.properties?.title === tabName);
+  if (!existingTab) {
     await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests: [{ addSheet: { properties: { title: tabName, gridProperties: { frozenRowCount: 1 } } } }] } });
   }
+  // Rows the tab's grid had before this write; nothing can sit below that.
+  const gridRows = existingTab?.properties?.gridProperties?.rowCount ?? 0;
   // Row 1 is left alone when it already says what we'd write, so a tab whose
   // header row is protected (a common way to stop it being deleted) can still
   // be refreshed: only rows 2 and down are cleared and rewritten.
@@ -309,15 +312,28 @@ export async function replaceTabValues(config: SheetsConfig, tabName: string, he
   if (!sameHeader) {
     await sheets.spreadsheets.values.update({ spreadsheetId, range: `'${tabName}'!1:1`, valueInputOption: "RAW", requestBody: { values: [[...header, ...Array(Math.max(0, row1.length - header.length)).fill("")]] } });
   }
-  await sheets.spreadsheets.values.clear({ spreadsheetId, range: `'${tabName}'!A2:AZ` });
+  // Write the new rows over the old ones, then clear what's left below them.
+  // Never clear first: if the write after it failed (or another server read
+  // the tab in between), the tab was empty and the dates typed on it were
+  // gone for good. Each row is padded so stale cells to its right are blanked.
+  const width = Math.max(52, header.length, ...rows.map((r) => r.length));
   if (rows.length) {
     await sheets.spreadsheets.values.update({
       spreadsheetId,
       range: `'${tabName}'!A2`,
       valueInputOption: "RAW",
-      requestBody: { values: rows },
+      requestBody: { values: rows.map((r) => padRow(r, width)) },
     });
   }
+  const firstStale = rows.length + 2;
+  if (firstStale <= gridRows) {
+    await sheets.spreadsheets.values.clear({ spreadsheetId, range: `'${tabName}'!A${firstStale}:${columnLetter(width - 1)}` });
+  }
+}
+
+/** `row` with blanks added on the right up to `width` cells. */
+export function padRow(row: string[], width: number): string[] {
+  return row.length >= width ? row : [...row, ...Array<string>(width - row.length).fill("")];
 }
 
 /**

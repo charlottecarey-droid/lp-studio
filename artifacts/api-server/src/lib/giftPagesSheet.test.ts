@@ -69,3 +69,34 @@ describe("readPagesTabEdits", () => {
     expect(keptPagesTabRows(e, new Set(), GIFT_PAGES_HEADER)).toEqual([]);
   });
 });
+
+import { pagesTabWithHeader, readPagesTabEdits as readEdits, GIFT_PAGES_HEADER as PAGES_HEADER } from "./giftPagesSheetRows";
+
+describe("Gifting Landing Pages tab that lost its header row", () => {
+  const slugAt = PAGES_HEADER.indexOf("Slug");
+  const shipAt = PAGES_HEADER.indexOf("Ship date");
+  const rowFor = (slug: string, ship: string, extra?: string) => {
+    const r = PAGES_HEADER.map(() => "");
+    r[0] = `Gift for ${slug}`; r[slugAt] = slug; r[shipAt] = ship;
+    return extra ? [...r, extra] : r;
+  };
+  const known = new Set(["gift-a", "gift-b"]);
+
+  it("leaves a tab with its header, and an empty tab, as they are", () => {
+    const ok = [PAGES_HEADER, rowFor("gift-a", "12/5")];
+    expect(pagesTabWithHeader(ok, known)).toBe(ok);
+    expect(pagesTabWithHeader([], known)).toEqual([]);
+  });
+
+  it("reads the rows as LP Studio laid them out when row 1 is gone, keeping typed dates and extra columns", () => {
+    const fixedUp = pagesTabWithHeader([rowFor("gift-a", "12/5", "tracking 123"), rowFor("gift-b", "")], known);
+    expect(fixedUp).not.toBeNull();
+    const edits = readEdits(fixedUp!);
+    expect(edits.bySlug.get("gift-a")).toMatchObject({ shipDate: "12/5", extras: ["tracking 123"] });
+    expect(edits.extraHeader).toEqual([`Column ${PAGES_HEADER.length + 1}`]);
+  });
+
+  it("gives up (null) when the rows aren't recognisably LP Studio's, so the tab isn't rewritten", () => {
+    expect(pagesTabWithHeader([["notes", "more notes"], ["x", "y"]], known)).toBeNull();
+  });
+});

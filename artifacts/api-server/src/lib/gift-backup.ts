@@ -1,7 +1,7 @@
 /**
  * When the gifting sheet stops working, fill in from LP Studio's own data:
  *  - claims (orders) from the claims saved in LP Studio, when the sheet's
- *    claims tab can't be read or has no "Gift" column;
+ *    claims tab can't be read or has no "Gift" or "Slug" column;
  *  - allocations (GIFT_BACKUP_ALLOCATIONS setting) and inventory from the
  *    original sheet (gift-baseline-data.ts), when those tabs are missing or empty.
  * Each part falls back on its own, so whatever still works on the sheet wins.
@@ -13,7 +13,7 @@ import { giftKey, type GiftOrderRow, type GiftSheetData, type GiftTierKey, type 
 export interface SavedClaim { slug: string; createdAt: Date; fields: Record<string, unknown>; pageRepEmail: string | null }
 
 /** A field by name, ignoring case and spaces/underscores ("Rep email" = "rep_email"). */
-function field(fields: Record<string, unknown>, ...names: string[]): string {
+export function field(fields: Record<string, unknown>, ...names: string[]): string {
   const norm = (k: string) => k.toLowerCase().replace(/[\s_-]+/g, "");
   const want = new Set(names.map(norm));
   for (const [k, v] of Object.entries(fields)) if (want.has(norm(k)) && v != null && String(v).trim()) return String(v).trim();

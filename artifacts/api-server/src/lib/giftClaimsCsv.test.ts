@@ -13,6 +13,13 @@ describe("csvCell", () => {
     expect(csvCell("-3")).toBe("-3");
   });
   it("blanks null", () => { expect(csvCell(null)).toBe(""); });
+  it("defuses formulas that start like a number, or with a tab", () => {
+    expect(csvCell("-1+cmd|' /C calc'!A0")).toBe("'-1+cmd|' /C calc'!A0");
+    expect(csvCell("+1+HYPERLINK(1)")).toBe("'+1+HYPERLINK(1)");
+    expect(csvCell("\t=1+1")).toBe("'\t=1+1");
+    expect(csvCell("+1 (555) 010-0100")).toBe("+1 (555) 010-0100");
+    expect(csvCell("-3.5")).toBe("-3.5");
+  });
 });
 
 describe("giftClaimsCsv", () => {
