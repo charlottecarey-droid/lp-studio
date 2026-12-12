@@ -29,7 +29,7 @@ function runLine(r: Run): string {
 /**
  * Gift requests from a Google Sheet: link the reps' sheet, save which gifts
  * each tier gets (from what the wizard is showing), and LP Studio makes a page
- * for every row marked "Send?" and writes the link back. Publishers only.
+ * for every row marked "Send?" and writes the link back. Workspace admins only.
  */
 export function GiftRequestsSheet({ tier, templateId, giftNames, propsFor }: {
   /** The tier the wizard is building from. */

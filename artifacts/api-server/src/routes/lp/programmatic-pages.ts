@@ -320,6 +320,7 @@ router.get("/lp/programmatic/gift-requests", async (req, res): Promise<void> => 
   try {
     const tenantId = getTenantId(req, res);
     if (tenantId === null) return;
+    if (!req.authUser?.isAdmin) { res.status(403).json({ error: "Only workspace admins can set up sheet requests." }); return; }
     let state = await loadGiftRequests(tenantId);
     // Keep the site address links are built on current (the background check has no request to read it from).
     const origin = await getTenantOutboundOrigin(tenantId, req).catch(() => "");
@@ -332,13 +333,13 @@ router.get("/lp/programmatic/gift-requests", async (req, res): Promise<void> => 
 });
 
 // PUT /lp/programmatic/gift-requests — link the sheet, switch the check on or
-// off, set the tier used when a row leaves it blank. Publishers only: the
-// check publishes the pages it makes.
+// off, set the tier used when a row leaves it blank. Workspace admins only
+// (as are all the gift-requests routes): the check publishes the pages it makes.
 router.put("/lp/programmatic/gift-requests", async (req, res): Promise<void> => {
   try {
     const tenantId = getTenantId(req, res);
     if (tenantId === null) return;
-    if (!(await userCanPublish(req.authUser, tenantId))) { res.status(403).json({ error: "Only people who can publish pages can change this." }); return; }
+    if (!req.authUser?.isAdmin) { res.status(403).json({ error: "Only workspace admins can set up sheet requests." }); return; }
     const body = (req.body ?? {}) as { sheetUrl?: unknown; enabled?: unknown; defaultTier?: unknown };
     const patch: Partial<GiftRequestsConfig> = {};
     if (typeof body.sheetUrl === "string") {
@@ -367,7 +368,7 @@ router.put("/lp/programmatic/gift-requests/presets/:tier", async (req, res): Pro
   try {
     const tenantId = getTenantId(req, res);
     if (tenantId === null) return;
-    if (!(await userCanPublish(req.authUser, tenantId))) { res.status(403).json({ error: "Only people who can publish pages can change this." }); return; }
+    if (!req.authUser?.isAdmin) { res.status(403).json({ error: "Only workspace admins can set up sheet requests." }); return; }
     const tier = req.params.tier as RequestTier;
     if (!REQUEST_TIERS.includes(tier)) { res.status(400).json({ error: "Unknown gift tier." }); return; }
     const body = (req.body ?? {}) as { templateId?: unknown; customer?: unknown; prospect?: unknown; gifts?: unknown };
@@ -396,7 +397,7 @@ router.post("/lp/programmatic/gift-requests/run", async (req, res): Promise<void
   try {
     const tenantId = getTenantId(req, res);
     if (tenantId === null) return;
-    if (!(await userCanPublish(req.authUser, tenantId))) { res.status(403).json({ error: "Only people who can publish pages can run this." }); return; }
+    if (!req.authUser?.isAdmin) { res.status(403).json({ error: "Only workspace admins can set up sheet requests." }); return; }
     const origin = await getTenantOutboundOrigin(tenantId, req).catch(() => "");
     if (origin) await saveGiftRequests(tenantId, { origin });
     const run = await runGiftRequests(tenantId);

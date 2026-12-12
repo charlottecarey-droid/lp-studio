@@ -763,7 +763,7 @@ export default function SalesGifting() {
               {canPublish && <label className="flex items-center gap-2 pt-2"><input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} />Publish these pages now (uncheck to save them as drafts to review first)</label>}
             </Card>
             {error && <Notice tone="red">{error}</Notice>}
-            {canPublish && <GiftRequestsSheet tier={baseTier} templateId={templateId} giftNames={pickedGifts.map((g) => g.name)} propsFor={payloadFor} />}
+            {user?.isAdmin && <GiftRequestsSheet tier={baseTier} templateId={templateId} giftNames={pickedGifts.map((g) => g.name)} propsFor={payloadFor} />}
           </div>
         )}
 
