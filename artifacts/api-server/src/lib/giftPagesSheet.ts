@@ -15,7 +15,7 @@ import { normEmail } from "./sales/sfdc-match";
 import { getIntegration } from "./lpIntegrationsStore";
 import { getTenantOutboundOrigin } from "./tenantHosts";
 import { GIFT_PAGES_TAB, GIFT_PAGES_HEADER, giftPagesSheetValues, isTestGiftPage, type GiftPageRow } from "./giftPagesSheetRows";
-import { replaceTabValues, readTabValues, type SheetsConfig } from "./google-sheets";
+import { backupSheetConfig, replaceTabValues, readTabValues, writeToSheets, type SheetsConfig } from "./google-sheets";
 import { orderStatusForSlug, parseOrdersTab } from "./gift-sheet-status";
 
 export { GIFT_PAGES_TAB, GIFT_PAGES_HEADER, giftPagesSheetValues, type GiftPageRow };
@@ -88,23 +88,25 @@ export async function listGiftPages(tenantId: number, origin: string): Promise<G
 }
 
 /** Resolve the spreadsheet: the sheet a gift page's form posts orders to, with the tenant's service account. */
-async function resolveSheet(tenantId: number, pages: GiftPageRow[]): Promise<SheetsConfig | null> {
+async function resolveSheet(tenantId: number, pages: GiftPageRow[]): Promise<{ main: SheetsConfig; backup: SheetsConfig | null } | null> {
   const row = await getIntegration("google_sheets", tenantId);
   const base = row?.config as SheetsConfig | undefined;
   if (!row?.enabled || !base?.serviceAccountEmail || !base.privateKey) return null;
   const formIds = [...new Set(pages.map((p) => p.formId).filter((x): x is number => !!x))];
   let sheetId = "";
   let ordersTab = "";
+  let backupId = "";
   if (formIds.length) {
     const forms = await db.select({ id: lpFormsTable.id, sheetsConfig: lpFormsTable.sheetsConfig })
       .from(lpFormsTable).where(and(eq(lpFormsTable.tenantId, tenantId), inArray(lpFormsTable.id, formIds)));
     for (const f of forms) {
-      const c = f.sheetsConfig as { enabled?: boolean; sheetId?: string; tabName?: string } | null;
-      if (c?.enabled !== false && c?.sheetId?.trim()) { sheetId = c.sheetId.trim(); ordersTab = c.tabName?.trim() || ""; break; }
+      const c = f.sheetsConfig as { enabled?: boolean; sheetId?: string; tabName?: string; backupSheetId?: string } | null;
+      if (c?.enabled !== false && c?.sheetId?.trim()) { sheetId = c.sheetId.trim(); ordersTab = c.tabName?.trim() || ""; backupId = c.backupSheetId?.trim() || ""; break; }
     }
   }
   if (!sheetId) return null;
-  return { ...base, sheetId, ...(ordersTab ? { tabName: ordersTab } : {}) };
+  const main: SheetsConfig = { ...base, sheetId, ...(ordersTab ? { tabName: ordersTab } : {}) };
+  return { main, backup: backupSheetConfig(main, { backupSheetId: backupId }) };
 }
 
 /** Rewrite the "Gifting Landing Pages" tab. Returns the number of pages written, or null when no sheet is set up. */
@@ -112,8 +114,9 @@ export async function syncGiftPagesToSheet(tenantId: number, req: Request): Prom
   const origin = await getTenantOutboundOrigin(tenantId, req).catch(() => "");
   const all = await listGiftPages(tenantId, origin);
   const pages = all.filter((p) => !isTestGiftPage(p));
-  const cfg = await resolveSheet(tenantId, pages);
-  if (!cfg) return null;
+  const sheets = await resolveSheet(tenantId, pages);
+  if (!sheets) return null;
+  const cfg = sheets.main;
   // Ship / delivered dates are typed (or imported) on the orders tab; carry them onto each page's row.
   try {
     const { orders } = parseOrdersTab(await readTabValues(cfg, cfg.tabName || "Leads"));
@@ -124,7 +127,9 @@ export async function syncGiftPagesToSheet(tenantId: number, req: Request): Prom
       if (st.ordered && !p.giftChosen) p.giftChosen = st.gift;
     }
   } catch (err) { console.error("[gift-pages-sheet] orders tab read failed (ship status left blank):", err); }
-  await replaceTabValues(cfg, GIFT_PAGES_TAB, GIFT_PAGES_HEADER, giftPagesSheetValues(pages));
+  // The backup sheet (if any) gets the same tab.
+  const values = giftPagesSheetValues(pages);
+  await writeToSheets(cfg, sheets.backup, (c) => replaceTabValues(c, GIFT_PAGES_TAB, GIFT_PAGES_HEADER, values), "Gifting Landing Pages tab");
   return pages.length;
 }
 

@@ -21,11 +21,11 @@ import { requirePermission } from "../../middleware/requireAuth";
 import { giftClaimsCsv } from "../../lib/giftClaimsCsv";
 import { lookupSfdcByEmails } from "../../lib/sales/sfdc-lookup";
 import { normEmail, sfSheetColumns } from "../../lib/sales/sfdc-match";
-import { appendRowToTab } from "../../lib/google-sheets";
+import { appendRowToTab, writeToSheets } from "../../lib/google-sheets";
 import { giftKey, repGiftSummary, type GiftTierKey } from "../../lib/gift-sheet-status";
 import { buildGiftingDigest, runningLowGifts } from "../../lib/gifting-digest";
 import { availableToOffer, balancesWithTransfers, claimCountLeaderboard, claimLeaderboard, dropAllPlan, leaderNames, parsePostInput, planPileFill, parseSendInput, parseThanks, transferForAction, type TierBalance } from "../../lib/gift-exchange";
-import { giftSheetConfig, giftSheetHealth, giftSourceFormId, loadSheet } from "./gift-status";
+import { giftSheetConfigs, giftSheetHealth, giftSourceFormId, loadSheet } from "./gift-status";
 
 const router = Router();
 const limiter = rateLimit({ windowMs: 60_000, max: 120, standardHeaders: true, legacyHeaders: false });
@@ -376,9 +376,10 @@ router.post("/lp/gifts/exchange/posts/:id/act", limiter, async (req, res): Promi
 async function mirrorToSheet(tenantId: number, row: { from: string; to: string; tier: string; qty: number; post: string; note: string }): Promise<void> {
   try {
     const formId = await giftSourceFormId(tenantId);
-    const cfg = formId ? await giftSheetConfig(tenantId, formId) : null;
-    if (!cfg) return;
-    await appendRowToTab(cfg, TRANSFERS_TAB, TRANSFERS_HEADER, [new Date().toISOString(), row.from, row.to, TIER_LABEL[row.tier as GiftTierKey] ?? row.tier, row.qty, row.post, row.note]);
+    const sheets = formId ? await giftSheetConfigs(tenantId, formId) : null;
+    if (!sheets) return;
+    const values = [new Date().toISOString(), row.from, row.to, TIER_LABEL[row.tier as GiftTierKey] ?? row.tier, row.qty, row.post, row.note];
+    await writeToSheets(sheets.main, sheets.backup, (c) => appendRowToTab(c, TRANSFERS_TAB, TRANSFERS_HEADER, values), "Transfers row");
   } catch (err) {
     console.error("gift-exchange: Transfers tab append failed:", err);
   }

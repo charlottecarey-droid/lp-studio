@@ -387,7 +387,7 @@ export async function syncLeadToSheets(
   // sheetId / tabName are set, they redirect this form's row to a
   // different destination while still reusing the tenant's service
   // account credentials (which always come from lp_integrations).
-  override?: { enabled?: boolean; sheetId?: string; tabName?: string } | null,
+  override?: { enabled?: boolean; sheetId?: string; tabName?: string; backupSheetId?: string } | null,
 ): Promise<void> {
   if (override?.enabled === false) return;
   const row = await getIntegration("google_sheets", tenantId);
@@ -400,8 +400,9 @@ export async function syncLeadToSheets(
     tabName: override?.tabName?.trim() || baseCfg.tabName,
   };
   if (!cfg.sheetId) return;
-  const { appendLeadRow } = await import("../../lib/google-sheets");
-  await appendLeadRow(cfg, lead);
+  const { appendLeadRow, backupSheetConfig, writeToSheets } = await import("../../lib/google-sheets");
+  // The form's backup sheet (if any) gets the same row.
+  await writeToSheets(cfg, backupSheetConfig(cfg, override), (c) => appendLeadRow(c, lead), "lead row");
 }
 
 export async function syncLeadToMarketo(

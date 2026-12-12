@@ -188,7 +188,8 @@ router.put("/lp/forms/:id", async (req, res): Promise<void> => {
   }
 
   // Validate sheetsConfig if present: must be null or an object with
-  // optional { enabled:boolean, sheetId:string<=200, tabName:string<=100 }.
+  // optional { enabled:boolean, sheetId:string<=200, tabName:string<=100,
+  // backupSheetId:string<=200 (a second spreadsheet that gets the same rows) }.
   // Trims strings and rejects extra keys to keep the persisted shape clean
   // before it's consumed by syncLeadToSheets.
   if ("sheetsConfig" in updates) {
@@ -199,7 +200,7 @@ router.put("/lp/forms/:id", async (req, res): Promise<void> => {
       res.status(400).json({ error: "sheetsConfig must be an object or null" }); return;
     } else {
       const raw = sc as Record<string, unknown>;
-      const clean: { enabled?: boolean; sheetId?: string; tabName?: string } = {};
+      const clean: { enabled?: boolean; sheetId?: string; tabName?: string; backupSheetId?: string } = {};
       if ("enabled" in raw) {
         if (typeof raw.enabled !== "boolean") { res.status(400).json({ error: "sheetsConfig.enabled must be boolean" }); return; }
         clean.enabled = raw.enabled;
@@ -211,6 +212,10 @@ router.put("/lp/forms/:id", async (req, res): Promise<void> => {
       if ("tabName" in raw && raw.tabName != null && raw.tabName !== "") {
         if (typeof raw.tabName !== "string" || raw.tabName.length > 100) { res.status(400).json({ error: "sheetsConfig.tabName must be a string ≤100 chars" }); return; }
         clean.tabName = raw.tabName.trim();
+      }
+      if ("backupSheetId" in raw && raw.backupSheetId != null && raw.backupSheetId !== "") {
+        if (typeof raw.backupSheetId !== "string" || raw.backupSheetId.length > 200) { res.status(400).json({ error: "sheetsConfig.backupSheetId must be a string ≤200 chars" }); return; }
+        clean.backupSheetId = raw.backupSheetId.trim();
       }
       updates.sheetsConfig = clean;
     }

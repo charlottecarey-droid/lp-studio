@@ -76,6 +76,8 @@ interface SheetsOverrideConfig {
   enabled?: boolean;
   sheetId?: string;
   tabName?: string;
+  /** A second spreadsheet that gets the same rows, read when the main one breaks. */
+  backupSheetId?: string;
 }
 
 interface ChiliPiperConfig {
@@ -639,6 +641,16 @@ function FormEditor({ form, onSaved, onDelete }: { form: GlobalForm; onSaved: (f
                       onChange={e => set("sheetsConfig", { ...(local.sheetsConfig ?? { enabled: true }), tabName: e.target.value })}
                     />
                     <p className="text-[11px] text-muted-foreground mt-1">The tab is created automatically if it doesn't exist. Defaults to "Leads" if blank.</p>
+                  </div>
+                  <div>
+                    <Label className={LABEL_CLS}>Backup sheet ID (optional)</Label>
+                    <Input
+                      className="text-sm font-mono"
+                      placeholder="A second spreadsheet's ID"
+                      value={local.sheetsConfig?.backupSheetId ?? ""}
+                      onChange={e => set("sheetsConfig", { ...(local.sheetsConfig ?? { enabled: true }), backupSheetId: e.target.value })}
+                    />
+                    <p className="text-[11px] text-muted-foreground mt-1">Every row is written to this spreadsheet too, under the same tab names, and holiday gifting reads from it if the main sheet stops working. Make it a copy of the main sheet, share it with the same service account, and keep everyone else on view-only.</p>
                   </div>
                 </div>
               )}

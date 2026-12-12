@@ -197,3 +197,24 @@ export async function replaceTabValues(config: SheetsConfig, tabName: string, he
     requestBody: { values: [header, ...rows] },
   });
 }
+
+/**
+ * A form's backup Google Sheet (lp_forms.sheets_config.backupSheetId): same
+ * service account and tab names as the main sheet, a different spreadsheet.
+ * Null when none is set or it's the main sheet itself.
+ */
+export function backupSheetConfig(main: SheetsConfig, override: { backupSheetId?: string } | null | undefined): SheetsConfig | null {
+  const id = override?.backupSheetId?.trim();
+  return id && id !== main.sheetId ? { ...main, sheetId: id } : null;
+}
+
+/**
+ * Run one sheet write on the main sheet and, if set, the backup sheet. Each
+ * runs on its own, so one failing never stops the other; a backup failure is
+ * only logged, a main-sheet failure is thrown (after the backup has run).
+ */
+export async function writeToSheets(main: SheetsConfig, backup: SheetsConfig | null, write: (cfg: SheetsConfig) => Promise<void>, what: string): Promise<void> {
+  const [m, b] = await Promise.allSettled([write(main), backup ? write(backup) : Promise.resolve()]);
+  if (b.status === "rejected") console.error(`google-sheets: ${what} failed on the backup sheet:`, b.reason);
+  if (m.status === "rejected") throw m.reason;
+}

@@ -18,7 +18,7 @@ import { withBackup, type SavedClaim } from "../../lib/gift-backup";
 import { getRequestHost } from "../../lib/requestHost";
 import { findTenantByHost } from "../../lib/tenantHosts";
 import { getIntegration } from "../../lib/lpIntegrationsStore";
-import { readTabValues, type SheetsConfig } from "../../lib/google-sheets";
+import { backupSheetConfig, readTabValues, type SheetsConfig } from "../../lib/google-sheets";
 import { decideGiftClaim, describeSheetReadError, sheetContentProblems, fallbackNote, giftKey, orderStatusForSlug, pickFallback, parseAllocationsTab, parseInventoryTab, parseInventoryTiers, parseOrdersTab, soldOutGifts, type GiftSheetData, type GiftTierKey, type GiftTierSource } from "../../lib/gift-sheet-status";
 
 const router = Router();
@@ -46,25 +46,56 @@ export async function giftSheetConfig(tenantId: number, formId: number): Promise
   return "problem" in out ? null : out.cfg;
 }
 
+/** The gift form's main sheet and its backup sheet (null when none is set). */
+export async function giftSheetConfigs(tenantId: number, formId: number): Promise<{ main: SheetsConfig; backup: SheetsConfig | null } | null> {
+  const out = await giftSheetConfigOrProblem(tenantId, formId);
+  return "problem" in out ? null : { main: out.cfg, backup: out.backup };
+}
+
 /** The gift form's sheet config, or why there isn't one (for the gifting page's banner). */
-async function giftSheetConfigOrProblem(tenantId: number, formId: number): Promise<{ cfg: SheetsConfig } | { problem: string }> {
+async function giftSheetConfigOrProblem(tenantId: number, formId: number): Promise<{ cfg: SheetsConfig; backup: SheetsConfig | null } | { problem: string }> {
   const [form] = await db
     .select({ sheetsConfig: lpFormsTable.sheetsConfig })
     .from(lpFormsTable)
     .where(and(eq(lpFormsTable.tenantId, tenantId), eq(lpFormsTable.id, formId)));
   if (!form) return { problem: `The gift pages point at a form (#${formId}) that no longer exists. Pick the gift form again on the holiday-gifts source pages.` };
-  const override = form.sheetsConfig as { enabled?: boolean; sheetId?: string; tabName?: string } | null | undefined;
+  const override = form.sheetsConfig as { enabled?: boolean; sheetId?: string; tabName?: string; backupSheetId?: string } | null | undefined;
   if (override?.enabled === false) return { problem: "Google Sheets is turned off on the gift form. Turn it back on in the form's Sheets settings." };
   const row = await getIntegration("google_sheets", tenantId);
   if (!row?.enabled) return { problem: "The Google Sheets integration is off. Turn it on in Settings → Integrations." };
   const base = row.config as SheetsConfig;
   if (!base?.serviceAccountEmail || !base.privateKey) return { problem: "The Google Sheets integration is missing its service account credentials. Add them in Settings → Integrations." };
   const cfg: SheetsConfig = { ...base, sheetId: override?.sheetId?.trim() || base.sheetId, tabName: override?.tabName?.trim() || base.tabName };
-  return cfg.sheetId ? { cfg } : { problem: "No gifting sheet is chosen: neither the gift form nor the Google Sheets integration has a sheet ID." };
+  return cfg.sheetId ? { cfg, backup: backupSheetConfig(cfg, override) } : { problem: "No gifting sheet is chosen: neither the gift form nor the Google Sheets integration has a sheet ID." };
 }
 
 export async function loadSheet(tenantId: number, formId: number, fresh = false): Promise<GiftSheetData | null> {
   return (await loadSheetWithProblems(tenantId, formId, fresh)).data;
+}
+
+/** Read one gifting spreadsheet's claims, Inventory and Allocations tabs, and what's wrong with them. */
+async function readGiftSheet(cfg: SheetsConfig): Promise<{ data: GiftSheetData | null; problems: string[]; ordersOk: boolean }> {
+  const ordersTab = cfg.tabName || "Leads";
+  try {
+    const [ordersValues, inventoryValues, allocationValues] = await Promise.all([
+      readTabValues(cfg, ordersTab),
+      readTabValues(cfg, INVENTORY_TAB).catch(() => [] as string[][]),
+      readTabValues(cfg, ALLOCATIONS_TAB).catch(() => [] as string[][]),
+    ]);
+    const { claimed, orders } = parseOrdersTab(ordersValues);
+    const data: GiftSheetData = {
+      stock: parseInventoryTab(inventoryValues), claimed, orders,
+      tiers: parseInventoryTiers(inventoryValues), allocations: parseAllocationsTab(allocationValues),
+    };
+    return {
+      data,
+      problems: sheetContentProblems(ordersValues, ordersTab, data.allocations ?? new Map()),
+      ordersOk: (ordersValues[0] ?? []).some((h) => /^gift$/i.test(String(h).trim())),
+    };
+  } catch (err) {
+    console.error(`gift-status: sheet read failed (${cfg.sheetId}):`, err);
+    return { data: null, problems: [describeSheetReadError(err, ordersTab)], ordersOk: false };
+  }
 }
 
 async function loadSheetWithProblems(tenantId: number, formId: number, fresh = false): Promise<CacheEntry> {
@@ -74,35 +105,29 @@ async function loadSheetWithProblems(tenantId: number, formId: number, fresh = f
   let data: GiftSheetData | null = null;
   let problems: string[] = [];
   let backup: string[] = [];
-  let ordersTab = "Leads";
   let ordersOk = false;
-  try {
-    const got = await giftSheetConfigOrProblem(tenantId, formId);
-    if ("problem" in got) {
-      problems = [got.problem];
-    } else {
-      const { cfg } = got;
-      ordersTab = cfg.tabName || "Leads";
-      const [ordersValues, inventoryValues, allocationValues] = await Promise.all([
-        readTabValues(cfg, ordersTab),
-        readTabValues(cfg, INVENTORY_TAB).catch(() => [] as string[][]),
-        readTabValues(cfg, ALLOCATIONS_TAB).catch(() => [] as string[][]),
-      ]);
-      const { claimed, orders } = parseOrdersTab(ordersValues);
-      ordersOk = (ordersValues[0] ?? []).some((h) => /^gift$/i.test(String(h).trim()));
-      data = {
-        stock: parseInventoryTab(inventoryValues), claimed, orders,
-        tiers: parseInventoryTiers(inventoryValues), allocations: parseAllocationsTab(allocationValues),
-      };
-      problems = sheetContentProblems(ordersValues, ordersTab, data.allocations ?? new Map());
+  const got = await giftSheetConfigOrProblem(tenantId, formId).catch((err) => {
+    console.error("gift-status: sheet config failed:", err);
+    return { problem: "LP Studio couldn't look up the gift form's Google Sheets settings." };
+  });
+  if ("problem" in got) {
+    problems = [got.problem];
+  } else {
+    ({ data, problems, ordersOk } = await readGiftSheet(got.cfg));
+    // The main sheet has a problem: use the backup Google Sheet if it reads cleanly.
+    if (problems.length && got.backup) {
+      const b = await readGiftSheet(got.backup);
+      if (!b.problems.length) {
+        ({ data, ordersOk } = b);
+        backup = ["the backup Google Sheet"];
+      } else {
+        problems = [...problems, ...b.problems.map((p) => `Backup sheet: ${p}`)];
+      }
     }
-  } catch (err) {
-    console.error("gift-status: sheet read failed:", err);
-    problems = [describeSheetReadError(err, ordersTab)];
   }
   // Dandy's holiday gifting: whatever the sheet can't give comes from LP Studio's
   // saved claims and the original allocation / inventory lists (lib/gift-backup.ts).
-  if (problems.length) {
+  if (problems.length && !backup.length) {
     try {
       if (await isDandyTenant(tenantId)) {
         const saved = !data || !ordersOk ? await savedGiftClaims(tenantId, formId) : null;
