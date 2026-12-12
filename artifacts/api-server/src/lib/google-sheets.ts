@@ -79,7 +79,7 @@ export async function appendPersonalizedLinkRows(
 
   if (existingRows.length === 0) {
     const headers = ["Generated", "Page", "Name", "Email", "Company", "Title", "Personalized Link"];
-    await sheets.spreadsheets.values.append({
+    await sheets.spreadsheets.values.update({
       spreadsheetId,
       range,
       valueInputOption: "RAW",
@@ -98,12 +98,9 @@ export async function appendPersonalizedLinkRows(
     r.link,
   ]);
 
-  await sheets.spreadsheets.values.append({
-    spreadsheetId,
-    range,
-    valueInputOption: "RAW",
-    requestBody: { values },
-  });
+  const tab = await findTab(sheets, spreadsheetId, tabName);
+  if (tab?.sheetId == null) throw new Error(`Tab "${tabName}" not found`);
+  await appendBelowLastRow(sheets, spreadsheetId, tab.sheetId, values, "text");
 
   return { appended: values.length };
 }
@@ -135,7 +132,6 @@ export async function appendLeadRows(config: SheetsConfig, leads: LeadRow[]): Pr
     tab = await findTab(sheets, spreadsheetId, tabName);
   }
 
-  const range = `'${tabName}'!A1`;
   // The whole header row (a bare A1 would return only the first cell).
   const existing = await sheets.spreadsheets.values.get({ spreadsheetId, range: `'${tabName}'!1:1` });
   const row1 = ((existing.data.values ?? [])[0] ?? null) as string[] | null;
@@ -172,15 +168,34 @@ export async function appendLeadRows(config: SheetsConfig, leads: LeadRow[]): Pr
   }
   if (tab?.sheetId != null) await rememberHeader(sheets, spreadsheetId, tab, header);
 
-  await sheets.spreadsheets.values.append({
-    spreadsheetId,
-    range,
-    valueInputOption: "RAW",
-    requestBody: { values: rows },
-  });
+  if (tab?.sheetId == null) throw new Error(`Tab "${tabName}" not found`);
+  await appendBelowLastRow(sheets, spreadsheetId, tab.sheetId, rows, "text");
 }
 
 type SheetsClient = ReturnType<typeof google.sheets>;
+
+/** Sheets cells for one row: text as plain strings (never parsed as formulas); with "typed", numbers stay numbers. */
+export function toCells(row: Array<string | number | null | undefined>, mode: "text" | "typed"): Array<{ userEnteredValue?: { stringValue?: string; numberValue?: number } }> {
+  return row.map((v) => {
+    if (v == null || v === "") return {};
+    if (mode === "typed" && typeof v === "number" && Number.isFinite(v)) return { userEnteredValue: { numberValue: v } };
+    return { userEnteredValue: { stringValue: String(v) } };
+  });
+}
+
+/**
+ * Add rows below the last row that has data on the tab. Deliberately NOT
+ * values.append: that guesses a "table" from the range and, by default,
+ * overwrites what's there, which is how claims ended up written over the
+ * header row. appendCells always goes after the tab's last row with data.
+ */
+async function appendBelowLastRow(sheets: SheetsClient, spreadsheetId: string, sheetId: number, rows: Array<Array<string | number | null | undefined>>, mode: "text" | "typed"): Promise<void> {
+  if (!rows.length) return;
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId,
+    requestBody: { requests: [{ appendCells: { sheetId, rows: rows.map((r) => ({ values: toCells(r, mode) })), fields: "userEnteredValue" } }] },
+  });
+}
 interface TabInfo { sheetId: number | null; memory: { id: number; value: string } | null }
 
 /** A tab's numeric id and the header LP Studio remembered for it, or null when the tab doesn't exist. */
@@ -228,7 +243,9 @@ export async function appendRowToTab(config: SheetsConfig, tabName: string, head
       await sheets.spreadsheets.values.update({ spreadsheetId, range: `'${tabName}'!A1`, valueInputOption: "RAW", requestBody: { values: [header] } });
     }
   }
-  await sheets.spreadsheets.values.append({ spreadsheetId, range: `'${tabName}'!A1`, valueInputOption: "USER_ENTERED", requestBody: { values: [row] } });
+  const sheetId = tab?.sheetId ?? (await findTab(sheets, spreadsheetId, tabName))?.sheetId;
+  if (sheetId == null) throw new Error(`Tab "${tabName}" not found`);
+  await appendBelowLastRow(sheets, spreadsheetId, sheetId, [row], "typed");
 }
 
 /** Every cell of a tab (columns A–ZZ) as strings; a missing tab throws. */

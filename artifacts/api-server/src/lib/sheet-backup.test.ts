@@ -40,3 +40,14 @@ describe("writeToSheets", () => {
     expect(seen).toEqual(["MAIN"]);
   });
 });
+
+import { toCells } from "./google-sheets";
+
+describe("toCells", () => {
+  it("writes text as plain strings, blanks as empty cells", () => {
+    expect(toCells(["=SUM(A1)", "", null, 5], "text")).toEqual([{ userEnteredValue: { stringValue: "=SUM(A1)" } }, {}, {}, { userEnteredValue: { stringValue: "5" } }]);
+  });
+  it("keeps numbers as numbers when typed", () => {
+    expect(toCells([3, "Premium"], "typed")).toEqual([{ userEnteredValue: { numberValue: 3 } }, { userEnteredValue: { stringValue: "Premium" } }]);
+  });
+});
