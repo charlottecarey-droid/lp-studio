@@ -356,3 +356,32 @@ export async function writeToSheets(main: SheetsConfig, backup: SheetsConfig | n
   if (b.status === "rejected") console.error(`google-sheets: ${what} failed on the backup sheet:`, b.reason);
   if (m.status === "rejected") throw m.reason;
 }
+
+/**
+ * Write single cells on a tab people type into (0-based column, 1-based row).
+ * Plain text only (never parsed as a formula). Adds columns on the right when
+ * a cell falls outside the tab's grid. Touches nothing but the cells named.
+ */
+export async function writeCells(config: SheetsConfig, tabName: string, cells: Array<{ row: number; col: number; value: string }>): Promise<void> {
+  if (!cells.length) return;
+  const sheets = google.sheets({ version: "v4", auth: makeAuth(config) });
+  const spreadsheetId = config.sheetId;
+  const res = await sheets.spreadsheets.get({ spreadsheetId, fields: "sheets(properties(sheetId,title,gridProperties(columnCount)))" });
+  const tab = (res.data.sheets ?? []).find((s) => s.properties?.title === tabName);
+  if (tab?.properties?.sheetId == null) throw new Error(`Tab "${tabName}" not found`);
+  const have = tab.properties.gridProperties?.columnCount ?? 0;
+  const need = Math.max(...cells.map((c) => c.col)) + 1;
+  if (have && need > have) {
+    await sheets.spreadsheets.batchUpdate({ spreadsheetId, requestBody: { requests: [{ appendDimension: { sheetId: tab.properties.sheetId, dimension: "COLUMNS", length: need - have } }] } });
+  }
+  const quoted = tabName.replace(/'/g, "''");
+  for (let i = 0; i < cells.length; i += 500) {
+    await sheets.spreadsheets.values.batchUpdate({
+      spreadsheetId,
+      requestBody: {
+        valueInputOption: "RAW",
+        data: cells.slice(i, i + 500).map((c) => ({ range: `'${quoted}'!${columnLetter(c.col)}${c.row}`, values: [[c.value]] })),
+      },
+    });
+  }
+}

@@ -8,13 +8,13 @@ import { listGiftPages, syncGiftPagesToSheet, syncGiftPagesToSheetSoon, syncGift
 import { getTenantId } from "../../middleware/requireAuth";
 import { requirePlanFeature } from "../../middleware/requirePlanFeature";
 import { userCanPublish } from "./pages";
-import { loadRepDirectory, fillRepVariables, applyRepToBlocks, applyGiftProps, sanitizeGiftProps } from "../../lib/sales/rep-directory";
+import { generatePagesFromTemplate } from "../../lib/bulkGeneratePages";
+import { loadGiftRequests, saveGiftRequests, runGiftRequests, sheetIdFrom, sheetsAccount, type GiftRequestsConfig } from "../../lib/giftRequestsSheet";
+import { REQUEST_TIERS, type RequestTier } from "../../lib/giftRequestRows";
+import { sanitizeGiftProps } from "../../lib/sales/rep-directory";
 import { triggerPublishedRender } from "../../lib/triggerPublishedRender";
 import { getRequestHost } from "../../lib/requestHost";
-import { createPageHotlink, opaqueSlug } from "../../lib/ensureHotlink";
 import { getTenantOutboundOrigin } from "../../lib/tenantHosts";
-import { findOrCreateRecipientContact, type RecipientContact } from "../../lib/sales/recipient-contacts";
-import { isUniqueViolation } from "../../lib/dbErrors";
 
 const router = Router();
 
@@ -293,6 +293,122 @@ router.post("/lp/programmatic/gift-pages/sync-sheet", async (req, res): Promise<
   }
 });
 
+// ─── Gift requests from a Google Sheet ────────────────────────────
+// Reps mark people on a shared sheet; a background check (every 5 minutes, and
+// "Check now") makes their gift pages and writes each link back on its row.
+// See lib/giftRequestsSheet.ts.
+
+async function giftRequestsView(tenantId: number, state: { config: GiftRequestsConfig; enabled: boolean }) {
+  const { config: c, enabled } = state;
+  const account = await sheetsAccount(tenantId).catch(() => null);
+  return {
+    enabled,
+    sheetId: c.sheetId,
+    sheetUrl: c.sheetId ? `https://docs.google.com/spreadsheets/d/${c.sheetId}/edit` : "",
+    tabs: c.tabs,
+    defaultTier: c.defaultTier,
+    perRun: c.perRun,
+    perDay: c.perDay,
+    shareWith: account?.email ?? null,
+    presets: Object.fromEntries(REQUEST_TIERS.map((t) => [t, c.presets[t] ? { gifts: c.presets[t]!.gifts, savedBy: c.presets[t]!.savedBy, savedAt: c.presets[t]!.savedAt } : null])),
+    lastRun: c.lastRun,
+  };
+}
+
+// GET /lp/programmatic/gift-requests — the setup and the last check.
+router.get("/lp/programmatic/gift-requests", async (req, res): Promise<void> => {
+  try {
+    const tenantId = getTenantId(req, res);
+    if (tenantId === null) return;
+    let state = await loadGiftRequests(tenantId);
+    // Keep the site address links are built on current (the background check has no request to read it from).
+    const origin = await getTenantOutboundOrigin(tenantId, req).catch(() => "");
+    if (origin && origin !== state.config.origin && (state.config.sheetId || state.enabled)) state = await saveGiftRequests(tenantId, { origin });
+    res.json(await giftRequestsView(tenantId, state));
+  } catch (err) {
+    console.error("GET /lp/programmatic/gift-requests error:", err);
+    res.status(500).json({ error: "Couldn't load the sheet setup." });
+  }
+});
+
+// PUT /lp/programmatic/gift-requests — link the sheet, switch the check on or
+// off, set the tier used when a row leaves it blank. Publishers only: the
+// check publishes the pages it makes.
+router.put("/lp/programmatic/gift-requests", async (req, res): Promise<void> => {
+  try {
+    const tenantId = getTenantId(req, res);
+    if (tenantId === null) return;
+    if (!(await userCanPublish(req.authUser, tenantId))) { res.status(403).json({ error: "Only people who can publish pages can change this." }); return; }
+    const body = (req.body ?? {}) as { sheetUrl?: unknown; enabled?: unknown; defaultTier?: unknown };
+    const patch: Partial<GiftRequestsConfig> = {};
+    if (typeof body.sheetUrl === "string") {
+      const id = body.sheetUrl.trim() ? sheetIdFrom(body.sheetUrl) : "";
+      if (body.sheetUrl.trim() && !id) { res.status(400).json({ error: "That doesn't look like a Google Sheets link." }); return; }
+      patch.sheetId = id;
+    }
+    if (REQUEST_TIERS.includes(body.defaultTier as RequestTier)) patch.defaultTier = body.defaultTier as RequestTier;
+    const origin = await getTenantOutboundOrigin(tenantId, req).catch(() => "");
+    if (origin) patch.origin = origin;
+    const now = await loadGiftRequests(tenantId);
+    const sheetId = patch.sheetId ?? now.config.sheetId;
+    const enabled = typeof body.enabled === "boolean" ? body.enabled && !!sheetId : now.enabled && !!sheetId;
+    res.json(await giftRequestsView(tenantId, await saveGiftRequests(tenantId, patch, enabled)));
+  } catch (err) {
+    console.error("PUT /lp/programmatic/gift-requests error:", err);
+    res.status(500).json({ error: "Couldn't save the sheet setup." });
+  }
+});
+
+// PUT /lp/programmatic/gift-requests/presets/:tier — save the gifts and look
+// the wizard is showing as what sheet requests for this tier get.
+// Body: { templateId, customer, prospect, gifts: string[] } (customer /
+// prospect are the wizard's gift props for each audience).
+router.put("/lp/programmatic/gift-requests/presets/:tier", async (req, res): Promise<void> => {
+  try {
+    const tenantId = getTenantId(req, res);
+    if (tenantId === null) return;
+    if (!(await userCanPublish(req.authUser, tenantId))) { res.status(403).json({ error: "Only people who can publish pages can change this." }); return; }
+    const tier = req.params.tier as RequestTier;
+    if (!REQUEST_TIERS.includes(tier)) { res.status(400).json({ error: "Unknown gift tier." }); return; }
+    const body = (req.body ?? {}) as { templateId?: unknown; customer?: unknown; prospect?: unknown; gifts?: unknown };
+    const customer = sanitizeGiftProps(body.customer);
+    const prospect = sanitizeGiftProps(body.prospect);
+    const templateId = Number(body.templateId);
+    if (!customer || !prospect || !Number.isInteger(templateId)) { res.status(400).json({ error: "The gift setup is incomplete." }); return; }
+    const [source] = await db.select({ id: lpPagesTable.id }).from(lpPagesTable)
+      .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.id, templateId), eq(lpPagesTable.slug, GIFT_SOURCE_SLUGS[tier])));
+    if (!source) { res.status(400).json({ error: "That isn't this tier's gift page." }); return; }
+    const now = await loadGiftRequests(tenantId);
+    const presets = { ...now.config.presets, [tier]: {
+      templateId, customer, prospect,
+      gifts: Array.isArray(body.gifts) ? body.gifts.map(String).slice(0, 20) : [],
+      savedBy: req.authUser?.email ?? null, savedAt: new Date().toISOString(),
+    } };
+    res.json(await giftRequestsView(tenantId, await saveGiftRequests(tenantId, { presets })));
+  } catch (err) {
+    console.error("PUT /lp/programmatic/gift-requests/presets error:", err);
+    res.status(500).json({ error: "Couldn't save the gift setup." });
+  }
+});
+
+// POST /lp/programmatic/gift-requests/run — check the sheet now.
+router.post("/lp/programmatic/gift-requests/run", async (req, res): Promise<void> => {
+  try {
+    const tenantId = getTenantId(req, res);
+    if (tenantId === null) return;
+    if (!(await userCanPublish(req.authUser, tenantId))) { res.status(403).json({ error: "Only people who can publish pages can run this." }); return; }
+    const origin = await getTenantOutboundOrigin(tenantId, req).catch(() => "");
+    if (origin) await saveGiftRequests(tenantId, { origin });
+    const run = await runGiftRequests(tenantId);
+    if (!run) { res.status(409).json({ error: "A check is already running. Try again in a minute." }); return; }
+    if (run.created) syncGiftPagesToSheetSoon(tenantId, req);
+    res.json({ run, ...(await giftRequestsView(tenantId, await loadGiftRequests(tenantId))) });
+  } catch (err) {
+    console.error("POST /lp/programmatic/gift-requests/run error:", err);
+    res.status(500).json({ error: "Couldn't check the sheet." });
+  }
+});
+
 // POST /lp/programmatic/publish-pages — publish drafts a bulk run created.
 // Body: { pageIds: number[] }. Tenant-scoped, non-template pages only, and only
 // for users allowed to publish; same effect as bulk-generate with publish: true.
@@ -382,115 +498,18 @@ router.post("/lp/programmatic/bulk-generate", async (req, res): Promise<void> =>
     const canPublish = wantsPublish ? await userCanPublish(req.authUser, tenantId) : false;
     const status = wantsPublish && canPublish ? "published" : "draft";
 
-    const needsReps = rows.some((r) => typeof r?.variables?.rep_email === "string" && r.variables.rep_email.trim());
-    const repDir = needsReps ? await loadRepDirectory(tenantId) : null;
-    const repUnmatched = new Set<string>();
-
-    // Gifting wizard: restyle the template's gift blocks once for the whole batch.
-    const giftOverride = sanitizeGiftProps(gifts);
-    const baseBlocks = Array.isArray(template.blocks) ? template.blocks : [];
-
     const useHotlinks = hotlinks === true;
-    const origin = useHotlinks ? await getTenantOutboundOrigin(tenantId, req) : "";
-    const created: Array<{ index: number; id: number; slug: string; status: string; url?: string }> = [];
-    const errors: Array<{ index: number; slug: string; error: string }> = [];
+    const { created: made, errors, repUnmatched, usedGifts } = await generatePagesFromTemplate({
+      tenantId, template, rows, status, autoSuffix, gifts, hotlinks: useHotlinks,
+      origin: useHotlinks ? await getTenantOutboundOrigin(tenantId, req) : "",
+      createdByName: req.authUser?.name ?? null,
+      createdByEmail: req.authUser?.email ?? null,
+      requestHost: getRequestHost(req),
+    });
+    // The contact id is for server-side callers; the response keeps its shape.
+    const created = made.map(({ contactId: _contactId, ...c }) => c);
 
-    const baseVars = (template.pageVariables && typeof template.pageVariables === "object" && !Array.isArray(template.pageVariables))
-      ? template.pageVariables as Record<string, string>
-      : {};
-
-    for (let index = 0; index < rows.length; index++) {
-      const row = rows[index];
-      const rawSlug = useHotlinks ? "(hotlink)" : String(row?.slug ?? "").trim().toLowerCase();
-      if (!rawSlug) {
-        errors.push({ index, slug: "", error: "Missing slug" });
-        continue;
-      }
-      let rowVars: Record<string, string> = {};
-      for (const [k, v] of Object.entries(row.variables ?? {})) rowVars[String(k).toLowerCase()] = String(v ?? "");
-      let repMatched = false;
-      if (repDir) {
-        const filled = fillRepVariables(rowVars, repDir);
-        rowVars = filled.vars;
-        if (filled.matched === false) repUnmatched.add(rowVars.rep_email.trim());
-        repMatched = filled.matched === true;
-      }
-      const templateBlocks = giftOverride ? applyGiftProps(baseBlocks, giftOverride) : baseBlocks;
-      const pageBlocks = repMatched ? applyRepToBlocks(templateBlocks, rowVars) : templateBlocks;
-      // Merge template pageVariables with row-specific overrides
-      const mergedVars = { ...baseVars, ...rowVars };
-      const who = [rowVars.first_name, rowVars.last_name].filter(Boolean).join(" ") || rowVars.company || (useHotlinks ? "Recipient" : rawSlug);
-
-      // Hotlink pages are tied to a real contact + account (created if new), so
-      // views name the recipient and the page files under their account.
-      let recipient: RecipientContact | null = null;
-      if (useHotlinks) {
-        try {
-          recipient = await findOrCreateRecipientContact(tenantId, rowVars, req.authUser?.name ?? null);
-        } catch (contactErr) {
-          console.error("bulk-generate: recipient contact failed:", contactErr);
-        }
-      }
-
-      let done = false;
-      for (let attempt = 0; attempt < (autoSuffix || useHotlinks ? 20 : 1) && !done; attempt++) {
-        const slug = useHotlinks ? opaqueSlug() : attempt === 0 ? rawSlug : `${rawSlug}-${attempt + 1}`;
-        try {
-          const [page] = await db
-            .insert(lpPagesTable)
-            .values({
-              tenantId,
-              title: `${template.title} — ${who}`,
-              slug,
-              blocks: pageBlocks,
-              status,
-              customCss: template.customCss ?? "",
-              metaTitle: template.metaTitle ?? "",
-              metaDescription: template.metaDescription ?? "",
-              ogImage: template.ogImage ?? "",
-              // The template's share-card wording and look carry to every page made from it
-              // (the captured card image does not: each page captures its own).
-              ogCardHeadline: template.ogCardHeadline ?? null,
-              ogCardSubheadline: template.ogCardSubheadline ?? null,
-              ogCardBackground: template.ogCardBackground ?? null,
-              ogCardPartnerLogo: template.ogCardPartnerLogo ?? null,
-              ogCardLinkLabel: template.ogCardLinkLabel ?? null,
-              animationsEnabled: template.animationsEnabled ?? true,
-              smoothScroll: template.smoothScroll ?? true,
-              styleOverrides: template.styleOverrides ?? null,
-              pageVariables: mergedVars,
-              ...(recipient ? { accountId: recipient.accountId } : {}),
-              createdBy: req.authUser?.email ?? null,
-            })
-            .returning({ id: lpPagesTable.id, slug: lpPagesTable.slug, status: lpPagesTable.status });
-          let url: string | undefined;
-          if (useHotlinks) {
-            try {
-              const link = await createPageHotlink(tenantId, page.id, recipient);
-              url = `${origin}/p/${link.token}`;
-            } catch (linkErr) {
-              // No link, no point keeping an unreachable-by-design page.
-              await db.delete(lpPagesTable).where(eq(lpPagesTable.id, page.id)).catch(() => {});
-              throw linkErr;
-            }
-          }
-          created.push({ index, id: page.id, slug: page.slug, status: page.status, ...(url ? { url } : {}) });
-          if (page.status === "published") {
-            triggerPublishedRender({ pageId: page.id, requestHost: getRequestHost(req) });
-          }
-          done = true;
-        } catch (err: unknown) {
-          const message = err instanceof Error ? err.message : String(err);
-          const isDupe = isUniqueViolation(err) || message.includes("23505") || message.includes("duplicate");
-          if (isDupe && (autoSuffix || useHotlinks)) continue;
-          errors.push({ index, slug, error: isDupe ? "Slug already exists" : "Failed to create" });
-          done = true;
-        }
-      }
-      if (!done) errors.push({ index, slug: useHotlinks ? "" : rawSlug, error: "Slug already exists" });
-    }
-
-    if (giftOverride && created.length) syncGiftPagesToSheetSoon(tenantId, req);
+    if (usedGifts && created.length) syncGiftPagesToSheetSoon(tenantId, req);
     res.json({
       success: true,
       pagesGenerated: created.length,
@@ -499,7 +518,7 @@ router.post("/lp/programmatic/bulk-generate", async (req, res): Promise<void> =>
       failed: errors,
       published: status === "published",
       publishSkipped: wantsPublish && !canPublish ? "You don't have permission to publish, so the pages were created as drafts." : null,
-      repUnmatched: [...repUnmatched],
+      repUnmatched,
     });
   } catch (err) {
     console.error("POST /lp/programmatic/bulk-generate error:", err);
