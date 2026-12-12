@@ -37,6 +37,8 @@ interface EmailDraftResult {
   sources?: string[];
   hookSource?: string | null;
   emailTheme?: string | null;
+  personalization?: string | null;
+  titleUpdate?: string | null;
   researchText?: ResearchText;
   factWarnings?: FactWarning[];
 }
@@ -67,6 +69,8 @@ export function useEmailDraft(urlContactId: number | null) {
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [hookSource, setHookSource] = useState<string | null>(null);
   const [emailTheme, setEmailTheme] = useState<string | null>(null);
+  const [personalization, setPersonalization] = useState<string | null>(null);
+  const [titleUpdate, setTitleUpdate] = useState<string | null>(null);
   const [researchText, setResearchText] = useState<ResearchText | null>(null);
   const [factWarnings, setFactWarnings] = useState<FactWarning[]>([]);
   const [error, setError] = useState("");
@@ -169,6 +173,9 @@ export function useEmailDraft(urlContactId: number | null) {
     setBody("");
     setSources([]);
     setHookSource(null);
+    setEmailTheme(null);
+    setPersonalization(null);
+    setTitleUpdate(null);
     setResearchText(null);
     setFactWarnings([]);
     setBrief("");
@@ -197,6 +204,8 @@ export function useEmailDraft(urlContactId: number | null) {
       setSources(data.sources ?? []);
       setHookSource(data.hookSource ?? null);
       setEmailTheme(data.emailTheme ?? null);
+      setPersonalization(data.personalization ?? null);
+      setTitleUpdate(data.titleUpdate ?? null);
       setResearchText(data.researchText ?? null);
       setFactWarnings(Array.isArray(data.factWarnings) ? data.factWarnings : []);
     } catch (err) {
@@ -267,12 +276,6 @@ export function useEmailDraft(urlContactId: number | null) {
     setTimeout(() => setCopiedFull(false), 1800);
   }
 
-  function openInEmailClient() {
-    if (!selectedContact?.email) return;
-    const currentBody = textareaRef.current?.value ?? body;
-    window.location.href = `mailto:${selectedContact.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(currentBody)}`;
-  }
-
   function openInGmail() {
     if (!selectedContact?.email) return;
     const currentBody = textareaRef.current?.value ?? body;
@@ -318,7 +321,7 @@ export function useEmailDraft(urlContactId: number | null) {
     // Email
     generating, subject, body, hasMicrosite, micrositeUrl, researchUsed,
     sources, sourcesOpen, setSourcesOpen,
-    hookSource, emailTheme, researchText, error,
+    hookSource, emailTheme, personalization, titleUpdate, researchText, error,
     factWarnings,
     generateEmail,
     textareaRef,
@@ -326,7 +329,7 @@ export function useEmailDraft(urlContactId: number | null) {
     // Copy
     copiedSubject, copiedFull, copiedMicrosite,
     copySubject, copyFull, copyMicrosite,
-    openInEmailClient, openInGmail,
+    openInGmail,
 
     // Brief
     briefLoading, brief, briefError, briefOpen, setBriefOpen,

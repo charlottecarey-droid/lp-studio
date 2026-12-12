@@ -215,3 +215,28 @@ describe("spaceOutEmailSections", () => {
     expect(spaceOutEmailSections(raw)).toBe("Hi Jason,\n\nProblem.\n\nProof.");
   });
 });
+
+describe("draft email post-processing", () => {
+  it("splits the metadata lines off the body and treats 'none' as absent", async () => {
+    const { extractDraftMeta } = await import("./draft-email");
+    const m = extractDraftMeta("Hi Ada,\n\nBody.\n\nBest,\nHOOK_SOURCE: pain point\nTHEME: Remakes\nPERSONALIZATION: [6 months into the role; 400+ clinics]\nTITLE_UPDATE: none");
+    expect(m.body).toBe("Hi Ada,\n\nBody.\n\nBest,");
+    expect(m.hookSource).toBe("pain point");
+    expect(m.theme).toBe("Remakes");
+    expect(m.personalization).toBe("6 months into the role; 400+ clinics");
+    expect(m.titleUpdate).toBe("");
+  });
+  it("signs a bare closing with the sender's first name only", async () => {
+    const { signOff } = await import("./draft-email");
+    expect(signOff("Hi,\n\nBest,", "Charlotte Carey")).toBe("Hi,\n\nBest,\nCharlotte");
+    expect(signOff("Hi,\n\nBest,", "")).toBe("Hi,\n\nBest,");
+    expect(signOff("Hi,\n\nBest,", "a@b.com")).toBe("Hi,\n\nBest,");
+    expect(signOff("Hi,\n\nBest,\nSam", "Charlotte")).toBe("Hi,\n\nBest,\nSam");
+  });
+  it("tells the model to personalize from durable context and lay the link out on its own line", () => {
+    const prompt = buildPrompt(makeBrandCtx(), { hasMicrosite: true });
+    expect(prompt).toContain("PERSONAL CONTEXT IS NOT NEWS");
+    expect(prompt).toContain("PERSONALIZATION:");
+    expect(prompt).toMatch(/\n\[MICROSITE_URL\]\n/);
+  });
+});

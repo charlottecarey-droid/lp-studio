@@ -9,13 +9,15 @@
  *   POST   /lp/google/send-page-email  send a page's link + preview from the
  *                                 member's own Gmail (needs the optional send
  *                                 permission, asked for with auth-url?mail=1)
+ *   POST   /lp/google/send-draft-email  send a drafted email to one of the
+ *                                 tenant's own contacts from the member's Gmail
  */
 import { Router, type IRouter, type Request, type Response } from "express";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db, lpGoogleConnectionsTable, lpPagesTable, lpRoomSettingsTable, salesContactsTable, salesEmailSendsTable, salesHotlinksTable, salesSignalsTable } from "@workspace/db";
 import { broadcastSignal } from "../sales/signals";
 import { sfdcService } from "../../lib/sfdc-service";
-import { buildPageEmailMime, canSendMail, isEmailAddress, isWebUrl, sendGmail } from "../../lib/gmailSend";
+import { buildPageEmailMime, buildTextEmailMime, canSendMail, isEmailAddress, isWebUrl, sendGmail } from "../../lib/gmailSend";
 import { getTenantId } from "../../middleware/requireAuth";
 import { encryptCredential } from "../../lib/encryption";
 import { getRequestHost } from "../../lib/requestHost";
@@ -200,6 +202,62 @@ router.post("/lp/google/send-page-email", async (req: Request, res: Response): P
     })().catch((err) => req.log.warn({ err, pageId }, "gmail page send: activity log failed"));
   } catch (err) {
     req.log.error({ err }, "gmail page send failed");
+    if (!res.headersSent) res.status(500).json({ error: "Could not send the email" });
+  }
+});
+
+router.post("/lp/google/send-draft-email", async (req: Request, res: Response): Promise<void> => {
+  try {
+    const tenantId = getTenantId(req, res);
+    if (tenantId == null) return;
+    const userId = req.authUser?.userId;
+    if (!userId) {
+      res.status(401).json({ error: "Sign in first" });
+      return;
+    }
+    const contactId = Number(req.body?.contactId);
+    const subject = text(req.body?.subject, 200).trim();
+    const body = text(req.body?.body, 10000).trim();
+    if (!Number.isInteger(contactId) || !subject || !body) {
+      res.status(400).json({ error: "A contact, a subject and an email body are required." });
+      return;
+    }
+    // The recipient is always the contact's own address on file, never one the caller supplies.
+    const [contact] = await db.select().from(salesContactsTable).where(and(eq(salesContactsTable.id, contactId), eq(salesContactsTable.tenantId, tenantId))).limit(1);
+    if (!contact) {
+      res.status(404).json({ error: "Contact not found" });
+      return;
+    }
+    const to = (contact.email ?? "").trim();
+    if (!isEmailAddress(to)) {
+      res.status(400).json({ error: "This contact has no valid email address." });
+      return;
+    }
+    const [conn] = await db.select().from(lpGoogleConnectionsTable).where(mine(tenantId, userId)).limit(1);
+    if (!canSendMail(conn)) {
+      res.status(409).json({ error: "Connect Google with sending turned on in Settings first.", reconnect: true });
+      return;
+    }
+    const sent = await sendGmail(conn!.id, buildTextEmailMime({ to, subject, body }));
+    if (!sent.ok) {
+      req.log.warn({ connectionId: conn!.id, reason: sent.reason }, "gmail draft send failed");
+      res.status(sent.reason === "reconnect" ? 409 : 502).json({ error: sent.error, reconnect: sent.reason === "reconnect" });
+      return;
+    }
+    res.json({ ok: true, from: conn!.googleEmail, to });
+
+    // Activity log, after the reply: the email is already out, so a logging hiccup must not look like a failed send.
+    void (async () => {
+      await db.insert(salesEmailSendsTable).values({ contactId: contact.id, hotlinkId: null, email: to, status: "sent", sentAt: new Date(), metadata: { via: "gmail", draft: true, gmailMessageId: sent.messageId, sentBy: conn!.googleEmail } });
+      const [sig] = await db.insert(salesSignalsTable).values({ tenantId, accountId: contact.accountId, contactId: contact.id, hotlinkId: null, type: "email_sent", source: subject, metadata: { single: true, via: "gmail", draft: true } }).returning();
+      if (sig) broadcastSignal(sig);
+      if (contact.salesforceId) {
+        const sf = await sfdcService.getActiveConnection(tenantId);
+        if (sf) await sfdcService.logEmailActivity(sf.id, { contactSalesforceId: contact.salesforceId, subject });
+      }
+    })().catch((err) => req.log.warn({ err, contactId }, "gmail draft send: activity log failed"));
+  } catch (err) {
+    req.log.error({ err }, "gmail draft send failed");
     if (!res.headersSent) res.status(500).json({ error: "Could not send the email" });
   }
 });

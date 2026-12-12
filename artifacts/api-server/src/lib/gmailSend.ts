@@ -85,6 +85,37 @@ export function buildPageEmailMime(e: PageEmail, boundary = `lp_${Date.now().toS
   ].join("\r\n");
 }
 
+/** A drafted plain-text email as HTML: escaped, line breaks kept, bare http(s) links made clickable. */
+export function buildTextEmailHtml(body: string): string {
+  const html = esc(body.trim())
+    .replace(/https?:\/\/[^\s<]+[^\s<.,;:!?)\]]/g, (u) => `<a href="${u}" target="_blank" style="color:#2563eb;">${u}</a>`)
+    .replace(/\r?\n/g, "<br>");
+  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#111;">${html}</div>`;
+}
+
+/** A rep's drafted email (plain text in, never caller HTML). No From header: Gmail fills in the connected account. */
+export function buildTextEmailMime(e: { to: string; subject: string; body: string }, boundary = `lp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}`): string {
+  return [
+    `To: ${e.to}`,
+    `Subject: ${encodeHeader(e.subject)}`,
+    "MIME-Version: 1.0",
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    "",
+    `--${boundary}`,
+    "Content-Type: text/plain; charset=UTF-8",
+    "Content-Transfer-Encoding: base64",
+    "",
+    b64Lines(`${e.body.trim()}\n`),
+    `--${boundary}`,
+    "Content-Type: text/html; charset=UTF-8",
+    "Content-Transfer-Encoding: base64",
+    "",
+    b64Lines(buildTextEmailHtml(e.body)),
+    `--${boundary}--`,
+    "",
+  ].join("\r\n");
+}
+
 export type GmailSendResult = { ok: true; messageId: string } | { ok: false; reason: "reconnect" | "failed"; error: string };
 
 /** Send one message as the connection's Google account. */

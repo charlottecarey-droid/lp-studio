@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { useRoute, useLocation } from "wouter";
-import { Copy, Check, Loader2, Mail, Sparkles, Globe, ChevronDown, ChevronUp, ExternalLink, FileText, ArrowLeft, RefreshCw, Save, AlertTriangle } from "lucide-react";
+import { Copy, Check, Loader2, Sparkles, Globe, ChevronDown, ChevronUp, ExternalLink, FileText, ArrowLeft, RefreshCw, Save, AlertTriangle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { SalesLayout } from "@/components/layout/sales-layout";
 import { SearchableDropdown, type DropdownItem } from "@/components/ui/searchable-dropdown";
 import { useEmailDraft } from "@/hooks/use-email-draft";
+import { GmailSendButton, researchSummary } from "@/components/sales/DraftEmailSend";
 
 function formatSourceLabel(url: string): string {
   try { return new URL(url).hostname.replace(/^www\./, ""); }
@@ -180,23 +181,19 @@ export default function SalesDraftEmail() {
             {!d.generating && !d.error && d.subject && (
               <div className="space-y-4">
                 {/* Research badge + sources */}
-                {(d.researchUsed || d.sources.length > 0) && (
+                {(
                   <div className="rounded-lg border border-border overflow-hidden">
                     <button
                       onClick={() => d.setSourcesOpen((o) => !o)}
                       className="w-full flex items-center gap-2 px-3 py-2 bg-muted/50 hover:bg-muted/80 transition-colors"
                     >
                       <Globe className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                      <p className="text-[11px] text-muted-foreground italic flex-1 text-left">
-                        {d.emailTheme
-                          ? `Thread: ${d.emailTheme}`
-                          : d.hookSource === "pain point"
-                            ? "Written from role-based pain point (no recent research found)"
-                            : d.hookSource
-                              ? `Hook sourced from ${formatSourceLabel(d.hookSource)}`
-                              : "Personalized using web research"}
-                        {d.sources.length > 0 && d.hookSource !== "pain point" && ` · ${d.sources.length} source${d.sources.length !== 1 ? "s" : ""} cited`}
-                      </p>
+                      <div className="flex-1 text-left">
+                        <p className="text-[11px] text-foreground font-medium">
+                          {researchSummary({ researchUsed: d.researchUsed, sourceCount: d.sources.length, hookSource: d.hookSource, personalization: d.personalization })}
+                        </p>
+                        {d.emailTheme && <p className="text-[11px] text-muted-foreground italic">Thread: {d.emailTheme}</p>}
+                      </div>
                       {d.sources.length > 0 && (
                         d.sourcesOpen ? <ChevronUp className="w-3.5 h-3.5 text-muted-foreground shrink-0" /> : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                       )}
@@ -222,6 +219,13 @@ export default function SalesDraftEmail() {
                         })}
                       </div>
                     )}
+                  </div>
+                )}
+
+                {d.titleUpdate && (
+                  <div className="flex items-start gap-2 px-3 py-2 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-xs">
+                    <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0 text-amber-500" />
+                    <p>Research shows their title is now <span className="font-semibold">{d.titleUpdate}</span>{d.selectedContact?.title ? <> — your records say “{d.selectedContact.title}”</> : null}. The email was written for the newer title.</p>
                   </div>
                 )}
 
@@ -310,7 +314,7 @@ export default function SalesDraftEmail() {
                   <textarea
                     ref={d.textareaRef}
                     defaultValue={d.body}
-                    className="w-full text-sm text-foreground leading-relaxed border border-border rounded-xl p-4 min-h-[120px] resize-none focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40 font-mono bg-muted/20 overflow-hidden"
+                    className="w-full text-sm text-foreground leading-relaxed border border-border rounded-xl p-4 min-h-[120px] resize-none focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40 bg-muted/20 overflow-hidden"
                     onInput={(e) => { const t = e.currentTarget; t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }}
                     onFocus={(e) => { const t = e.currentTarget; t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }}
                   />
@@ -331,10 +335,12 @@ export default function SalesDraftEmail() {
 
                   {d.selectedContact?.email && (
                     <>
-                      <Button onClick={d.openInEmailClient} variant="outline" className="gap-2" title="Open in default email client">
-                        <Mail className="w-4 h-4" />
-                        Email client
-                      </Button>
+                      <GmailSendButton
+                        contactId={d.selectedContact.id}
+                        toEmail={d.selectedContact.email}
+                        getSubject={() => d.subject}
+                        getBody={() => d.textareaRef.current?.value ?? d.body}
+                      />
                       <Button onClick={d.openInGmail} className="gap-2 bg-[#EA4335] text-white hover:bg-[#d33426]" title="Open in Gmail">
                         <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
                           <path d="M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.272H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L5.455 4.64 12 9.548l6.545-4.91 1.528-1.145C21.69 2.28 24 3.434 24 5.457z" />

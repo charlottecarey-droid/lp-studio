@@ -48,3 +48,15 @@ export async function sendPageEmail(input: PageEmailInput): Promise<string | nul
     return "Couldn't reach LP Studio. Check your connection and try again.";
   }
 }
+
+/** Send a drafted email to a contact (their address on file) from the member's Gmail. Resolves to an error message, or null when it went out. */
+export async function sendDraftEmail(input: { contactId: number; subject: string; body: string }): Promise<string | null> {
+  try {
+    const r = await fetch("/api/lp/google/send-draft-email", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
+    if (r.ok) return null;
+    const j = (await r.json().catch(() => ({}))) as { error?: string };
+    return j.error ?? "Couldn't send the email. Try again.";
+  } catch {
+    return "Couldn't reach LP Studio. Check your connection and try again.";
+  }
+}

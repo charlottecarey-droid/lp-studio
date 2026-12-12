@@ -36,6 +36,41 @@ export function spaceOutEmailSections(text: string): string {
     .join("\n\n");
 }
 
+const META_KEYS = ["HOOK_SOURCE", "THEME", "PERSONALIZATION", "TITLE_UPDATE"] as const;
+
+/**
+ * Split the model's trailing metadata lines (HOOK_SOURCE / THEME /
+ * PERSONALIZATION / TITLE_UPDATE) off the email body. "none"-style values
+ * come back as "" so callers can treat them as absent.
+ */
+export function extractDraftMeta(raw: string): {
+  body: string; hookSource: string; theme: string; personalization: string; titleUpdate: string;
+} {
+  const values: Record<string, string> = {};
+  let cut = raw.length;
+  for (const key of META_KEYS) {
+    const m = raw.match(new RegExp(`(?:^|\\n)[ \\t]*\\**${key}\\**:[ \\t]*(.*)`));
+    if (!m) continue;
+    cut = Math.min(cut, m.index ?? raw.length);
+    values[key] = m[1].trim().replace(/^\[|\]$/g, "").replace(/^["“]|["”]$/g, "").trim();
+  }
+  const real = (v: string | undefined) => (v && !/^(none|n\/a|null)\.?$/i.test(v) ? v : "");
+  return {
+    body: raw.slice(0, cut).trimEnd(),
+    hookSource: values.HOOK_SOURCE ?? "",
+    theme: real(values.THEME),
+    personalization: real(values.PERSONALIZATION),
+    titleUpdate: real(values.TITLE_UPDATE),
+  };
+}
+
+/** Put the sender's first name under a bare closing ("Best,") so the email is ready to send. */
+export function signOff(body: string, senderName: string): string {
+  const first = senderName.trim().split(/\s+/)[0] ?? "";
+  if (!first || first.includes("@")) return body;
+  return /(^|\n)(Best|Thanks|Cheers|Regards|Best regards),?[ \t]*$/i.test(body) ? `${body}\n${first}` : body;
+}
+
 const router = Router();
 
 // ─── Simple in-memory rate limiter for AI routes ────────────
@@ -396,8 +431,17 @@ Never put punctuation or words on the same line as [MICROSITE_URL]. Do NOT inven
 Today's date is ${todayStr}. The 6-month cutoff is ${cutoffStr}.
 ANY news, event, quote, hire, or announcement that occurred BEFORE ${cutoffStr} must be completely ignored as a hook.
 If you are not certain something happened after ${cutoffStr}, do NOT use it as a hook.
-When in doubt, lead with a pain point tailored to their role instead.
-This rule is absolute — do not use old information even if it seems relevant.
+If you are unsure whether a NEWS item is recent, don't present it as news.
+This applies to news and events only — it does NOT stop you personalizing (see PERSONAL CONTEXT below).
+
+✅ PERSONAL CONTEXT IS NOT NEWS — USE IT:
+Durable facts about ${firstName || "this person"} and ${accountName} have no expiry and SHOULD be used to make the email specific to them:
+- their current role and remit, and how long they've been in it (starting or being promoted into the role within the last 12 months counts — "new in seat" is a strong, natural angle)
+- their career background, when it explains what they care about
+- the company's real footprint: number of locations, regions/provinces/states, ownership model, growth strategy
+- priorities they or the company have stated publicly
+State these plainly as things you know — never as "I saw you recently…" unless it is genuinely recent news.
+If the research or briefing contains ANY such detail, the email MUST use at least one. A generic email that could be sent unchanged to anyone with the same job title is a failure.
 
 ⚠️ LOCATION MILESTONE RULE:
 Our database shows ${accountName} currently has ${numLocations ?? "an unknown number of"} locations.
@@ -406,16 +450,21 @@ If research mentions them "opening their Nth location" and N is less than or equ
 ⚠️ LINKEDIN PROFILE RULE:
 LinkedIn profile pages are NOT news sources. Career history, "About" sections, job descriptions, and company milestones listed on a LinkedIn profile are biographical, not current events — they can be years old.
 Do NOT use a LinkedIn profile page as evidence that something happened recently.
-Only use LinkedIn as a source if the research contains a specific, dated post or article by the person published after ${cutoffStr}.
+Only present LinkedIn content as NEWS if the research contains a specific, dated post or article by the person published after ${cutoffStr}.
+A LinkedIn profile IS a fine source for personal context: current title, when they started the role, remit, and background.
+
+⚠️ TITLE RULE:
+The CRM title in CONTACT below can be out of date. If the research clearly shows a different current title for ${firstName || "this person"} at ${accountName}, trust the research when choosing the angle, and report it on the TITLE_UPDATE line.
 
 The research below was gathered before writing. Only use items that clearly fall after ${cutoffStr}.
 
 HOOK PRIORITY ORDER (always follow this):
 1. BEST: A specific, recent (post-${cutoffStr}) fact about ${firstName} personally — a talk they gave, a quote, a post, a career move, a published article
 2. GOOD: A specific, recent (post-${cutoffStr}) company event — acquisition, expansion, new market, leadership hire
-3. FALLBACK: A pain point directly relevant to their role — use this if research yields nothing recent and verifiable
+3. STILL PERSONAL: Their role-specific pain point, made concrete with PERSONAL CONTEXT (their remit, tenure, or the company's actual footprint) — use this when there is no recent news
+4. LAST RESORT: A plain role-based pain point — ONLY when research and briefing contain nothing specific about this person or company
 
-Do NOT mix these levels. If you found a person-level hook, use that. Do not also mention company news.
+Do NOT mix levels 1 and 2. If you found a person-level hook, use that. Do not also mention company news.
 
 === RESEARCH FINDINGS ===
 ${researchBlock}
@@ -440,7 +489,7 @@ ${themeOptionsSection}
 
 STEP 2 — WRITE THREE SENTENCES, ALL ON-THEME
 
-Sentence 1 (THE PROBLEM): Name the specific pain from your chosen theme. If you have recent research about this person or company that relates to this theme, weave it in. Otherwise, state the pain plainly as it applies to their role at ${accountName}.
+Sentence 1 (THE PROBLEM): Name the specific pain from your chosen theme, anchored in something true about THIS person or company from the research or briefing — a recent hook if you have one, otherwise personal context (e.g. their remit or time in seat, the real number of locations, the regions they span). Use real specifics, not "across locations" or "at scale". Only if nothing specific exists, state the pain plainly as it applies to their role at ${accountName}.
 
 Sentence 2 (THE PROOF): State the ONE proof point from your chosen theme. This sentence should feel like the natural answer to sentence 1. It should make the reader think "oh, someone already solved this."
 
@@ -477,8 +526,8 @@ Best,
 - Every sentence must serve the same theme. No tangents, no bonus stats, no "also."
 - ONE proof point per email. Never stack multiple numbers or combine stats.
 - Sound like a real person texting a colleague, not a sales rep reading a script
-- Keep it under 60 words in the body (excluding greeting and sign-off)
-- RECENCY RULE: Only use research as a hook if it clearly happened after ${cutoffStr}. Anything older or undated — use the pain point from your theme instead.
+- Keep it under 70 words in the body (excluding greeting, link and sign-off)
+- RECENCY RULE: Only present something as news if it clearly happened after ${cutoffStr}. Personal context (role, tenure, footprint) is always usable.
 - Never open with: "I hope", "My name is", "I'm reaching out", "I came across your profile"
 - No buzzwords: leverage, synergy, streamline, revolutionize, game-changer, innovative solution, transform, empower, robust, cutting-edge
 - Don't over-explain ${tenantBrandName} — one clause about what they do is plenty
@@ -493,8 +542,10 @@ ${micrositeNote}
 After "Best," on a new line, write exactly:
 HOOK_SOURCE: [paste the full URL of the specific page you used for the opening hook, or write "pain point" if you used a role-based pain point instead of research]
 THEME: [write the theme you chose, e.g. "Remakes are silently destroying margin"]
+PERSONALIZATION: [in under 15 words, the specific fact about this person or company the email uses, e.g. "6 months into the Chief of Staff role; 400+ clinics across 3 provinces" — or "none" if the email uses nothing specific to them]
+TITLE_UPDATE: [their current title per the research, ONLY if it clearly differs from the CRM title — otherwise "none"]
 
-Output only the email followed by the HOOK_SOURCE and THEME lines. Nothing else.`;
+Output only the email followed by the HOOK_SOURCE, THEME, PERSONALIZATION and TITLE_UPDATE lines. Nothing else.`;
 
   return { systemMsg: DRAFT_EMAIL_SYSTEM_MSG, prompt };
 }
@@ -1025,26 +1076,18 @@ router.post("/draft-email", requireAuth, async (req, res): Promise<void> => {
       subject = subject.replace(placeholderRe, "").trim();
     }
 
-    // Extract HOOK_SOURCE and THEME lines
-    const hookSourceMatch = body.match(/\nHOOK_SOURCE:\s*(.+)/);
-    const hookSourceRaw = hookSourceMatch?.[1]?.trim() ?? "";
+    // Extract the trailing metadata lines and strip them from the displayed body
+    const meta = extractDraftMeta(body);
+    body = meta.body;
+    const hookSourceRaw = meta.hookSource;
     const hookSource = (hookSourceRaw && hookSourceRaw.toLowerCase() !== "pain point") ? hookSourceRaw : null;
-    const themeMatch = body.match(/\nTHEME:\s*(.+)/);
-    const emailTheme = themeMatch?.[1]?.trim() ?? "";
-    // Strip the metadata lines from the displayed body
-    if (hookSourceMatch || themeMatch) {
-      const firstMetaIdx = Math.min(
-        hookSourceMatch?.index ?? body.length,
-        themeMatch?.index ?? body.length
-      );
-      body = body.slice(0, firstMetaIdx).trimEnd();
-    }
+    const emailTheme = meta.theme;
 
     // Normalize section spacing so each part (greeting, problem, proof, ask,
     // sign-off) reads on its own — the composer textarea preserves newlines
     // verbatim and the model is inconsistent about leaving a blank line between
     // sentences.
-    body = spaceOutEmailSections(body);
+    body = signOff(spaceOutEmailSections(body), req.authUser?.name ?? "");
 
     // ─── Filter citations to only relevant sources ─────────────────
     // Perplexity often returns junk citations (random government PDFs, pharma
@@ -1090,6 +1133,10 @@ router.post("/draft-email", requireAuth, async (req, res): Promise<void> => {
       contactEmail,
       hookSource: hookSource ?? (hookSourceRaw === "pain point" ? "pain point" : null),
       emailTheme: emailTheme || null,
+      // What the email actually used about this person/company (null = generic).
+      personalization: meta.personalization || null,
+      // Research-found current title when it differs from the CRM title.
+      titleUpdate: meta.titleUpdate && meta.titleUpdate.toLowerCase() !== title.trim().toLowerCase() ? meta.titleUpdate : null,
       researchUsed:   !noPersonInfo || !noCompanyNews || !!linkedinResearch,
       siteResearched: !!siteResearch,
       siteSource:     siteResearch ? (FIRECRAWL_KEY && domain ? "firecrawl" : "perplexity") : null,

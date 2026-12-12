@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { X, Copy, Check, Loader2, Mail, Sparkles, Globe, ChevronDown, ChevronUp, ExternalLink, FileText } from "lucide-react";
+import { GmailSendButton, researchSummary } from "@/components/sales/DraftEmailSend";
+import { X, Copy, Check, Loader2, Sparkles, Globe, ChevronDown, ChevronUp, ExternalLink, FileText } from "lucide-react";
 
 const API_BASE = "/api";
 
@@ -40,6 +41,7 @@ export default function DraftEmailModal({ contact, accountId, accountName, onClo
 
   // Contact brief state
   const [hookSource, setHookSource] = useState<string | null>(null);
+  const [personalization, setPersonalization] = useState<string | null>(null);
   const [researchText, setResearchText] = useState<ResearchText | null>(null);
   const [briefLoading, setBriefLoading] = useState(false);
   const [brief, setBrief] = useState("");
@@ -71,6 +73,7 @@ export default function DraftEmailModal({ contact, accountId, accountName, onClo
           researchUsed?: boolean;
           sources?: string[];
           hookSource?: string | null;
+          personalization?: string | null;
           researchText?: ResearchText;
         };
         setSubject(data.subject ?? "");
@@ -79,6 +82,7 @@ export default function DraftEmailModal({ contact, accountId, accountName, onClo
         setResearchUsed(!!data.researchUsed);
         setSources(data.sources ?? []);
         setHookSource(data.hookSource ?? null);
+        setPersonalization(data.personalization ?? null);
         setResearchText(data.researchText ?? null);
       } catch (err) {
         if (!cancelled) setError(err instanceof Error ? err.message : "Error generating email");
@@ -127,19 +131,6 @@ export default function DraftEmailModal({ contact, accountId, accountName, onClo
     navigator.clipboard.writeText(full);
     setCopiedFull(true);
     setTimeout(() => setCopiedFull(false), 1800);
-  }
-
-  function openInEmailClient() {
-    const currentBody = textareaRef.current?.value ?? body;
-    const mailto = [
-      "mailto:",
-      contact.email ?? "",
-      "?subject=",
-      encodeURIComponent(subject),
-      "&body=",
-      encodeURIComponent(currentBody),
-    ].join("");
-    window.location.href = mailto;
   }
 
   function openInGmail() {
@@ -265,20 +256,15 @@ export default function DraftEmailModal({ contact, accountId, accountName, onClo
           {!loading && !error && (
             <>
               {/* Research badge + sources */}
-              {(researchUsed || sources.length > 0) && (
+              {(
                 <div className="rounded-lg border border-border overflow-hidden">
                   <button
                     onClick={() => setSourcesOpen(o => !o)}
                     className="w-full flex items-center gap-2 px-3 py-2 bg-muted/50 hover:bg-muted/80 transition-colors"
                   >
                     <Globe className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                    <p className="text-[11px] text-muted-foreground italic flex-1 text-left">
-                      {hookSource === "pain point"
-                        ? "Written from role-based pain point (no recent research found)"
-                        : hookSource
-                          ? `Hook sourced from ${formatSourceLabel(hookSource)}`
-                          : "Personalized using web research"}
-                      {sources.length > 0 && hookSource !== "pain point" && ` · ${sources.length} source${sources.length !== 1 ? "s" : ""} cited`}
+                    <p className="text-[11px] text-foreground font-medium flex-1 text-left">
+                      {researchSummary({ researchUsed, sourceCount: sources.length, hookSource, personalization })}
                     </p>
                     {sources.length > 0 && (
                       sourcesOpen
@@ -392,7 +378,7 @@ export default function DraftEmailModal({ contact, accountId, accountName, onClo
                 <textarea
                   ref={textareaRef}
                   defaultValue={body}
-                  className="w-full text-[13px] text-foreground leading-relaxed border border-border rounded-xl p-4 h-52 resize-none focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40 font-mono bg-muted/20"
+                  className="w-full text-[13px] text-foreground leading-relaxed border border-border rounded-xl p-4 h-52 resize-none focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/40 bg-muted/20"
                 />
               </div>
             </>
@@ -413,14 +399,13 @@ export default function DraftEmailModal({ contact, accountId, accountName, onClo
 
             {contact.email && (
               <div className="flex items-center gap-2">
-                <button
-                  onClick={openInEmailClient}
-                  title="Open in default email client"
-                  className="flex items-center gap-2 px-3 py-2 border border-border bg-card text-foreground text-[12px] font-semibold rounded-lg hover:bg-muted/50 transition-colors"
-                >
-                  <Mail className="w-3.5 h-3.5" />
-                  Email client
-                </button>
+                <GmailSendButton
+                  size="sm"
+                  contactId={contact.id}
+                  toEmail={contact.email}
+                  getSubject={() => subject}
+                  getBody={() => textareaRef.current?.value ?? body}
+                />
                 <button
                   onClick={openInGmail}
                   className="flex items-center gap-2 px-4 py-2 text-[12px] font-semibold rounded-lg text-white transition-opacity hover:opacity-90"
