@@ -133,6 +133,10 @@ export function cleanAccountDisplayName(raw: string | null | undefined): string 
   const original = (raw ?? "").trim();
   if (!original) return "";
   let out = original;
+  // Trailing CRM segment tag, with or without its "HQ": "Acme Inc. - Strat HQ",
+  // "Acme - Enterprise HQ", or the leftover "Acme Inc. - Strat" an earlier
+  // HQ-only clean stored. Needs a spaced dash so real names are left alone.
+  out = out.replace(/\s+[-–—]\s*(Strat|Strategic|Ent|Enterprise|MM|Mid[\s-]?Market|SMB)(\s+HQ)?$/i, "").trim();
   // Trailing "HQ" decoration: "-HQ", "- HQ", "–HQ", "(HQ)", "[HQ]", " HQ"
   out = out.replace(/[\s\-–—]*[([]?\s*HQ\s*[)\]]?$/i, "").trim();
   // Trailing corporate suffixes, with optional preceding comma/period

@@ -20,7 +20,7 @@ function renderInlineBold(text: string) {
 function renderBriefLine(line: string, idx: number) {
   if (!line.trim()) return <div key={idx} className="h-2" />;
 
-  const headerMatch = line.match(/^\*\*([^*]+)\*\*$/);
+  const headerMatch = line.trim().match(/^\*\*([^*]+)\*\*(?:\s*\*?\(.*\)\*?)?$/);
   if (headerMatch) {
     return <p key={idx} className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mt-3 mb-1">{headerMatch[1]}</p>;
   }

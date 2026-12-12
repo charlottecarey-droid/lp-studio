@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { cleanAccountDisplayName } from "@workspace/lead-utils";
 import { eq, desc, and, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import {
@@ -62,7 +63,7 @@ export function buildContactBriefPrompt(args: ContactBriefPromptArgs): {
   const lastName  = contact.lastName  ?? "";
   const fullName  = [firstName, lastName].filter(Boolean).join(" ") || "this contact";
   const title     = contact.title ?? "";
-  const company   = account.name ?? "";
+  const company   = cleanAccountDisplayName(account.displayName || account.name);
   const domain    = account.domain ?? "";
   const titleLevel      = contact.titleLevel ?? "";
   const contactRole     = contact.contactRole ?? "";
@@ -216,7 +217,7 @@ Write a concise call-prep brief for ${fullName}. Structure it EXACTLY as follows
 **WHAT THEY CARE ABOUT**
 2–3 bullet points: professional priorities, topics they engage with publicly, what drives someone in this role at this type of company. Use the buying committee persona match from the briefing if available.
 
-**RECENT SIGNALS** *(last 6 months only — omit this section entirely if nothing recent found)*
+**RECENT SIGNALS**
 Bullet points: specific talks, quotes, posts, articles, career moves, or company events from after ${cutoffStr}. Include date/source if known. Account briefing "recent news" counts if dated after ${cutoffStr}.
 
 **CONVERSATION STARTERS**
@@ -229,6 +230,8 @@ Rules:
 - Be specific. Use names, numbers, and dates when found in the research or briefing.
 - Do not invent facts. If research is thin, lean on the account briefing and role-based insights.
 - Keep each section tight — no padding.
+- RECENT SIGNALS covers the last 6 months only. If nothing recent was found, leave out that section and its header entirely.
+- Section headers are the bold title alone — never add notes or parentheticals after a header.
 - Output only the brief. No intro, no outro.`;
 
   const systemMsg = "You are a sales intelligence analyst. Output only the brief as requested. Nothing else.";

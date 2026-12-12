@@ -7,6 +7,7 @@ import { requireAuth, getTenantId } from "../../middleware/requireAuth";
 import { getSalesBrandContext, type SalesBrandContext } from "../../lib/salesBrandContext";
 import { getAIClient, fetchWithTimeout, type BriefingData } from "../../lib/ai-utils";
 import { getTenantOutboundOrigin } from "../../lib/tenantHosts";
+import { cleanAccountDisplayName } from "@workspace/lead-utils";
 import { detectAdvisoryFacts, trackFactEvent, type FactWarning } from "../../lib/factFlags";
 
 /** Best-effort wrapper: log + return a default if the promise rejects. */
@@ -237,7 +238,11 @@ export function buildDraftEmailPrompt(args: DraftEmailPromptArgs): {
   const fullName = [firstName, lastName].filter(Boolean).join(" ") || "the contact";
 
   const micrositeNote = hasMicrosite
-    ? `A personalized microsite for ${accountName} is already live. Include a reference to it using the exact placeholder [MICROSITE_URL] where the link belongs naturally in the email. Example: "I put together a quick look at how ${tenantBrandName} would work for ${accountName} — [MICROSITE_URL]". Do NOT invent a URL — always use the literal placeholder [MICROSITE_URL]; the system will swap it for the real link.`
+    ? `A personalized microsite for ${accountName} is already live. Reference it with the exact placeholder [MICROSITE_URL], laid out so the link never sits mid-sentence: end the lead-in with a colon, put [MICROSITE_URL] alone on the next line, then the short CTA question on its own line. Example:
+I put together a quick look at how ${tenantBrandName} would work for ${accountName}:
+[MICROSITE_URL]
+Worth a quick call?
+Never put punctuation or words on the same line as [MICROSITE_URL]. Do NOT invent a URL — always use the literal placeholder; the system will swap it for the real link.`
     : "No microsite exists for this contact yet. Do NOT mention a microsite, a page, a link, or anything the recipient should click on. Do NOT include the placeholder [MICROSITE_URL] anywhere.";
 
   // Per-tenant naming & phrasing rules (brand/legal copy constraints). Editable
@@ -439,7 +444,7 @@ Sentence 1 (THE PROBLEM): Name the specific pain from your chosen theme. If you 
 
 Sentence 2 (THE PROOF): State the ONE proof point from your chosen theme. This sentence should feel like the natural answer to sentence 1. It should make the reader think "oh, someone already solved this."
 
-Sentence 3 (THE ASK): A low-pressure CTA that connects back to the theme. Reference ${accountName} by name. If a microsite exists, the CTA should include the [MICROSITE_URL] placeholder.
+Sentence 3 (THE ASK): A low-pressure CTA that connects back to the theme. Reference ${accountName} by name, written exactly as "${accountName}" — never add a legal suffix, segment, or office tag. If a microsite exists, follow the microsite layout below.
 
 THE COHERENCE TEST — Read your three sentences back. If you removed the greeting and sign-off, would a stranger understand what single argument you're making? If any sentence feels like it belongs in a different email, rewrite it.
 ${customerRules ? `
@@ -477,7 +482,7 @@ Best,
 - Never open with: "I hope", "My name is", "I'm reaching out", "I came across your profile"
 - No buzzwords: leverage, synergy, streamline, revolutionize, game-changer, innovative solution, transform, empower, robust, cutting-edge
 - Don't over-explain ${tenantBrandName} — one clause about what they do is plenty
-- If a microsite exists, use the placeholder [MICROSITE_URL] exactly once in sentence 3
+- If a microsite exists, use the placeholder [MICROSITE_URL] exactly once, alone on its own line (it does not count as a sentence)
 - CTA should be low-commitment ("Worth a quick call?" / "Happy to share how?" / "Open to a 15-min chat?")
 - End with "Best,"
 - Do NOT say "I saw on LinkedIn", "according to LinkedIn", or attribute any source in the email body. State facts plainly.
@@ -778,7 +783,9 @@ router.post("/draft-email", requireAuth, async (req, res): Promise<void> => {
       const [a] = await db.select().from(salesAccountsTable)
         .where(and(eq(salesAccountsTable.id, Number(accountId)), eq(salesAccountsTable.tenantId, tenantId)));
       if (a) {
-        accountName       = a.displayName ?? a.name ?? "";
+        // Prospect-facing name: strip CRM decoration ("- Strat HQ", "Inc.") even
+        // from a stored displayName, so it never lands in the email.
+        accountName       = cleanAccountDisplayName(a.displayName || a.name);
         domain            = a.domain ?? "";
         industry          = a.industry ?? "";
         segment           = a.segment ?? "";

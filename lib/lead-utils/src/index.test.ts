@@ -48,6 +48,9 @@ test("cleanAccountDisplayName strips HQ decorations in every observed production
   assert.equal(cleanAccountDisplayName("The Smilist Dental-HQ"), "The Smilist Dental");
   assert.equal(cleanAccountDisplayName("TAG - The Aspen Group (Aspen Dental)-HQ"), "TAG - The Aspen Group (Aspen Dental)");
   assert.equal(cleanAccountDisplayName("Acme Dental (HQ)"), "Acme Dental");
+  assert.equal(cleanAccountDisplayName("123 Dentist Inc. - Strat HQ"), "123 Dentist");
+  assert.equal(cleanAccountDisplayName("123 Dentist Inc. - Strat"), "123 Dentist");
+  assert.equal(cleanAccountDisplayName("Acme Dental - Enterprise HQ"), "Acme Dental");
 });
 
 test("cleanAccountDisplayName strips trailing corporate suffixes but keeps casing", () => {

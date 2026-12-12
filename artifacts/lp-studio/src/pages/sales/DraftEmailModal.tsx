@@ -167,7 +167,7 @@ export default function DraftEmailModal({ contact, accountId, accountName, onClo
     if (!line.trim()) return <div key={idx} className="h-2" />;
 
     // Section headers: **HEADER**
-    const headerMatch = line.match(/^\*\*([^*]+)\*\*$/);
+    const headerMatch = line.trim().match(/^\*\*([^*]+)\*\*(?:\s*\*?\(.*\)\*?)?$/);
     if (headerMatch) {
       return (
         <p key={idx} className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground mt-3 mb-1">
