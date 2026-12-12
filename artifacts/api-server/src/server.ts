@@ -34,6 +34,7 @@ import { startSfdcMicrositeRequestPoller } from "./lib/sfdcMicrositeRequestPolle
 import { startBlogPublishPoller } from "./lib/blogPublishPoller";
 import { startPartnerRoomPoller } from "./lib/partnerRoomPoller";
 import { startGiftingDigestPoller } from "./lib/giftingDigestPoller";
+import { startGiftRequestsPoller } from "./lib/giftRequestsPoller";
 import { startBlogProgramPoller } from "./lib/blogProgramPoller";
 import { scheduleWorkflowSweep } from "./lib/workflowEngine";
 import { turnstileConfigured } from "./lib/turnstile";
@@ -670,6 +671,8 @@ const httpServer = app.listen(port, (err) => {
   // ROOM_POLLER_ENABLED=1 (see poller).
   startPartnerRoomPoller();
   startGiftingDigestPoller();
+  // Gift requests typed on a Google Sheet become gift pages (every 5 minutes).
+  startGiftRequestsPoller();
 
   // Blog Phase 4 — autonomous content-program tick. In AUTONOMOUS mode keeps
   // the publishing backlog healthy (tops up recommendations, generates drafts
