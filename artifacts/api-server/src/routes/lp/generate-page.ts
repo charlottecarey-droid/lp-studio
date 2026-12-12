@@ -1334,6 +1334,10 @@ const SKIP_TAGS = new Set(["untitled folder", "web res", "high res", "abstract",
   // scoreImage since it's dynamic.) This keeps the documented "scraped images
   // score 0 unless genuinely on-topic" invariant true.
   "scraped", "page-reference",
+  // Starter-seed CLASS tags (seeds/starterImages.ts) say which seed set a stock
+  // photo belongs to, not what it shows — "industry"/"generic" appear in
+  // ordinary copy ("industry-leading") and must not read as topical overlap.
+  "starter", "generic", "industry", "flagship", "distinctive",
   // "promo-graphic" is a quality marker the auto-tagger applies to non-social-
   // card promotional imagery (see lib/imageAutoTag.ts) — provenance-class, not
   // a content subject, so it must not score.
@@ -1818,7 +1822,15 @@ function scoreImage(
       // "scraped"/"refhost:…"/"page-reference" meta tags) to a positive score
       // and defeating the relevance gate in findBestImage. Per-word overlap is
       // SECTION-only so it sharpens topical matches, not the page bias.
-      if (word.length > 3 && sectionWords.some(w => { const wf = foldPlural(w); return wf.length > 0 && (wf.includes(word) || word.includes(wf)); })) sectionScore += 1;
+      //
+      // The context word must itself be a real word (> 3 chars, mirroring the
+      // title match below) before the REVERSE direction (`word.includes(wf)`)
+      // counts: filler words — French "de"/"en"/"a", English "a"/"in"/"on" —
+      // are substrings of almost every tag word ("dessert", "training",
+      // "meeting"), which made every starter seed "on-topic" for any page and
+      // defeated the starter topicality floor in findBestImage (Dec 2026: a
+      // French wheel-repair page shipped a dessert, a gym and a meeting room).
+      if (word.length > 3 && sectionWords.some(w => { const wf = foldPlural(w); return wf.length > 3 && (wf.includes(word) || word.includes(wf)); })) sectionScore += 1;
     }
   }
 

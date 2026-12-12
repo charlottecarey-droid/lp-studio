@@ -2303,6 +2303,39 @@ describe("starter topicality floor + cross-vertical penalty", () => {
     expect(filled[0].props.rows[0].imageUrl).toBe("");
   });
 
+  it("short filler words in the copy never make a starter 'on-topic' (Dec 2026 — French wheel-repair page)", () => {
+    // The per-word overlap accepted `tagWord.includes(contextWord)` for context
+    // words of ANY length, so French "de"/"en"/"a" (and English "a"/"in"/"on")
+    // matched inside "dessert" / "training" / "meeting" / "generic" and lifted
+    // every starter past the topicality floor: a wheel-repair page shipped a
+    // dessert, a gym, a meeting room and a conference stage.
+    const starters: MediaImage[] = [
+      { url: "/objects/starter-dessert", title: "Starter 14725529", tags: ["starter", "generic", "ice cream", "chocolate", "dessert", "lp-feature"] },
+      { url: "/objects/starter-gym", title: "Starter 15178363", tags: ["starter", "industry", "gym", "fitness", "training", "lp-feature"] },
+      { url: "/objects/starter-meeting", title: "Starter 15151870", tags: ["starter", "generic", "team", "meeting", "collaboration", "lp-feature"] },
+      { url: "/objects/starter-conference", title: "Starter 15053738", tags: ["starter", "flagship", "conference", "stage", "event", "lp-hero"] },
+    ];
+    const blocks: any[] = [
+      { type: "hero", props: { headline: "Jantes abîmées ? Ne les remplacez pas, rénovez-les.", subheadline: "Retrouvez des jantes comme neuves grâce au savoir-faire de nos techniciens à Lyon.", imageUrl: "" } },
+      { type: "zigzag-features", props: { rows: [
+        { headline: "Gagnez du temps et gardez vos jantes d'origine", description: "Une alternative économique et responsable au remplacement, en France.", imageUrl: "" },
+        { headline: "Un savoir-faire national, un atelier près de chez vous", description: "Proche Lyon, Bron et Villeurbanne.", imageUrl: "" },
+      ] } },
+    ];
+    const filled = fillEmptyImages(blocks, starters, "rénovation de jantes aluminium à Lyon, devis gratuit en 3 minutes", true) as any[];
+    expect(filled[0].props.imageUrl).toBe("");
+    expect(filled[1].props.rows.map((r: any) => r.imageUrl)).toEqual(["", ""]);
+  });
+
+  it("the same holds for English filler words ('a', 'in', 'on')", () => {
+    const meeting: MediaImage = { url: "/objects/starter-meeting", title: "Starter 15151870", tags: ["starter", "generic", "team", "meeting", "collaboration", "lp-feature"] };
+    const blocks: any[] = [
+      { type: "zigzag-features", props: { rows: [{ headline: "Get a quote in minutes", description: "Wheels repaired on site.", imageUrl: "" }] } },
+    ];
+    const filled = fillEmptyImages(blocks, [meeting], "alloy wheel repair in a day", true) as any[];
+    expect(filled[0].props.rows[0].imageUrl).toBe("");
+  });
+
   it("an ON-topic starter still rescues a tiny library (pages don't go bare when the starter fits)", () => {
     const blocks: any[] = [{ type: "hero", props: { headline: "Modern clinic staffing", imageUrl: "" } }];
     const filled = fillEmptyImages(blocks, [scrubsStarter], HEALTH_CTX, true) as any[];

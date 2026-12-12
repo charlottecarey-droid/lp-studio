@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ensureLeadCaptureForm, hasCtaDestination, LEAD_FORM_ANCHOR, LEAD_FORM_BLOCK_ID } from "./lead-form-fallback";
+import { detectCopyLanguage, ensureLeadCaptureForm, hasCtaDestination, LEAD_FORM_ANCHOR, LEAD_FORM_BLOCK_ID } from "./lead-form-fallback";
 import { resolveDeadGeneratedLinks } from "./dead-links";
 
 const page = () => [
@@ -64,5 +64,34 @@ describe("ensureLeadCaptureForm", () => {
     ensureLeadCaptureForm(blocks, { brand: {} });
     expect(blocks.map((b) => b.type)).toEqual(["hero", "form"]);
     expect((blocks[1].props as unknown as { headline: string }).headline).toBe("Get in touch");
+  });
+});
+
+describe("lead form language (Dec 2026)", () => {
+  const frenchPage = () => [
+    { id: "h", type: "hero", props: { headline: "Jantes abîmées ? Ne les remplacez pas, rénovez-les.", subheadline: "Retrouvez des jantes comme neuves grâce au savoir-faire de nos techniciens à Lyon. Devis gratuit et sans engagement.", ctaText: "Demander mon devis gratuit", ctaUrl: "#" } },
+    { id: "b", type: "benefits-grid", props: { headline: "Gagnez du temps et gardez vos jantes d'origine", items: [{ title: "Qualité", description: "Finitions nettes, teintes fidèles, contrôle avant restitution." }, { title: "Accueil", description: "Conseils clairs, suivi simple, équipe dédiée à Lyon." }] } },
+    { id: "f", type: "footer", props: { copyrightText: "© 2026 Jantes Alu Services" } },
+  ];
+
+  it("detects the page's language from its copy; English and thin pages stay English", () => {
+    expect(detectCopyLanguage(frenchPage())).toBe("fr");
+    expect(detectCopyLanguage(page())).toBe("en");
+    expect(detectCopyLanguage([{ props: { headline: "Get your free quote today and keep the wheels you already love", subheadline: "Our team restores your alloys with care, and we are ready for you this week." } }])).toBe("en");
+    expect(detectCopyLanguage([{ props: { headline: "Renueva tus llantas sin cambiarlas", subheadline: "Nuestro equipo repara las llantas de tu coche con cuidado y sin compromiso para ti. Pide tu presupuesto y recibe una respuesta en el día." } }])).toBe("es");
+  });
+
+  it("ignores URLs and markup when detecting", () => {
+    expect(detectCopyLanguage([{ props: { html: "<div>le les des vos et une pour avec sans sur est du</div>", url: "https://exemple.fr/le/les/des" } }])).toBe("en");
+  });
+
+  it("injects the form in the page's language, keeping the field ids leads are keyed by", () => {
+    const blocks = frenchPage();
+    ensureLeadCaptureForm(blocks, { brand: { brandName: "Jantes Alu Services" } });
+    const form = blocks.find((b) => b.type === "form") as unknown as { props: { headline: string; submitButtonText: string; steps: Array<{ fields: Array<{ id: string; label: string }> }> } };
+    expect(form.props.headline).toBe("Contactez Jantes Alu Services");
+    expect(form.props.submitButtonText).toBe("Envoyer ma demande");
+    expect(form.props.steps[0].fields.map((f) => f.id)).toEqual(["name", "email", "phone", "message"]);
+    expect(form.props.steps[0].fields.map((f) => f.label)).toEqual(["Nom", "E-mail", "Téléphone", "Comment pouvons-nous vous aider ?"]);
   });
 });
