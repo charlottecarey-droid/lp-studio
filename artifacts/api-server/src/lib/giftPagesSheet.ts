@@ -87,18 +87,41 @@ export async function listGiftPages(tenantId: number, origin: string): Promise<G
   });
 }
 
+/** Gift-form form ids on the three source pages the wizard copies (normally one form). */
+async function sourceFormIds(tenantId: number): Promise<number[]> {
+  const rows = await db.select({ slug: lpPagesTable.slug, blocks: lpPagesTable.blocks }).from(lpPagesTable)
+    .where(and(eq(lpPagesTable.tenantId, tenantId), inArray(lpPagesTable.slug, [GIFT_SOURCE_SLUGS.premium, GIFT_SOURCE_SLUGS.mid, GIFT_SOURCE_SLUGS.swag])));
+  const order = [GIFT_SOURCE_SLUGS.premium, GIFT_SOURCE_SLUGS.mid, GIFT_SOURCE_SLUGS.swag] as string[];
+  rows.sort((a, b) => order.indexOf(a.slug) - order.indexOf(b.slug));
+  const ids: number[] = [];
+  for (const r of rows) {
+    const gf = Array.isArray(r.blocks) ? (r.blocks as Array<{ type?: string; props?: { formId?: unknown } }>).find((b) => b?.type === "gift-form") : undefined;
+    const id = Number(gf?.props?.formId);
+    if (Number.isInteger(id) && id > 0 && !ids.includes(id)) ids.push(id);
+  }
+  return ids;
+}
+
 /** Resolve the spreadsheet: the sheet a gift page's form posts orders to, with the tenant's service account. */
 async function resolveSheet(tenantId: number, pages: GiftPageRow[]): Promise<{ main: SheetsConfig; backup: SheetsConfig | null } | null> {
   const row = await getIntegration("google_sheets", tenantId);
   const base = row?.config as SheetsConfig | undefined;
   if (!row?.enabled || !base?.serviceAccountEmail || !base.privateKey) return null;
-  const formIds = [...new Set(pages.map((p) => p.formId).filter((x): x is number => !!x))];
+  // Which form's sheet: the one the gift source pages' form posts claims to
+  // (the gifting sheet), then the form most gift pages use. Never whichever
+  // row the database happens to return first: with two forms linked to two
+  // spreadsheets, the tab used to land in either.
+  const sourceForms = await sourceFormIds(tenantId);
+  const uses = new Map<number, number>();
+  for (const p of pages) if (p.formId) uses.set(p.formId, (uses.get(p.formId) ?? 0) + 1);
+  const formIds = [...new Set([...sourceForms, ...[...uses.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id)])];
   let sheetId = "";
   let ordersTab = "";
   let backupId = "";
   if (formIds.length) {
-    const forms = await db.select({ id: lpFormsTable.id, sheetsConfig: lpFormsTable.sheetsConfig })
+    const rows = await db.select({ id: lpFormsTable.id, sheetsConfig: lpFormsTable.sheetsConfig })
       .from(lpFormsTable).where(and(eq(lpFormsTable.tenantId, tenantId), inArray(lpFormsTable.id, formIds)));
+    const forms = formIds.map((id) => rows.find((r) => r.id === id)).filter((r): r is (typeof rows)[number] => !!r);
     for (const f of forms) {
       const c = f.sheetsConfig as { enabled?: boolean; sheetId?: string; tabName?: string; backupSheetId?: string } | null;
       if (c?.enabled !== false && c?.sheetId?.trim()) { sheetId = c.sheetId.trim(); ordersTab = c.tabName?.trim() || ""; backupId = c.backupSheetId?.trim() || ""; break; }
@@ -109,8 +132,23 @@ async function resolveSheet(tenantId: number, pages: GiftPageRow[]): Promise<{ m
   return { main, backup: backupSheetConfig(main, { backupSheetId: backupId }) };
 }
 
-/** Rewrite the "Gifting Landing Pages" tab. Returns the number of pages written, or null when no sheet is set up. */
-export async function syncGiftPagesToSheet(tenantId: number, req: Request): Promise<number | null> {
+const running = new Map<number, Promise<unknown>>();
+
+/**
+ * Rewrite the "Gifting Landing Pages" tab. Returns the number of pages
+ * written, or null when no sheet is set up. One rewrite per tenant at a time:
+ * creating pages, publishing and the page-list refresh each start one, and an
+ * older run finishing last used to write back a list without the newest pages.
+ */
+export function syncGiftPagesToSheet(tenantId: number, req: Request): Promise<number | null> {
+  const prev = running.get(tenantId) ?? Promise.resolve();
+  const next = prev.catch(() => {}).then(() => rewriteGiftPagesTab(tenantId, req));
+  running.set(tenantId, next);
+  void next.catch(() => {}).finally(() => { if (running.get(tenantId) === next) running.delete(tenantId); });
+  return next;
+}
+
+async function rewriteGiftPagesTab(tenantId: number, req: Request): Promise<number | null> {
   const origin = await getTenantOutboundOrigin(tenantId, req).catch(() => "");
   const all = await listGiftPages(tenantId, origin);
   const pages = all.filter((p) => !isTestGiftPage(p));
