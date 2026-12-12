@@ -106,7 +106,7 @@ function MultiSelect({
           </span>
           <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" aria-hidden />
         </PopoverTrigger>
-        <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+        <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0" align="start">
           <Command>
             <CommandInput placeholder={searchPlaceholder} />
             <CommandList>
