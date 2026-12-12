@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, ExternalLink, Loader2, RefreshCw, Sheet } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import type { GiftAudience, GiftTierId } from "@/lib/gift-wizard";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { useAuth } from "@/context/AuthContext";
+import { useBrandConfig } from "@/context/BrandConfigContext";
+import { allGifts, buildGiftProps, composeSource, giftBrandOf, type GiftAudience, type GiftLayoutChoice, type GiftSourceBlocks, type GiftTierId } from "@/lib/gift-wizard";
 
 const API = "/api/lp/programmatic/gift-requests";
 const TIERS: Array<{ id: GiftTierId; label: string }> = [{ id: "premium", label: "Premium" }, { id: "mid", label: "Mid" }, { id: "swag", label: "Swag" }];
@@ -28,56 +30,81 @@ function runLine(r: Run): string {
   return parts.join(" · ");
 }
 
+type GiftSources = Partial<Record<GiftTierId, { pageId: number; title: string; blocks: GiftSourceBlocks }>>;
+
 /**
- * Gift requests from a Google Sheet: link the reps' sheet, save which gifts
- * each tier gets (from what the wizard is showing), and LP Studio makes a page
- * for every row marked "Create page?", writes the link back and (when
- * switched on) emails rows marked "Approved to send?". Workspace admins only.
+ * Gift requests from a Google Sheet (workspace admins only): link the reps'
+ * sheet, save which gifts each tier gets, and LP Studio makes a page for
+ * every row marked "Create page?", writes the link back and (when switched
+ * on) emails rows marked "Approved to send?". A button on the Gift pages tab
+ * that opens the setup.
  */
-export function GiftRequestsSheet({ tier, templateId, giftNames, propsFor }: {
-  /** The tier the wizard is building from. */
-  tier: GiftTierId;
-  templateId: number | null;
-  giftNames: string[];
-  /** The wizard's gift design for an audience, as it stands now. */
-  propsFor: (audience: GiftAudience) => unknown;
-}) {
+export function GiftRequestsSheet() {
+  const { user } = useAuth();
+  if (!user?.isAdmin) return null;
+  return <GiftRequestsSetup />;
+}
+
+function GiftRequestsSetup() {
+  const { brand: brandConfig } = useBrandConfig();
+  const giftBrand = giftBrandOf(brandConfig);
+  const [open, setOpen] = useState(false);
   const [setup, setSetup] = useState<Setup | null>(null);
+  const [sources, setSources] = useState<GiftSources | null>(null);
+  const [layout, setLayout] = useState<GiftLayoutChoice>("classic");
+  const [envelope, setEnvelope] = useState(false);
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const take = (s: Setup) => { setSetup(s); setUrl(s.sheetUrl); };
   useEffect(() => {
+    if (!open) return;
     fetch(API).then((r) => (r.ok ? r.json() : null)).then((s: Setup | null) => { if (s) take(s); }).catch(() => {});
-  }, []);
+    fetch("/api/lp/programmatic/gift-sources").then((r) => (r.ok ? r.json() : {})).then((d: GiftSources) => setSources(d && typeof d === "object" ? d : {})).catch(() => setSources({}));
+  }, [open]);
 
-  const call = async (what: string, path: string, method: "PUT" | "POST", body?: unknown) => {
+  const call = async (what: string, path: string, method: "PUT" | "POST", body?: unknown): Promise<boolean> => {
     setBusy(what); setError(null);
     try {
       const r = await fetch(API + path, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
       const data = (await r.json().catch(() => null)) as (Setup & { error?: string }) | null;
-      if (!r.ok || !data) { setError(data?.error || "That didn't work. Try again."); return; }
+      if (!r.ok || !data) { setError(data?.error || "That didn't work. Try again."); return false; }
       take(data);
+      return true;
     } catch {
       setError("That didn't work. Try again.");
+      return false;
     } finally {
       setBusy(null);
     }
   };
 
-  if (!setup) return null;
-  const tierLabel = TIERS.find((t) => t.id === tier)?.label ?? tier;
+  const gifts = allGifts(sources);
+  const tiersWithGifts = TIERS.filter((t) => sources?.[t.id] && gifts.some((g) => g.tier === t.id));
+  /** Every tier at once: each tier's whole set of gifts, in the look chosen here, for both audiences. */
+  const saveAllTiers = async () => {
+    for (const t of tiersWithGifts) {
+      const picked = gifts.filter((g) => g.tier === t.id);
+      const design = (audience: GiftAudience) => buildGiftProps(composeSource(sources ?? {}, picked, t.id, giftBrand), { tier: t.id, audience, layout, envelope, brand: giftBrand });
+      const ok = await call("preset", `/presets/${t.id}`, "PUT", { templateId: sources![t.id]!.pageId, customer: design("customer"), prospect: design("prospect"), gifts: picked.map((g) => g.name) });
+      if (!ok) return;
+    }
+  };
+
+  const trigger = <DialogTrigger asChild><Button size="sm" variant="outline" className="gap-1.5"><Sheet className="h-3.5 w-3.5" />Sheet requests</Button></DialogTrigger>;
+  if (!setup) return <Dialog open={open} onOpenChange={setOpen}>{trigger}<DialogContent><DialogHeader><DialogTitle>Requests from a Google Sheet</DialogTitle><DialogDescription>Loading…</DialogDescription></DialogHeader></DialogContent></Dialog>;
   const ready = TIERS.filter((t) => setup.presets[t.id]);
   const run = setup.lastRun;
 
   return (
-    <Card className="p-4 text-sm space-y-3">
-      <div>
-        <div className="font-medium flex items-center gap-1.5"><Sheet className="w-4 h-4" />Requests from a Google Sheet</div>
-        <p className="mt-1 text-xs text-muted-foreground">Reps set "Create page?" to Yes on the shared sheet. Every 5 minutes LP Studio makes a published gift page for each of those rows and writes the link on the row. It never makes a second page for the same email. Emailing the link is a separate switch below.</p>
-      </div>
-
+    <Dialog open={open} onOpenChange={setOpen}>
+      {trigger}
+      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto text-sm space-y-3">
+        <DialogHeader>
+          <DialogTitle>Requests from a Google Sheet</DialogTitle>
+          <DialogDescription>Reps set "Create page?" to Yes on the shared sheet. Every 5 minutes LP Studio makes a published gift page for each of those rows and writes the link on the row. It never makes a second page for the same email. Emailing the link is a separate switch below.</DialogDescription>
+        </DialogHeader>
       <div className="space-y-1.5">
         <div className="text-xs font-medium">1. Link the sheet</div>
         <div className="flex gap-2">
@@ -98,11 +125,19 @@ export function GiftRequestsSheet({ tier, templateId, giftNames, propsFor }: {
             return <li key={t.id} className="flex items-start gap-1.5">{p ? <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 shrink-0 text-green-600" /> : <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0 text-amber-600" />}<span><span className="font-medium">{t.label}:</span> {p ? `${p.gifts.join(", ") || "saved"} (saved ${when(p.savedAt)}${p.savedBy ? ` by ${p.savedBy}` : ""})` : "not saved yet, so rows asking for this tier wait"}</span></li>;
           })}
         </ul>
-        <Button size="sm" variant="outline" disabled={busy !== null || !templateId || giftNames.length === 0}
-          onClick={() => call("preset", `/presets/${tier}`, "PUT", { templateId, customer: propsFor("customer"), prospect: propsFor("prospect"), gifts: giftNames })}>
-          {busy === "preset" && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />}Use the gifts and style above for {tierLabel} requests
-        </Button>
-        <p className="text-xs text-muted-foreground">Saves what the wizard is showing now ({giftNames.join(", ") || "no gifts picked"}; the layout and envelope from the Style step). Pick another tier's gifts in step 1 and save again to set that tier.</p>
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <label className="flex items-center gap-1.5">Look
+            <select className="h-7 rounded border bg-background px-1.5 text-xs" value={layout} onChange={(e) => setLayout(e.target.value as GiftLayoutChoice)}>
+              <option value="classic">Dark</option>
+              <option value="atelier">Atelier</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-1.5"><input type="checkbox" checked={envelope} onChange={(e) => setEnvelope(e.target.checked)} />Open on an envelope</label>
+          <Button size="sm" variant="outline" disabled={busy !== null || tiersWithGifts.length === 0} onClick={() => void saveAllTiers()}>
+            {busy === "preset" && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />}Save gifts for {tiersWithGifts.length === TIERS.length ? "all three tiers" : tiersWithGifts.map((t) => t.label).join(" and ") || "each tier"}
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">Saves each tier's full set of gifts as they are on its gift page now, in the look chosen here. Save again after changing a tier's gifts or to change the look.</p>
         <label className="flex items-center gap-2 text-xs">
           Rows with no gift tier get
           <select className="h-7 rounded border bg-background px-1.5 text-xs" value={setup.defaultTier} disabled={busy !== null} onChange={(e) => call("tier", "", "PUT", { defaultTier: e.target.value })}>
@@ -132,6 +167,7 @@ export function GiftRequestsSheet({ tier, templateId, giftNames, propsFor }: {
         {run?.problems.map((p, i) => <p key={i} className="text-xs text-red-700 flex items-start gap-1.5"><AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />{p}</p>)}
         {error && <p className="text-xs text-red-700">{error}</p>}
       </div>
-    </Card>
+      </DialogContent>
+    </Dialog>
   );
 }

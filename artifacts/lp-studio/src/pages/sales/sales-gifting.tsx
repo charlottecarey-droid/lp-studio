@@ -9,7 +9,6 @@ import { GiftPagesTab } from "@/components/sales/GiftPagesTab";
 import { GiftSendHelp } from "@/components/sales/GiftSendHelp";
 import { GiftExchangeSection } from "@/components/sales/GiftExchangeSection";
 import { GiftLeaderboards } from "@/components/sales/GiftLeaderboards";
-import { GiftRequestsSheet } from "@/components/sales/GiftRequestsSheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -125,8 +124,7 @@ export default function SalesGifting() {
     if (cur.includes(key)) setPicked(cur.filter((k) => k !== key));
     else if (cur.length < MAX_PICKED_GIFTS) setPicked([...cur, key]);
   };
-  const payloadFor = (who: GiftAudience) => buildGiftProps(composeSource(sources ?? {}, pickedGifts, baseTier, giftBrand), { tier: wholeTier ? baseTier : "custom", audience: who, layout, envelope, brand: giftBrand });
-  const buildPayload = () => payloadFor(audience);
+  const buildPayload = () => buildGiftProps(composeSource(sources ?? {}, pickedGifts, baseTier, giftBrand), { tier: wholeTier ? baseTier : "custom", audience, layout, envelope, brand: giftBrand });
   const rep = reps.find((m) => (m.content?.email ?? "").trim().toLowerCase() === repEmail);
   const oneRow = useMemo(() => manualRow(one), [one]);
   const rows: WizardRow[] = mode === "one" ? (oneRow ? [oneRow] : []) : uploaded;
@@ -763,7 +761,6 @@ export default function SalesGifting() {
               {canPublish && <label className="flex items-center gap-2 pt-2"><input type="checkbox" checked={publish} onChange={(e) => setPublish(e.target.checked)} />Publish these pages now (uncheck to save them as drafts to review first)</label>}
             </Card>
             {error && <Notice tone="red">{error}</Notice>}
-            {user?.isAdmin && <GiftRequestsSheet tier={baseTier} templateId={templateId} giftNames={pickedGifts.map((g) => g.name)} propsFor={payloadFor} />}
           </div>
         )}
 
