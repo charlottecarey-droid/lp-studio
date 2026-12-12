@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { QUEUED_REP, QUEUED_WORKSPACE, audienceOf, parseRequestsTab, planRequests, planSends, sendWritesFor, sf15, tierOf, writesFor, OWNED_COLUMNS, STATUS_CREATED, STATUS_EXISTING, type PlanContext, type RequestsTab } from "./giftRequestRows";
+import { isEmail, makeLimiter, marketoLeads, marketoOutcomes, QUEUED_REP, QUEUED_WORKSPACE, audienceOf, parseRequestsTab, planRequests, planSends, sendWritesFor, sf15, tierOf, writesFor, OWNED_COLUMNS, STATUS_CREATED, STATUS_EXISTING, type PlanContext, type RequestsTab } from "./giftRequestRows";
 
 const HEADER = ["Send?", "First name", "Company", "Email", "Rep email", "SF account ID", "SF contact ID", "Last name", "Title", "Gift tier", "Email template (pick one or write your own)", "Personal note"];
 const row = (send: string, first: string, company: string, email: string, rep = "rep@dandy.test", extra: Partial<Record<"tier" | "template" | "note" | "acct" | "contact", string>> = {}) =>
@@ -27,10 +27,20 @@ describe("gift requests tab", () => {
     expect(t.addHeaders.names).toEqual([OWNED_COLUMNS.created, OWNED_COLUMNS.sent]);
     expect(t.rows[0].link).toBe("https://x.test/p/1");
   });
-  it("treats every row as a request when the tab has no Send? column", () => {
-    const t = parseRequestsTab([["First name", "Company", "Email", "Rep email"], ["Jo", "Acme", "jo@acme.com", "rep@dandy.test"]]) as RequestsTab;
-    expect(t.hasSendColumn).toBe(false);
-    expect(t.rows[0].send).toBe(true);
+  it("refuses a tab with no Create page? column, so a renamed header can't make a page for everyone", () => {
+    expect(parseRequestsTab([["First name", "Company", "Email", "Rep email"], ["Jo", "Acme", "jo@acme.com", "rep@dandy.test"]])).toMatch(/no "Create page\?" column.*Nothing was created/);
+    expect(parseRequestsTab([["Make page", "First name", "Company", "Email"], ["Yes", "Jo", "Acme", "jo@acme.com"]])).toMatch(/no "Create page\?" column/);
+  });
+  it("still reads the tick columns when someone adds a hint to their headers", () => {
+    const t = parseRequestsTab([["Create page? (pick Yes)", "Approved to send? (optional)", "First name", "Company", "Email", "Personal note (paste from Note options tab or write your own)"], ["Yes", "yes", "Jo", "Acme", "jo@acme.com", "Enjoy!"], ["", "", "Bo", "Acme", "bo@acme.com", ""]]) as RequestsTab;
+    expect(t.rows.map((r) => [r.send, r.approved, r.personal_note])).toEqual([[true, true, "Enjoy!"], [false, false, ""]]);
+  });
+  it("doesn't mistake another column that starts with Send for the tick", () => {
+    expect(parseRequestsTab([["Send via", "First name", "Company", "Email"], ["Marketo", "Jo", "Acme", "jo@acme.com"]])).toMatch(/no "Create page\?" column/);
+  });
+  it("only a clear yes counts as a tick", () => {
+    const t = tab(row("Yes", "A", "Acme", "a@acme.com"), row(" y ", "B", "Acme", "b@acme.com"), row("TRUE", "C", "Acme", "c@acme.com"), row("no", "D", "Acme", "d@acme.com"), row("maybe", "E", "Acme", "e@acme.com"), row("yes please", "F", "Acme", "f@acme.com"));
+    expect(t.rows.map((r) => r.send)).toEqual([true, true, true, false, false, false]);
   });
   it("says why a tab can't be read", () => {
     expect(parseRequestsTab([["Name", "Company"]])).toMatch(/first name.*email/);
@@ -199,5 +209,68 @@ describe("daily limits", () => {
     const H2 = [...HEADER, "Approved to send?", "LP Studio status", "Gift link", "Page created", "Email sent"];
     const t = parseRequestsTab([H2, [...row("Yes", "Jo", "Acme", "a@acme.com"), "Yes", "Page created", "https://x.test/p/aaaaaa", "", "Added to Marketo list 2026-12-12"], [...row("Yes", "Bo", "Acme", "b@acme.com"), "Yes", "Page created", "https://x.test/p/bbbbbb", "", "Not sent: Marketo didn't take this person"]]) as RequestsTab;
     expect(planSends(t.rows, 25).send.map((x) => x.email)).toEqual(["b@acme.com"]);
+  });
+});
+
+describe("email addresses", () => {
+  it("takes one plain address and nothing that could carry a second recipient or a header", () => {
+    expect(isEmail("jo@acme.com")).toBe(true);
+    for (const bad of ["jo@acme", "jo acme.com", "jo@acme.com, x@y.com", "jo@acme.com;x@y.com", "jo@acme.com\nbcc: x@y.com", "Jo <jo@acme.com>", "", `${"a".repeat(250)}@acme.com`]) expect(isEmail(bad)).toBe(false);
+  });
+  it("won't create a page for a cell holding two addresses", () => {
+    const t = tab(row("Yes", "Jo", "Acme", "jo@acme.com, sam@acme.com"));
+    const plan = planRequests(t.rows, ctx());
+    expect(plan.create).toEqual([]);
+    expect(plan.notes[0].status).toMatch(/doesn't look right/);
+  });
+});
+
+describe("limits across a check", () => {
+  it("counts what was already used today, per rep and for the workspace", () => {
+    const l = makeLimiter(25, 300, 100, new Map([["a@d.test", 100], ["b@d.test", 40]]));
+    expect([l.limit, l.dayLeft, l.repLeft("a@d.test"), l.repLeft("b@d.test"), l.repLeft("new@d.test")]).toEqual([25, 160, 0, 60, 100]);
+    l.use("b@d.test");
+    expect([l.limit, l.dayLeft, l.repLeft("b@d.test")]).toEqual([24, 159, 59]);
+  });
+  it("never goes below zero, so an over-full day can't turn into a negative limit", () => {
+    const l = makeLimiter(1, 300, 100, new Map([["a@d.test", 500]]));
+    l.use("a@d.test"); l.use("a@d.test");
+    expect([l.limit, l.dayLeft, l.repLeft("a@d.test")]).toEqual([0, 0, 0]);
+  });
+  it("carries one tab's use into the next tab's plan", () => {
+    const l = makeLimiter(25, 300, 2, new Map());
+    const first = tab(row("Yes", "A", "Acme", "a@acme.com"), row("Yes", "B", "Acme", "b@acme.com"));
+    const p1 = planRequests(first.rows, ctx({ limit: l.limit, dayLeft: l.dayLeft, repLeft: l.repLeft }));
+    for (const c of p1.create) l.use(c.variables.rep_email);
+    const second = tab(row("Yes", "C", "Acme", "c@acme.com"));
+    const p2 = planRequests(second.rows, ctx({ limit: l.limit, dayLeft: l.dayLeft, repLeft: l.repLeft }));
+    expect([p1.create.length, p2.create.length, p2.notes[0].status]).toEqual([2, 0, QUEUED_REP]);
+  });
+});
+
+describe("pushing to Marketo", () => {
+  const H2 = [...HEADER, "Approved to send?", "LP Studio status", "Gift link", "Page created", "Email sent"];
+  const r = (first: string, email: string, link: string, tier = "") => [...row("Yes", first, "Acme", email, "rep@dandy.test", { tier }), "Yes", "Page created", link, "", ""];
+  const sends = () => planSends((parseRequestsTab([H2, r("Jo", "jo@acme.com", "https://x.test/p/aaaaaa", "Premium"), r("Bo", "bo@acme.com", "https://x.test/p/bbbbbb")]) as RequestsTab).rows, 300).send;
+  it("puts the link, rep and tier on the fields that are set up, and nothing on ones that aren't", () => {
+    const leads = marketoLeads(sends(), { linkField: "giftLink", repNameField: "giftRepName", repEmailField: "", tierField: "giftTier" }, () => "Sam Rep", "mid");
+    expect(leads).toEqual([
+      { email: "jo@acme.com", firstName: "Jo", lastName: "Lee", company: "Acme", link: "https://x.test/p/aaaaaa", extra: { giftRepName: "Sam Rep", giftTier: "Premium" } },
+      { email: "bo@acme.com", firstName: "Bo", lastName: "Lee", company: "Acme", link: "https://x.test/p/bbbbbb", extra: { giftRepName: "Sam Rep", giftTier: "Mid" } },
+    ]);
+    expect(marketoLeads(sends(), { linkField: "giftLink", repNameField: "", repEmailField: "", tierField: "" }, () => "", "mid")[0].extra).toEqual({});
+  });
+  it("marks who went on the list and says why the rest didn't", () => {
+    const done = marketoOutcomes(sends(), { listed: ["JO@acme.com"], rejected: { "bo@acme.com": "Invalid\nemail address" }, reasons: [] }, "2026-12-12");
+    expect([...done.outcomes]).toEqual([
+      ["https://x.test/p/aaaaaa", "Added to Marketo list 2026-12-12"],
+      ["https://x.test/p/bbbbbb", "Not sent: Marketo didn't take this person (Invalid email address). It will try again on the next check."],
+    ]);
+    expect([done.pushed, done.notSent]).toEqual([1, 1]);
+  });
+  it("a row Marketo turned down is tried again; a row it took never is", () => {
+    const done = marketoOutcomes(sends(), { listed: ["jo@acme.com"], rejected: {}, reasons: ["List not found"] }, "2026-12-12");
+    const after = parseRequestsTab([H2, [...r("Jo", "jo@acme.com", "https://x.test/p/aaaaaa").slice(0, -1), done.outcomes.get("https://x.test/p/aaaaaa")!], [...r("Bo", "bo@acme.com", "https://x.test/p/bbbbbb").slice(0, -1), done.outcomes.get("https://x.test/p/bbbbbb")!]]) as RequestsTab;
+    expect(planSends(after.rows, 300).send.map((x) => x.email)).toEqual(["bo@acme.com"]);
   });
 });

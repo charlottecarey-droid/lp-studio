@@ -53,4 +53,21 @@ describe("gift email", () => {
     const mime = giftEmailMime({ to: "jo@acme.com", subject: "Héllo\nBcc: x@y.z", body: "Hi", link: "https://x.test/p/abc" }, "b");
     expect(mime.split("\r\n").slice(0, 2)).toEqual(["To: jo@acme.com", `Subject: =?UTF-8?B?${Buffer.from("Héllo Bcc: x@y.z", "utf8").toString("base64")}?=`]);
   });
+  it("keeps the recipient on one line, so a cell can't add headers of its own", () => {
+    const mime = giftEmailMime({ to: "jo@acme.com\r\nBcc: x@y.z", subject: "Hi", body: "Hi", link: "https://x.test/p/abc" }, "b");
+    expect(mime.split("\r\n")[0]).toBe("To: jo@acme.com Bcc: x@y.z");
+    expect(mime.split("\r\n").filter((l) => /^bcc:/i.test(l))).toEqual([]);
+  });
+  it("every built-in placeholder is filled, and a missing value stops the email instead of sending a gap", () => {
+    const all = composeGiftEmail("[name] at [company], from [rep]. Call [number]. Here it is: [link]. " + "x".repeat(40), [], { ...v, repPhone: "555-0100" });
+    expect(all.ok && all.body).toBe("Jordan at Acme Dental, from Sam Rep. Call 555-0100. Here it is: https://x.test/p/abc. " + "x".repeat(40));
+    const gap = composeGiftEmail("", templates, { ...v, company: "" });
+    expect(!gap.ok && gap.why).toContain("[company]");
+  });
+  it("never sends without the gift link in the body", () => {
+    for (const cell of ["", "New customer", "A whole email of my own that is long enough to count as one, with no link in it at all."]) {
+      const e = composeGiftEmail(cell, templates, v);
+      expect(e.ok && e.body.includes("https://x.test/p/abc")).toBe(true);
+    }
+  });
 });

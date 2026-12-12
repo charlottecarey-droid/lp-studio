@@ -1,0 +1,317 @@
+/**
+ * A whole sheet check, end to end, against a sheet held in memory: what gets
+ * created, what gets written on which row, and what is (and isn't) sent.
+ * Google Sheets, the database, page creation, email and Marketo are stand-ins.
+ */
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const h = vi.hoisted(() => {
+  const state = {
+    tabs: {} as Record<string, string[][]>,
+    integrations: {} as Record<string, { config: unknown; enabled: boolean }>,
+    pages: [] as Array<{ recipientEmail: string; url: string }>,
+    locked: true,
+    writeFails: null as null | { code: number; message: string },
+    emails: [] as Array<{ email: string; link: string; rep: string }>,
+    marketo: [] as Array<{ listId: string; linkFieldName: string; rows: Array<{ email: string; link: string; extra?: Record<string, string> }> }>,
+    marketoRejects: new Set<string>(),
+    blocked: new Map<string, string>(),
+    created: [] as Array<Record<string, string>>,
+    seq: 0,
+  };
+  // Any chain of query-builder calls, awaited: an empty result, or the gift source page when a whole row is selected.
+  const chain = (result: unknown[]) => {
+    const c: Record<string, unknown> = {};
+    for (const m of ["from", "where", "groupBy", "limit", "orderBy", "innerJoin", "set", "returning", "values"]) c[m] = () => c;
+    c.then = (ok: (v: unknown[]) => unknown) => Promise.resolve(result).then(ok);
+    return c;
+  };
+  return { state, chain };
+});
+
+vi.mock("@workspace/db", () => ({
+  db: { select: (cols?: unknown) => h.chain(cols ? [] : [{ id: 1, slug: "source" }]), update: () => h.chain([]) },
+  pool: { connect: async () => ({ query: async (q: string) => (/pg_try_advisory_xact_lock/.test(q) ? { rows: [{ locked: h.state.locked }] } : { rows: [] }), release: () => {} }) },
+  lpPagesTable: {}, lpIntegrationsTable: {}, salesContactsTable: {},
+}));
+vi.mock("./lpIntegrationsStore", () => ({
+  getIntegration: async (provider: string) => h.state.integrations[provider] ?? null,
+  upsertIntegration: async (provider: string, config: unknown, enabled: boolean) => { h.state.integrations[provider] = { config: JSON.parse(JSON.stringify(config)), enabled }; },
+}));
+vi.mock("./google-sheets", () => ({
+  readTabValues: async (_cfg: unknown, tab: string) => {
+    if (!h.state.tabs[tab]) throw new Error(`Unable to parse range: '${tab}'`);
+    return h.state.tabs[tab].map((r) => [...r]);
+  },
+  writeCells: async (_cfg: unknown, tab: string, cells: Array<{ row: number; col: number; value: string }>) => {
+    if (h.state.writeFails) throw Object.assign(new Error(h.state.writeFails.message), { code: h.state.writeFails.code });
+    const t = h.state.tabs[tab];
+    for (const c of cells) {
+      while (t.length < c.row) t.push([]);
+      const r = t[c.row - 1];
+      while (r.length <= c.col) r.push("");
+      r[c.col] = c.value;
+    }
+  },
+}));
+vi.mock("./giftPagesSheet", () => ({ listGiftPages: async () => h.state.pages, GIFT_SOURCE_SLUGS: { mid: "holiday-gifts-mid", premium: "holiday-gifts-premium", swag: "holiday-gifts-swag" } }));
+vi.mock("./sales/rep-directory", async () => ({
+  loadRepDirectory: async () => new Map([["rep@dandy.test", { name: "Sam Rep", email: "rep@dandy.test", phone: "" }], ["other@dandy.test", { name: "Other Rep", email: "other@dandy.test", phone: "" }]]),
+  sanitizeGiftProps: (await vi.importActual<typeof import("./sales/rep-directory-match")>("./sales/rep-directory-match")).sanitizeGiftProps,
+}));
+vi.mock("./bulkGeneratePages", () => ({
+  generatePagesFromTemplate: async (input: { rows: Array<{ variables: Record<string, string> }> }) => ({
+    created: input.rows.map((r, index) => {
+      const url = `https://gifts.test/p/tok${String(++h.state.seq).padStart(4, "0")}`;
+      h.state.created.push(r.variables);
+      h.state.pages.unshift({ recipientEmail: r.variables.email, url });
+      return { index, id: h.state.seq, slug: `gift-${h.state.seq}`, status: "published", url, contactId: h.state.seq };
+    }),
+    errors: [], repUnmatched: [], usedGifts: true,
+  }),
+}));
+vi.mock("./giftRequestSend", () => ({
+  sheetEmailsInLastDay: async () => new Map<string, number>(),
+  checkGiftLink: async (_t: number, r: { link: string }) => (h.state.blocked.has(r.link) ? { ok: false, why: h.state.blocked.get(r.link) } : { ok: true }),
+  sendGiftRequestEmail: async (_t: number, r: { email: string; link: string; rep_email: string }, ctx: { today: string }) => {
+    if (h.state.blocked.has(r.link)) return { sent: false, text: `Not sent: ${h.state.blocked.get(r.link)}` };
+    h.state.emails.push({ email: r.email, link: r.link, rep: r.rep_email });
+    return { sent: true, text: `Sent ${ctx.today} as Sam Rep (replies go to ${r.rep_email})` };
+  },
+}));
+vi.mock("./marketo-service", () => ({ marketoService: { getFormSyncCredentials: async () => (h.state.integrations.marketo ? { munchkinId: "x" } : null) } }));
+vi.mock("./notifications", () => ({
+  syncLinksToMarketoStaticList: async (_cfg: unknown, args: { listId: string; linkFieldName: string; rows: Array<{ email: string; link: string; extra?: Record<string, string> }> }) => {
+    if (args.linkFieldName === "noSuchField") throw new Error('Marketo has no lead field named "noSuchField".');
+    h.state.marketo.push(args);
+    const listed = args.rows.map((r) => r.email).filter((e) => !h.state.marketoRejects.has(e));
+    return { created: listed.length, failed: args.rows.length - listed.length, addedToList: listed.length, reasons: [], listed, rejected: Object.fromEntries([...h.state.marketoRejects].map((e) => [e, "Invalid email"])) };
+  },
+}));
+vi.mock("./logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
+
+import { runGiftRequests, saveGiftRequests, loadGiftRequests } from "./giftRequestsSheet";
+
+const HEADER = ["First name", "Company", "Email", "Rep email", "SF account ID", "Last name", "Title", "Gift tier", "Email template (pick one or write your own)", "Personal note", "Create page?", "Approved to send?", "LP Studio status", "Gift link", "Email sent", "SF contact ID", "Page created"];
+const COL = Object.fromEntries(HEADER.map((n, i) => [n, i])) as Record<string, number>;
+const person = (first: string, email: string, o: { create?: string; approved?: string; rep?: string; tier?: string } = {}) => {
+  const r = HEADER.map(() => "");
+  r[COL["First name"]] = first; r[COL.Company] = "Acme Dental"; r[COL.Email] = email; r[COL["Rep email"]] = o.rep ?? "rep@dandy.test";
+  r[COL["SF account ID"]] = "001Po00001AAAAA"; r[COL["Gift tier"]] = o.tier ?? ""; r[COL["Create page?"]] = o.create ?? ""; r[COL["Approved to send?"]] = o.approved ?? "";
+  return r;
+};
+const gifts = { "gift-form": { gifts: [{ id: "g1", name: "Gift one" }] } };
+const preset = { templateId: 1, customer: gifts, prospect: gifts, gifts: ["Gift one"], savedBy: null, savedAt: "2026-12-12T00:00:00.000Z" };
+const PICK = "Pick existing contacts";
+const cellOf = (tab: string, row: number, name: string): string => h.state.tabs[tab][row][COL[name]] ?? "";
+const setup = (config: Record<string, unknown> = {}) => {
+  h.state.integrations.google_sheets = { enabled: true, config: { serviceAccountEmail: "svc@lp.test", privateKey: "k" } };
+  h.state.integrations.gift_requests = { enabled: true, config: { sheetId: "sheet-id-0123456789abcdef", origin: "https://gifts.test", presets: { premium: preset, mid: preset, swag: preset }, ...config } };
+};
+
+beforeEach(() => {
+  Object.assign(h.state, { tabs: {}, integrations: {}, pages: [], locked: true, writeFails: null, emails: [], marketo: [], created: [], seq: 0 });
+  h.state.marketoRejects.clear(); h.state.blocked.clear();
+  setup();
+});
+
+describe("a sheet check, start to finish", () => {
+  it("makes a page for each ticked row, writes its link on that row, and leaves every other row and column alone", async () => {
+    h.state.tabs[PICK] = [HEADER, person("Jo", "jo@acme.com", { create: "Yes", tier: "Premium" }), person("Bo", "bo@acme.com"), person("Cy", "cy@acme.com", { create: "Yes" })];
+    const before = h.state.tabs[PICK].map((r) => [...r]);
+    const run = await runGiftRequests(1);
+    expect(run).toMatchObject({ created: 2, flagged: 0, waiting: 0, problems: [] });
+    expect([cellOf(PICK, 1, "LP Studio status"), cellOf(PICK, 1, "Gift link"), cellOf(PICK, 1, "Page created")]).toEqual(["Page created", "https://gifts.test/p/tok0001", run!.at.slice(0, 10)]);
+    expect(cellOf(PICK, 3, "Gift link")).toMatch(/^https:\/\/gifts\.test\/p\/tok000\d$/);
+    expect(h.state.tabs[PICK][2]).toEqual(before[2]);
+    const owned = new Set(["LP Studio status", "Gift link", "Page created", "Email sent"].map((n) => COL[n]));
+    h.state.tabs[PICK].forEach((r, i) => r.forEach((v, c) => { if (!owned.has(c)) expect(v).toBe(before[i][c] ?? ""); }));
+    expect(h.state.tabs[PICK][0]).toEqual(HEADER);
+    expect(h.state.created.map((v) => [v.email, v.rep_email, v.request_source])).toEqual(expect.arrayContaining([["jo@acme.com", "rep@dandy.test", "sheet"], ["cy@acme.com", "rep@dandy.test", "sheet"]]));
+  });
+
+  it("running again makes nothing new", async () => {
+    h.state.tabs[PICK] = [HEADER, person("Jo", "jo@acme.com", { create: "Yes" })];
+    await runGiftRequests(1);
+    const after = h.state.tabs[PICK].map((r) => [...r]);
+    const again = await runGiftRequests(1);
+    expect(again).toMatchObject({ created: 0, linked: 0, flagged: 0 });
+    expect(h.state.created).toHaveLength(1);
+    expect(h.state.tabs[PICK]).toEqual(after);
+  });
+
+  it("gives someone who already has a gift page that page's link instead of a second page", async () => {
+    h.state.pages = [{ recipientEmail: "jo@acme.com", url: "https://gifts.test/p/earlier" }];
+    h.state.tabs[PICK] = [HEADER, person("Jo", "jo@acme.com", { create: "Yes" })];
+    const run = await runGiftRequests(1);
+    expect(run).toMatchObject({ created: 0, linked: 1 });
+    expect([cellOf(PICK, 1, "LP Studio status"), cellOf(PICK, 1, "Gift link")]).toEqual(["Already had a gift page", "https://gifts.test/p/earlier"]);
+    expect(h.state.created).toEqual([]);
+  });
+
+  it("one page for a person ticked on both tabs", async () => {
+    h.state.tabs[PICK] = [HEADER, person("Jo", "jo@acme.com", { create: "Yes" })];
+    h.state.tabs["Add new recipients"] = [HEADER, person("Jo", "jo@acme.com", { create: "Yes" })];
+    const run = await runGiftRequests(1);
+    expect(run).toMatchObject({ created: 1, linked: 1 });
+    expect(cellOf("Add new recipients", 1, "Gift link")).toBe(cellOf(PICK, 1, "Gift link"));
+  });
+
+  it("says on the row what to fix, and makes nothing for it", async () => {
+    h.state.tabs[PICK] = [HEADER, person("Jo", "jo@acme.com", { create: "Yes", rep: "stranger@dandy.test" }), person("Bo", "not-an-email", { create: "Yes" }), person("Cy", "cy@acme.com", { create: "Yes", tier: "Gold" })];
+    const run = await runGiftRequests(1);
+    expect(run).toMatchObject({ created: 0, flagged: 3 });
+    expect([1, 2, 3].map((i) => cellOf(PICK, i, "LP Studio status"))).toEqual(["Not created: stranger@dandy.test isn't in Sales Reps in LP Studio", "Not created: the email address doesn't look right", "Not created: gift tier must be Premium, Mid or Swag"]);
+    expect([1, 2, 3].map((i) => cellOf(PICK, i, "Gift link"))).toEqual(["", "", ""]);
+  });
+
+  it("creates nothing when the Create page? column is missing or renamed", async () => {
+    const renamed = HEADER.map((n) => (n === "Create page?" ? "Make it" : n));
+    h.state.tabs[PICK] = [renamed, person("Jo", "jo@acme.com", { create: "Yes" }), person("Bo", "bo@acme.com")];
+    const run = await runGiftRequests(1);
+    expect(run!.created).toBe(0);
+    expect(run!.problems.join(" ")).toMatch(/no "Create page\?" column/);
+    expect(h.state.created).toEqual([]);
+  });
+
+  it("makes no pages when it can't write to the sheet", async () => {
+    h.state.tabs[PICK] = [HEADER.filter((n) => n !== "Email sent"), person("Jo", "jo@acme.com", { create: "Yes" })];
+    h.state.writeFails = { code: 403, message: "The caller does not have permission" };
+    const run = await runGiftRequests(1);
+    expect(run!.created).toBe(0);
+    expect(run!.problems[0]).toMatch(/Share it with svc@lp\.test as an Editor/);
+    expect(h.state.created).toEqual([]);
+  });
+
+  it("holds each rep to the daily limit and says Queued on the rows that wait", async () => {
+    setup({ repDayLimit: 2 });
+    h.state.tabs[PICK] = [HEADER, person("A", "a@acme.com", { create: "Yes" }), person("B", "b@acme.com", { create: "Yes" }), person("C", "c@acme.com", { create: "Yes" }), person("D", "d@acme.com", { create: "Yes", rep: "other@dandy.test" })];
+    const run = await runGiftRequests(1);
+    expect(run).toMatchObject({ created: 3, waiting: 1 });
+    expect(cellOf(PICK, 3, "LP Studio status")).toMatch(/^Queued: this rep's limit/);
+    expect(cellOf(PICK, 4, "Gift link")).not.toBe("");
+  });
+
+  it("returns nothing when another check is already running", async () => {
+    h.state.tabs[PICK] = [HEADER, person("Jo", "jo@acme.com", { create: "Yes" })];
+    h.state.locked = false;
+    expect(await runGiftRequests(1)).toBeNull();
+    expect(h.state.created).toEqual([]);
+  });
+});
+
+describe("sending", () => {
+  const approvedTab = () => [HEADER, person("Jo", "jo@acme.com", { create: "Yes", approved: "Yes" }), person("Bo", "bo@acme.com", { create: "Yes" })];
+
+  it("with sending off, approved rows get a page and wait: nothing is emailed or pushed", async () => {
+    h.state.tabs[PICK] = approvedTab();
+    const run = await runGiftRequests(1);
+    expect(run!.created).toBe(2);
+    expect([h.state.emails, h.state.marketo]).toEqual([[], []]);
+    expect(cellOf(PICK, 1, "Email sent")).toBe("");
+  });
+
+  it("switching email on later sends the rows that were approved while it was off, once", async () => {
+    h.state.tabs[PICK] = approvedTab();
+    await runGiftRequests(1);
+    await saveGiftRequests(1, { sendVia: "email" });
+    const run = await runGiftRequests(1);
+    expect(run).toMatchObject({ created: 0, sent: 1, notSent: 0 });
+    expect(h.state.emails).toEqual([{ email: "jo@acme.com", link: cellOf(PICK, 1, "Gift link"), rep: "rep@dandy.test" }]);
+    expect(cellOf(PICK, 1, "Email sent")).toMatch(/^Sent \d{4}-\d\d-\d\d as Sam Rep/);
+    expect(cellOf(PICK, 2, "Email sent")).toBe("");
+    await runGiftRequests(1);
+    expect(h.state.emails).toHaveLength(1);
+  });
+
+  it("creates the page and emails it in the same check when a row has both ticks", async () => {
+    setup({ sendVia: "email" });
+    h.state.tabs[PICK] = approvedTab();
+    const run = await runGiftRequests(1);
+    expect(run).toMatchObject({ created: 2, sent: 1 });
+  });
+
+  it("writes why an email didn't go, and tries it again next time", async () => {
+    setup({ sendVia: "email" });
+    h.state.tabs[PICK] = approvedTab();
+    h.state.blocked.set("https://gifts.test/p/tok0001", "this person has unsubscribed from emails");
+    const run = await runGiftRequests(1);
+    expect(run).toMatchObject({ sent: 0, notSent: 1 });
+    expect(cellOf(PICK, 1, "Email sent")).toBe("Not sent: this person has unsubscribed from emails");
+    h.state.blocked.clear();
+    expect(await runGiftRequests(1)).toMatchObject({ sent: 1 });
+  });
+
+  it("an emailing setup saved before the send choice existed still emails", async () => {
+    setup({ sendEnabled: true });
+    h.state.tabs[PICK] = approvedTab();
+    expect(await runGiftRequests(1)).toMatchObject({ sent: 1 });
+  });
+
+  it("pushes approved rows to the Marketo list with the link, rep and tier, and never emails them", async () => {
+    h.state.integrations.marketo = { enabled: true, config: {} };
+    setup({ sendVia: "marketo", marketo: { listId: "1042", linkField: "giftLink", repNameField: "giftRepName", repEmailField: "giftRepEmail", tierField: "giftTier" } });
+    h.state.tabs[PICK] = [HEADER, person("Jo", "jo@acme.com", { create: "Yes", approved: "Yes", tier: "Premium" }), person("Bo", "bo@acme.com", { create: "Yes" })];
+    const run = await runGiftRequests(1);
+    expect(run).toMatchObject({ created: 2, pushed: 1, notSent: 0, problems: [] });
+    expect(h.state.marketo).toEqual([{ listId: "1042", linkFieldName: "giftLink", rows: [{ email: "jo@acme.com", firstName: "Jo", lastName: "", company: "Acme Dental", link: cellOf(PICK, 1, "Gift link"), extra: { giftRepName: "Sam Rep", giftRepEmail: "rep@dandy.test", giftTier: "Premium" } }] }]);
+    expect(cellOf(PICK, 1, "Email sent")).toMatch(/^Added to Marketo list \d{4}-\d\d-\d\d$/);
+    expect(h.state.emails).toEqual([]);
+    // Not pushed twice, and not emailed if the choice later changes to email.
+    await runGiftRequests(1);
+    await saveGiftRequests(1, { sendVia: "email" });
+    await runGiftRequests(1);
+    expect([h.state.marketo.length, h.state.emails.length]).toEqual([1, 0]);
+  });
+
+  it("keeps making pages, pushes nothing, and says so when Marketo isn't filled in or connected", async () => {
+    setup({ sendVia: "marketo" });
+    h.state.tabs[PICK] = approvedTab();
+    const notConnected = await runGiftRequests(1);
+    expect(notConnected!.created).toBe(2);
+    expect(notConnected!.problems.join(" ")).toMatch(/Marketo isn't connected/);
+    h.state.integrations.marketo = { enabled: true, config: {} };
+    const notFilledIn = await runGiftRequests(1);
+    expect(notFilledIn!.problems.join(" ")).toMatch(/list ID or the gift link field isn't filled in/);
+    expect(h.state.marketo).toEqual([]);
+    expect(cellOf(PICK, 1, "Email sent")).toBe("");
+  });
+
+  it("a wrong Marketo field name is reported once and no row is marked sent", async () => {
+    h.state.integrations.marketo = { enabled: true, config: {} };
+    setup({ sendVia: "marketo", marketo: { listId: "1042", linkField: "noSuchField" } });
+    h.state.tabs[PICK] = approvedTab();
+    const run = await runGiftRequests(1);
+    expect(run!.problems).toEqual(['Marketo: Marketo has no lead field named "noSuchField".']);
+    expect(cellOf(PICK, 1, "Email sent")).toBe("");
+  });
+
+  it("doesn't push someone who unsubscribed or already claimed, and retries a person Marketo turned down", async () => {
+    h.state.integrations.marketo = { enabled: true, config: {} };
+    setup({ sendVia: "marketo", marketo: { listId: "1042", linkField: "giftLink" } });
+    h.state.tabs[PICK] = [HEADER, person("Jo", "jo@acme.com", { create: "Yes", approved: "Yes" }), person("Bo", "bo@acme.com", { create: "Yes", approved: "Yes" }), person("Cy", "cy@acme.com", { create: "Yes", approved: "Yes" })];
+    h.state.blocked.set("https://gifts.test/p/tok0001", "they already claimed their gift on 2026-12-10");
+    h.state.marketoRejects.add("bo@acme.com");
+    const run = await runGiftRequests(1);
+    expect(run).toMatchObject({ pushed: 1, notSent: 2 });
+    expect(h.state.marketo[0].rows.map((r) => r.email)).toEqual(["bo@acme.com", "cy@acme.com"]);
+    expect([1, 2, 3].map((i) => cellOf(PICK, i, "Email sent").slice(0, 34))).toEqual(["Not sent: they already claimed the", "Not sent: Marketo didn't take this", "Added to Marketo list " + run!.at.slice(0, 10)]);
+    h.state.marketoRejects.clear();
+    const again = await runGiftRequests(1);
+    expect(again).toMatchObject({ pushed: 1 });
+    expect(h.state.marketo[1].rows.map((r) => r.email)).toEqual(["bo@acme.com"]);
+  });
+});
+
+describe("settings", () => {
+  it("a check saving its result keeps a setting changed while it ran", async () => {
+    h.state.tabs[PICK] = [HEADER, person("Jo", "jo@acme.com", { create: "Yes" })];
+    await saveGiftRequests(1, { sendVia: "email", dayLimit: 500 });
+    await runGiftRequests(1);
+    const { config, enabled } = await loadGiftRequests(1);
+    expect(config).toMatchObject({ sendVia: "email", dayLimit: 500, repDayLimit: 100 });
+    expect(config.lastRun?.created).toBe(1);
+    expect(Object.keys(config.presets)).toEqual(["premium", "mid", "swag"]);
+    expect(enabled).toBe(true);
+  });
+});

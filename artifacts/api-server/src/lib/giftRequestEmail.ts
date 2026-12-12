@@ -95,7 +95,8 @@ const encodeHeader = (s: string): string => `=?UTF-8?B?${Buffer.from(s.replace(/
 /** The whole message as Gmail wants it. No From header: Gmail fills in the connected account. */
 export function giftEmailMime(e: { to: string; subject: string; body: string; link: string }, boundary = `lp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}`): string {
   return [
-    `To: ${e.to}`,
+    // One address, on one line: a line break here would let a cell add headers of its own.
+    `To: ${e.to.replace(/[\r\n]+/g, " ").trim()}`,
     `Subject: ${encodeHeader(e.subject)}`,
     "MIME-Version: 1.0",
     `Content-Type: multipart/alternative; boundary="${boundary}"`,

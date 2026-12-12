@@ -24,10 +24,10 @@ import { loadRepDirectory, sanitizeGiftProps } from "./sales/rep-directory";
 import { generatePagesFromTemplate } from "./bulkGeneratePages";
 import { isUniqueViolation } from "./dbErrors";
 import { parseTemplatesTab, type EmailTemplate } from "./giftRequestEmail";
-import { sendGiftRequestEmail, sheetEmailsInLastDay } from "./giftRequestSend";
+import { checkGiftLink, sendGiftRequestEmail, sheetEmailsInLastDay } from "./giftRequestSend";
 import { marketoService } from "./marketo-service";
 import { syncLinksToMarketoStaticList } from "./notifications";
-import { parseRequestsTab, planRequests, planSends, sendWritesFor, tierOf, writesFor, REQUEST_TIERS, type CellNote, type CreateRequest, type RequestAudience, type RequestTier, type RequestsTab } from "./giftRequestRows";
+import { makeLimiter, marketoLeads, marketoOutcomes, parseRequestsTab, planRequests, planSends, sendWritesFor, writesFor, REQUEST_TIERS, type CellNote, type CreateRequest, type RequestAudience, type RequestTier, type RequestsTab } from "./giftRequestRows";
 
 export const GIFT_REQUESTS_PROVIDER = "gift_requests";
 /**
@@ -41,6 +41,8 @@ export const SHOWN_REQUEST_TABS = DEFAULT_REQUEST_TABS.slice(0, 2);
 export const EMAIL_TEMPLATES_TAB = "Email templates";
 const MAX_NOTE = 600;
 const ADVISORY_LOCK_CLASSID = 20261212;
+/** A second lock, held only while settings are read, merged and written back. */
+const SETTINGS_LOCK_CLASSID = 20261213;
 
 export interface GiftRequestPreset {
   templateId: number;
@@ -93,7 +95,6 @@ export type SendVia = "off" | "email" | "marketo";
 export const SEND_VIA: SendVia[] = ["off", "email", "marketo"];
 export interface MarketoTarget { listId: string; linkField: string; repNameField: string; repEmailField: string; tierField: string }
 export const MARKETO_KEYS = ["listId", "linkField", "repNameField", "repEmailField", "tierField"] as const;
-const TIER_LABEL: Record<RequestTier, string> = { premium: "Premium", mid: "Mid", swag: "Swag" };
 /** Most rows handed to Marketo in one check (one request's worth). */
 const MARKETO_PER_RUN = 300;
 
@@ -149,13 +150,25 @@ export async function loadGiftRequests(tenantId: number): Promise<{ config: Gift
   return { config: readGiftRequestsConfig(row?.config), enabled: row?.enabled === true };
 }
 
-/** Change some settings, keeping the rest (presets and the last run included). */
+/**
+ * Change some settings, keeping the rest (presets and the last run included).
+ * One save at a time per workspace: a check saving its result while someone
+ * changes a setting would otherwise write the older settings back over theirs.
+ */
 export async function saveGiftRequests(tenantId: number, patch: Partial<GiftRequestsConfig>, enabled?: boolean): Promise<{ config: GiftRequestsConfig; enabled: boolean }> {
-  const now = await loadGiftRequests(tenantId);
-  const config = { ...now.config, ...patch };
-  const on = enabled ?? now.enabled;
-  await upsertIntegration(GIFT_REQUESTS_PROVIDER, config, on, tenantId);
-  return { config, enabled: on };
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock($1, $2)", [SETTINGS_LOCK_CLASSID, tenantId]);
+    const now = await loadGiftRequests(tenantId);
+    const config = { ...now.config, ...patch };
+    const on = enabled ?? now.enabled;
+    await upsertIntegration(GIFT_REQUESTS_PROVIDER, config, on, tenantId);
+    return { config, enabled: on };
+  } finally {
+    await client.query("COMMIT").catch(() => {});
+    client.release();
+  }
 }
 
 /** The Google account the sheet must be shared with, or null when Google Sheets isn't connected. */
@@ -184,19 +197,6 @@ async function sheetPagesInLastDay(tenantId: number): Promise<Map<string, number
     .where(and(eq(lpPagesTable.tenantId, tenantId), sql`${lpPagesTable.pageVariables}->>'request_source' = 'sheet'`, sql`${lpPagesTable.createdAt} > now() - interval '24 hours'`))
     .groupBy(sql`1`);
   return new Map(rows.map((r) => [r.rep, r.n]));
-}
-
-/** What's left of the per-check, workspace-per-day and rep-per-day limits; `use` spends one. */
-function limiter(perRun: number, dayLimit: number, repDayLimit: number, usedToday: Map<string, number>) {
-  let runLeft = perRun;
-  let dayLeft = Math.max(0, dayLimit - [...usedToday.values()].reduce((a, b) => a + b, 0));
-  const byRep = new Map(usedToday);
-  return {
-    get limit() { return runLeft; },
-    get dayLeft() { return dayLeft; },
-    repLeft: (rep: string) => Math.max(0, repDayLimit - (byRep.get(rep) ?? 0)),
-    use(rep: string) { runLeft--; dayLeft--; byRep.set(rep, (byRep.get(rep) ?? 0) + 1); },
-  };
 }
 
 /** Put the sheet's Salesforce contact id on a contact that has none. Never overwrites, never throws. */
@@ -262,12 +262,12 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
   for (const p of pages) if (p.recipientEmail && !existing.has(p.recipientEmail)) existing.set(p.recipientEmail, p.url ?? "");
   const reps = await loadRepDirectory(tenantId);
   const tiersReady = new Set(REQUEST_TIERS.filter((t) => cfg.presets[t]));
-  const pageLimits = limiter(cfg.perRun, cfg.dayLimit, cfg.repDayLimit, await sheetPagesInLastDay(tenantId));
+  const pageLimits = makeLimiter(cfg.perRun, cfg.dayLimit, cfg.repDayLimit, await sheetPagesInLastDay(tenantId));
   const today = new Date().toISOString().slice(0, 10);
 
   // Emailing approved rows: the templates come from the sheet, so marketing can edit the wording there.
   let templates: EmailTemplate[] = [];
-  let sendLimits = limiter(0, 0, 0, new Map());
+  let sendLimits = makeLimiter(0, 0, 0, new Map());
   const marketo = cfg.sendVia === "marketo" ? await marketoService.getFormSyncCredentials(tenantId) : null;
   let marketoReady = false;
   if (cfg.sendVia === "marketo") {
@@ -277,7 +277,7 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
     run.pushed = 0; run.notSent = 0;
   }
   if (cfg.sendVia === "email") {
-    sendLimits = limiter(cfg.sendPerRun, cfg.dayLimit, cfg.repDayLimit, await sheetEmailsInLastDay(tenantId));
+    sendLimits = makeLimiter(cfg.sendPerRun, cfg.dayLimit, cfg.repDayLimit, await sheetEmailsInLastDay(tenantId));
     try { templates = parseTemplatesTab(await readTabValues(sheet, EMAIL_TEMPLATES_TAB)); }
     catch (err) { if (!isMissingTab(err)) run.problems.push(sheetError(err, account.email, EMAIL_TEMPLATES_TAB)); }
     run.sent = 0; run.notSent = 0;
@@ -342,30 +342,30 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
       run.waiting += sends.waiting;
       if (!sends.send.length) return;
       await writeCells(sheet, tabName, fresh.addHeaders.names.map((value, i) => ({ row: 1, col: fresh.addHeaders.startCol + i, value })));
-      const m = cfg.marketo;
+      // The same checks an email gets: not someone else's link, not unsubscribed, not already claimed or emailed.
       const outcomes = new Map<string, string>();
-      try {
-        const result = await syncLinksToMarketoStaticList(creds, {
-          listId: m.listId, linkFieldName: m.linkField,
-          rows: sends.send.map((s) => ({
-            email: s.email, firstName: s.first_name, lastName: s.last_name, company: s.company, link: s.link,
-            extra: {
-              ...(m.repNameField ? { [m.repNameField]: reps.get(s.rep_email)?.name ?? "" } : {}),
-              ...(m.repEmailField ? { [m.repEmailField]: s.rep_email } : {}),
-              ...(m.tierField ? { [m.tierField]: TIER_LABEL[tierOf(s.gift_tier, cfg.defaultTier) ?? cfg.defaultTier] } : {}),
-            },
-          })),
-        });
-        const listed = new Set(result.listed);
-        for (const s of sends.send) {
-          if (listed.has(s.email)) { outcomes.set(s.link, `Added to Marketo list ${today}`); run.pushed = (run.pushed ?? 0) + 1; }
-          else { outcomes.set(s.link, `Not sent: Marketo didn't take this person (${(result.rejected[s.email] ?? result.reasons[0] ?? "it couldn't add them to the list").slice(0, 160)}). It will try again on the next check.`); run.notSent = (run.notSent ?? 0) + 1; }
-        }
-      } catch (err) {
-        // Nothing was sent to Marketo (a wrong field name, or Marketo is down): say so once, not on every row.
-        run.problems.push(`Marketo: ${err instanceof Error ? err.message : "the push failed"}`);
-        return;
+      const ready: typeof sends.send = [];
+      for (const s of sends.send) {
+        const check = await checkGiftLink(tenantId, s);
+        if (check.ok) ready.push(s);
+        else { outcomes.set(s.link, `Not sent: ${check.why}`); run.notSent = (run.notSent ?? 0) + 1; }
       }
+      if (ready.length) {
+        try {
+          const result = await syncLinksToMarketoStaticList(creds, {
+            listId: cfg.marketo.listId, linkFieldName: cfg.marketo.linkField,
+            rows: marketoLeads(ready, cfg.marketo, (e) => reps.get(e)?.name ?? "", cfg.defaultTier),
+          });
+          const done = marketoOutcomes(ready, result, today);
+          for (const [link, text] of done.outcomes) outcomes.set(link, text);
+          run.pushed = (run.pushed ?? 0) + done.pushed;
+          run.notSent = (run.notSent ?? 0) + done.notSent;
+        } catch (err) {
+          // Nothing reached Marketo (a wrong field name, or Marketo is down): say so once, not on every row.
+          run.problems.push(`Marketo: ${err instanceof Error ? err.message : "the push failed"}`);
+        }
+      }
+      if (!outcomes.size) return;
       const after = parseRequestsTab(await readTabValues(sheet, tabName));
       if (typeof after === "string") throw new Error(after);
       await writeCells(sheet, tabName, sendWritesFor(after, outcomes));
@@ -412,6 +412,8 @@ export async function runGiftRequests(tenantId: number): Promise<GiftRequestsRun
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    // A long check sits in this transaction without using it; don't let the database close it for being idle.
+    await client.query("SET LOCAL idle_in_transaction_session_timeout = 0").catch(() => {});
     const lock = await client.query<{ locked: boolean }>("SELECT pg_try_advisory_xact_lock($1, $2) AS locked", [ADVISORY_LOCK_CLASSID, tenantId]);
     if (!lock.rows[0]?.locked) { await client.query("ROLLBACK"); return null; }
     let run: GiftRequestsRun;

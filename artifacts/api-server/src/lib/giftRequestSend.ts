@@ -17,7 +17,7 @@ import { sfdcService } from "./sfdc-service";
 import { broadcastSignal } from "../routes/sales/signals";
 import type { RepDirectory } from "./sales/rep-directory";
 import { composeGiftEmail, giftEmailHtml, giftEmailMime, type EmailTemplate } from "./giftRequestEmail";
-import type { SendRequest } from "./giftRequestRows";
+import { isEmail, type SendRequest } from "./giftRequestRows";
 
 const CLAIM = "gift_email_claimed_at";
 const day = (d: Date | string | null | undefined): string => (d ? new Date(d).toISOString().slice(0, 10) : "");
@@ -49,12 +49,19 @@ async function sendFromDomain(tenantId: number, e: { to: string; subject: string
   }
 }
 
+type GiftLinkCheck =
+  | { ok: false; why: string }
+  | { ok: true; link: { id: number; pageId: number; contactId: number | null }; page: { id: number }; vars: Record<string, unknown>; contact: typeof salesContactsTable.$inferSelect | undefined };
+
 /**
- * Send one request's email. Returns the text for the row's "Email sent" cell:
- * "Sent …" when it went, "Not sent: …" with what to fix when it didn't.
+ * May this row's gift link be sent to this row's email? Says why not: the
+ * link isn't one of this workspace's gift pages, the page isn't published or
+ * belongs to someone else, the person unsubscribed, already claimed the gift,
+ * or was already emailed it. Used before emailing and before a Marketo push.
  */
-export async function sendGiftRequestEmail(tenantId: number, r: SendRequest, ctx: { templates: EmailTemplate[]; reps: RepDirectory; today: string }): Promise<{ sent: boolean; text: string }> {
-  const no = (why: string) => ({ sent: false, text: `Not sent: ${why}` });
+export async function checkGiftLink(tenantId: number, r: Pick<SendRequest, "link" | "email">): Promise<GiftLinkCheck> {
+  const no = (why: string): GiftLinkCheck => ({ ok: false, why });
+  if (!isEmail(r.email)) return no("the email address doesn't look right");
   const token = /\/p\/([A-Za-z0-9_-]{6,})/.exec(r.link)?.[1];
   if (!token) return no("LP Studio can't match the gift link on this row to a gift page");
   const [link] = await db.select({ id: salesHotlinksTable.id, pageId: salesHotlinksTable.pageId, contactId: salesHotlinksTable.contactId })
@@ -66,7 +73,7 @@ export async function sendGiftRequestEmail(tenantId: number, r: SendRequest, ctx
   if (page.status !== "published") return no("the gift page isn't published, so the link wouldn't open");
   const vars = (page.vars && typeof page.vars === "object" ? page.vars : {}) as Record<string, unknown>;
   const pageEmail = String(vars.email ?? "").trim().toLowerCase();
-  if (!r.email || (pageEmail && pageEmail !== r.email)) return no("the gift link on this row was made for a different email address");
+  if (pageEmail && pageEmail !== r.email) return no("the gift link on this row was made for a different email address");
 
   const [contact] = link.contactId
     ? await db.select().from(salesContactsTable).where(and(eq(salesContactsTable.id, link.contactId), eq(salesContactsTable.tenantId, tenantId))).limit(1)
@@ -78,6 +85,19 @@ export async function sendGiftRequestEmail(tenantId: number, r: SendRequest, ctx
   const [earlier] = await db.select({ at: salesEmailSendsTable.sentAt }).from(salesEmailSendsTable)
     .where(and(eq(salesEmailSendsTable.hotlinkId, link.id), isNotNull(salesEmailSendsTable.sentAt))).orderBy(desc(salesEmailSendsTable.sentAt)).limit(1);
   if (earlier) return no(`this gift link was already emailed on ${day(earlier.at)}`);
+  if (vars[CLAIM]) return no("this gift link's email is already being sent or was sent");
+  return { ok: true, link: { id: link.id, pageId: link.pageId, contactId: link.contactId }, page: { id: page.id }, vars, contact };
+}
+
+/**
+ * Send one request's email. Returns the text for the row's "Email sent" cell:
+ * "Sent …" when it went, "Not sent: …" with what to fix when it didn't.
+ */
+export async function sendGiftRequestEmail(tenantId: number, r: SendRequest, ctx: { templates: EmailTemplate[]; reps: RepDirectory; today: string }): Promise<{ sent: boolean; text: string }> {
+  const no = (why: string) => ({ sent: false, text: `Not sent: ${why}` });
+  const checked = await checkGiftLink(tenantId, r);
+  if (!checked.ok) return no(checked.why);
+  const { link, page, vars, contact } = checked;
 
   const rep = ctx.reps.get(r.rep_email);
   if (!rep) return no(r.rep_email ? `${r.rep_email} isn't in Sales Reps in LP Studio` : "add the rep's email");

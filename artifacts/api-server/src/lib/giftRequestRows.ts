@@ -4,7 +4,8 @@
  * write back. The sheet work and page creation live in giftRequestsSheet.ts.
  *
  * A row is a request when its "Create page?" cell says yes ("Send?" on older
- * copies; tabs without that column: every row with an email). A row whose
+ * copies). A tab without that column is refused: guessing that every row is a
+ * request would make a page for everyone on the list. A row whose
  * "Approved to send?" cell says yes is emailed its gift link once it has one.
  * LP Studio owns four columns it adds on the right: its status, the gift
  * link, when the page was made, and how the email went. It never writes
@@ -48,8 +49,8 @@ const FIELD_KEYS: Record<Field, string[]> = {
   audience: ["audience"],
   email_template: ["email_template"],
 };
-/** Headers that carry a hint after the name ("Email template (pick one or write your own)"). */
-const PREFIX_FIELDS: Field[] = ["email_template", "personal_note"];
+/** Headers that may carry a hint after the name ("Email template (pick one or write your own)", "Create page? (pick Yes)"). */
+const PREFIX_FIELDS: Field[] = ["email_template", "personal_note", "send", "approved"];
 
 export interface RequestRow {
   /** 1-based row on the tab. */
@@ -71,7 +72,6 @@ export interface RequestsTab {
   owned: Record<OwnedKey, number>;
   /** Header names to add on the right, and the column the first goes in. */
   addHeaders: { names: string[]; startCol: number };
-  hasSendColumn: boolean;
   rows: RequestRow[];
 }
 
@@ -86,11 +86,13 @@ export function parseRequestsTab(values: string[][]): RequestsTab | string {
   const find = (f: Field): number => {
     const exact = keys.findIndex((k) => FIELD_KEYS[f].includes(k));
     if (exact >= 0 || !PREFIX_FIELDS.includes(f)) return exact;
-    return keys.findIndex((k) => FIELD_KEYS[f].some((name) => k.startsWith(`${name}_`)));
+    // Only the two-word names: a bare "send" would also claim "Send via" or "Send date".
+    return keys.findIndex((k) => FIELD_KEYS[f].some((name) => name.includes("_") && k.startsWith(`${name}_`)));
   };
   const col = Object.fromEntries((Object.keys(FIELD_KEYS) as Field[]).map((f) => [f, find(f)])) as Record<Field, number>;
   const missing = (["first_name", "company", "email"] as Field[]).filter((f) => col[f] < 0);
   if (missing.length) return `row 1 has no ${missing.map((m) => `"${m.replace(/_/g, " ")}"`).join(" or ")} column`;
+  if (col.send < 0) return `row 1 has no "Create page?" column, so LP Studio can't tell which rows are requests. Nothing was created`;
 
   const ownedIdx = (name: string): number => keys.indexOf(headerKey(name));
   const owned = Object.fromEntries(OWNED_KEYS.map((k) => [k, ownedIdx(OWNED_COLUMNS[k])])) as Record<OwnedKey, number>;
@@ -113,7 +115,7 @@ export function parseRequestsTab(values: string[][]): RequestsTab | string {
     if (!email && !first && !company) continue;
     rows.push({
       row: i + 1,
-      send: col.send >= 0 ? isYes(get("send")) : true,
+      send: isYes(get("send")),
       first_name: first, last_name: get("last_name"), company, email, rep_email: get("rep_email").toLowerCase(),
       sf_account_id: get("sf_account_id"), sf_contact_id: get("sf_contact_id"), gift_tier: get("gift_tier"),
       personal_note: get("personal_note"), audience: get("audience"), email_template: get("email_template"),
@@ -122,7 +124,7 @@ export function parseRequestsTab(values: string[][]): RequestsTab | string {
       fingerprint: [first, get("last_name"), company, email, get("rep_email").toLowerCase(), get("sf_account_id")].join("\u0001").toLowerCase(),
     });
   }
-  return { owned, addHeaders: { names, startCol }, hasSendColumn: col.send >= 0, rows };
+  return { owned, addHeaders: { names, startCol }, rows };
 }
 
 /** "Premium" / "mid-tier" / "Dandy swag" → the tier; blank → `fallback`; anything else → null. */
@@ -143,7 +145,9 @@ export function audienceOf(audience: string, emailTemplate: string): RequestAudi
   return /\bprospect\b/i.test(emailTemplate) ? "prospect" : "customer";
 }
 
-const EMAIL_RE = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]{2,}$/;
+const EMAIL_RE = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]{2,}$/;
+/** One plain address: no spaces, line breaks, lists or angle brackets. */
+export const isEmail = (v: string): boolean => v.length <= 254 && EMAIL_RE.test(v);
 /** Salesforce ids are stored as their first 15 characters (the 18-character form adds a checksum). */
 export const sf15 = (id: string): string => (/^[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?$/.test(id.trim()) ? id.trim().slice(0, 15) : "");
 
@@ -191,7 +195,7 @@ export function planRequests(rows: RequestRow[], ctx: PlanContext): RequestPlan 
   };
   for (const r of rows) {
     if (!r.send || r.link) continue;
-    if (!r.email || !EMAIL_RE.test(r.email)) { note(r, r.email ? "Not created: the email address doesn't look right" : "Not created: add the recipient's email"); continue; }
+    if (!r.email || !isEmail(r.email)) { note(r, r.email ? "Not created: the email address doesn't look right" : "Not created: add the recipient's email"); continue; }
     if (ctx.existing.has(r.email)) {
       const link = ctx.existing.get(r.email) ?? "";
       note(r, STATUS_EXISTING, link || undefined);
@@ -300,4 +304,46 @@ export function sendWritesFor(tab: RequestsTab, outcomes: Map<string, string>): 
     if (text && text !== r.sent) out.push({ row: r.row, col: tab.owned.sent, value: text });
   }
   return out;
+}
+
+/** What's left of the per-check, workspace-per-day and rep-per-day limits; `use` spends one. */
+export function makeLimiter(perRun: number, dayLimit: number, repDayLimit: number, usedToday: Map<string, number>) {
+  let runLeft = perRun;
+  let dayLeft = Math.max(0, dayLimit - [...usedToday.values()].reduce((a, b) => a + b, 0));
+  const byRep = new Map(usedToday);
+  return {
+    get limit() { return Math.max(0, runLeft); },
+    get dayLeft() { return Math.max(0, dayLeft); },
+    repLeft: (rep: string) => Math.max(0, repDayLimit - (byRep.get(rep) ?? 0)),
+    use(rep: string) { runLeft--; dayLeft--; byRep.set(rep, (byRep.get(rep) ?? 0) + 1); },
+  };
+}
+
+export interface MarketoFields { linkField: string; repNameField: string; repEmailField: string; tierField: string }
+export interface MarketoLead { email: string; firstName: string; lastName: string; company: string; link: string; extra: Record<string, string> }
+
+/** The Marketo lead for each approved row: the link, plus the rep and tier on whichever fields are set up. */
+export function marketoLeads(sends: SendRequest[], fields: MarketoFields, repName: (repEmail: string) => string, defaultTier: RequestTier): MarketoLead[] {
+  return sends.map((s) => {
+    const extra: Record<string, string> = {};
+    if (fields.repNameField) extra[fields.repNameField] = repName(s.rep_email);
+    if (fields.repEmailField) extra[fields.repEmailField] = s.rep_email;
+    if (fields.tierField) extra[fields.tierField] = TIER_LABEL[tierOf(s.gift_tier, defaultTier) ?? defaultTier];
+    return { email: s.email, firstName: s.first_name, lastName: s.last_name, company: s.company, link: s.link, extra };
+  });
+}
+
+/** Each row's "Email sent" text after a Marketo push, by gift link, and how many went on the list. */
+export function marketoOutcomes(sends: SendRequest[], result: { listed: string[]; rejected: Record<string, string>; reasons: string[] }, today: string): { outcomes: Map<string, string>; pushed: number; notSent: number } {
+  const listed = new Set(result.listed.map((e) => e.toLowerCase()));
+  const outcomes = new Map<string, string>();
+  let pushed = 0;
+  let notSent = 0;
+  for (const s of sends) {
+    if (listed.has(s.email)) { outcomes.set(s.link, `Added to Marketo list ${today}`); pushed++; continue; }
+    const why = (result.rejected[s.email] ?? result.reasons[0] ?? "it couldn't add them to the list").replace(/\s+/g, " ").slice(0, 160);
+    outcomes.set(s.link, `Not sent: Marketo didn't take this person (${why}). It will try again on the next check.`);
+    notSent++;
+  }
+  return { outcomes, pushed, notSent };
 }
