@@ -24,6 +24,8 @@ const OWNED_KEYS = Object.keys(OWNED_COLUMNS) as OwnedKey[];
 
 export const STATUS_CREATED = "Page created";
 export const STATUS_EXISTING = "Already had a gift page";
+export const QUEUED_WORKSPACE = "Queued: today's limit for the workspace is reached. LP Studio will do this automatically when there's room.";
+export const QUEUED_REP = "Queued: this rep's limit for today is reached. LP Studio will do this automatically when there's room.";
 
 /** "First Name" / "Send?" / "Email template (pick one…)" → "first_name" / "send" / "email_template_pick_one". */
 export function headerKey(h: unknown): string {
@@ -155,6 +157,10 @@ export interface PlanContext {
   defaultTier: RequestTier;
   /** Most pages to create this run. */
   limit: number;
+  /** Pages the workspace may still make today. */
+  dayLeft: number;
+  /** Pages this rep may still have made today. */
+  repLeft: (repEmail: string) => number;
   /** The longest personal note a page takes. */
   maxNote: number;
 }
@@ -169,7 +175,7 @@ export interface RequestPlan {
   create: CreateRequest[];
   /** Rows to mark without creating anything: a problem to fix, or the page they already have. */
   notes: CellNote[];
-  /** Asked for but left for a later run (over this run's limit). */
+  /** Asked for but left for a later run (over this run's limit or a daily limit). */
   waiting: number;
 }
 
@@ -177,6 +183,7 @@ export interface RequestPlan {
 export function planRequests(rows: RequestRow[], ctx: PlanContext): RequestPlan {
   const plan: RequestPlan = { create: [], notes: [], waiting: 0 };
   const queued = new Set<string>();
+  const usedByRep = new Map<string, number>();
   const note = (r: RequestRow, status: string, link?: string) => {
     // Don't rewrite a cell that already says so.
     if (r.status === status && (!link || r.link === link)) return;
@@ -199,7 +206,12 @@ export function planRequests(rows: RequestRow[], ctx: PlanContext): RequestPlan 
     const tier = tierOf(r.gift_tier, ctx.defaultTier);
     if (!tier) { note(r, "Not created: gift tier must be Premium, Mid or Swag"); continue; }
     if (!ctx.tiersReady.has(tier)) { note(r, `Waiting: no gift setup is saved for the ${TIER_LABEL[tier]} tier yet`); continue; }
+    // Daily limits say so on the row (it may be a day); the per-check limit clears within minutes, so it doesn't.
+    if (plan.create.length >= ctx.dayLeft) { plan.waiting++; note(r, QUEUED_WORKSPACE); continue; }
+    const repUsed = usedByRep.get(r.rep_email) ?? 0;
+    if (repUsed >= ctx.repLeft(r.rep_email)) { plan.waiting++; note(r, QUEUED_REP); continue; }
     if (plan.create.length >= ctx.limit) { plan.waiting++; continue; }
+    usedByRep.set(r.rep_email, repUsed + 1);
     queued.add(r.email);
     const variables: Record<string, string> = {
       first_name: r.first_name.slice(0, 80), last_name: r.last_name.slice(0, 80), company: r.company.slice(0, 160),
@@ -247,23 +259,33 @@ export interface SendRequest {
 
 export const isSent = (cellText: string): boolean => /^sent\b/i.test(cellText.trim());
 
+export interface SendLimits { limit: number; dayLeft: number; repLeft: (repEmail: string) => number }
+
 /**
  * Rows to email: approved, with a gift link, not sent yet. One email per link
- * (the same person approved on two rows gets one), up to `limit`.
+ * (the same person approved on two rows gets one), up to the limits. Links
+ * held back by a daily limit come back in `queued` with the text for their row.
  */
-export function planSends(rows: RequestRow[], limit: number): { send: SendRequest[]; waiting: number } {
+export function planSends(rows: RequestRow[], limits: number | SendLimits): { send: SendRequest[]; waiting: number; queued: Map<string, string> } {
+  const l: SendLimits = typeof limits === "number" ? { limit: limits, dayLeft: Infinity, repLeft: () => Infinity } : limits;
   const send: SendRequest[] = [];
   const seen = new Set<string>();
+  const queued = new Map<string, string>();
+  const usedByRep = new Map<string, number>();
   let waiting = 0;
   for (const r of rows) {
     if (!r.approved || !r.link || isSent(r.sent) || seen.has(r.link)) continue;
     // Someone else on the tab already got this link's email.
     if (rows.some((o) => o.link === r.link && isSent(o.sent))) continue;
-    if (send.length >= limit) { waiting++; continue; }
     seen.add(r.link);
+    if (send.length >= l.dayLeft) { waiting++; queued.set(r.link, QUEUED_WORKSPACE); continue; }
+    const repUsed = usedByRep.get(r.rep_email) ?? 0;
+    if (repUsed >= l.repLeft(r.rep_email)) { waiting++; queued.set(r.link, QUEUED_REP); continue; }
+    if (send.length >= l.limit) { waiting++; continue; }
+    usedByRep.set(r.rep_email, repUsed + 1);
     send.push({ link: r.link, email: r.email, first_name: r.first_name, company: r.company, rep_email: r.rep_email, template: r.email_template });
   }
-  return { send, waiting };
+  return { send, waiting, queued };
 }
 
 /** "Email sent" cells to write, against the tab as it is now: each link's outcome on every approved row that carries it. */

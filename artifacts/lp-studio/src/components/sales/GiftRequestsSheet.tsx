@@ -12,7 +12,7 @@ const TIERS: Array<{ id: GiftTierId; label: string }> = [{ id: "premium", label:
 
 interface Run { at: string; created: number; linked: number; flagged: number; waiting: number; sent?: number; notSent?: number; problems: string[] }
 interface Setup {
-  enabled: boolean; sheetUrl: string; tabs: string[]; defaultTier: GiftTierId; perRun: number; perDay: number; sendEnabled: boolean; sendPerRun: number; sendPerDay: number; shareWith: string | null;
+  enabled: boolean; sheetUrl: string; tabs: string[]; defaultTier: GiftTierId; perRun: number; dayLimit: number; repDayLimit: number; sendEnabled: boolean; sendPerRun: number; shareWith: string | null;
   presets: Record<GiftTierId, { gifts: string[]; savedBy: string | null; savedAt: string } | null>;
   lastRun: Run | null;
 }
@@ -54,10 +54,11 @@ function GiftRequestsSetup() {
   const [layout, setLayout] = useState<GiftLayoutChoice>("classic");
   const [envelope, setEnvelope] = useState(false);
   const [url, setUrl] = useState("");
+  const [limits, setLimits] = useState({ rep: "", day: "" });
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const take = (s: Setup) => { setSetup(s); setUrl(s.sheetUrl); };
+  const take = (s: Setup) => { setSetup(s); setUrl(s.sheetUrl); setLimits({ rep: String(s.repDayLimit), day: String(s.dayLimit) }); };
   useEffect(() => {
     if (!open) return;
     fetch(API).then((r) => (r.ok ? r.json() : null)).then((s: Setup | null) => { if (s) take(s); }).catch(() => {});
@@ -157,11 +158,17 @@ function GiftRequestsSetup() {
             {busy === "run" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}Check now
           </Button>
         </div>
-        <p className="text-xs text-muted-foreground">Up to {setup.perRun} pages per check and {setup.perDay} a day.</p>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span>Daily limits:</span>
+          <label className="flex items-center gap-1.5"><Input type="number" min={1} max={5000} value={limits.rep} onChange={(e) => setLimits({ ...limits, rep: e.target.value })} className="h-7 w-20 text-xs" />per rep</label>
+          <label className="flex items-center gap-1.5"><Input type="number" min={1} max={5000} value={limits.day} onChange={(e) => setLimits({ ...limits, day: e.target.value })} className="h-7 w-20 text-xs" />for the workspace</label>
+          <Button size="sm" variant="outline" disabled={busy !== null || (limits.rep === String(setup.repDayLimit) && limits.day === String(setup.dayLimit))} onClick={() => call("limits", "", "PUT", { repDayLimit: Number(limits.rep), dayLimit: Number(limits.day) })}>{busy === "limits" && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />}Save</Button>
+        </div>
+        <p className="text-xs text-muted-foreground">Counted over the last 24 hours, for pages and (separately) for emails. Rows over a daily limit say "Queued" on the sheet and are done automatically when there's room. Each check does up to {setup.perRun}.</p>
         <label className="flex items-start gap-2 text-xs">
           <input type="checkbox" className="mt-0.5" checked={setup.sendEnabled} disabled={busy !== null || !setup.sheetUrl}
             onChange={(e) => { if (!e.target.checked || window.confirm("Turn on emailing? From the next check, every row with a gift link and \"Approved to send?\" = Yes is emailed its gift link.")) void call("send", "", "PUT", { sendEnabled: e.target.checked }); }} />
-          <span>Email the gift link to rows where "Approved to send?" is Yes. It goes from the rep's own Gmail when they've connected it with sending on (Settings → Gmail); otherwise from this workspace's sending address under the rep's name, with replies going to the rep. The wording comes from the sheet's "Email templates" tab. Up to {setup.sendPerRun} emails per check and {setup.sendPerDay} a day.</span>
+          <span>Email the gift link to rows where "Approved to send?" is Yes. It goes from the rep's own Gmail when they've connected it with sending on (Settings → Gmail); otherwise from this workspace's sending address under the rep's name, with replies going to the rep. The wording comes from the sheet's "Email templates" tab. The daily limits above apply to emails too.</span>
         </label>
         {run && <p className="text-xs">Last check {when(run.at)}: {runLine(run)}</p>}
         {run?.problems.map((p, i) => <p key={i} className="text-xs text-red-700 flex items-start gap-1.5"><AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />{p}</p>)}

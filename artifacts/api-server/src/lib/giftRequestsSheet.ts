@@ -70,11 +70,13 @@ export interface GiftRequestsConfig {
   tabs: string[];
   defaultTier: RequestTier;
   perRun: number;
-  perDay: number;
+  /** Most pages (and, separately, most emails) for the whole workspace in 24 hours. */
+  dayLimit: number;
+  /** Most pages (and, separately, most emails) for one rep in 24 hours. */
+  repDayLimit: number;
   /** Email rows whose "Approved to send?" says yes. Off until switched on. */
   sendEnabled: boolean;
   sendPerRun: number;
-  sendPerDay: number;
   /** Site address links are built on, saved whenever someone opens the setup. */
   origin: string;
   presets: Partial<Record<RequestTier, GiftRequestPreset>>;
@@ -108,10 +110,10 @@ export function readGiftRequestsConfig(raw: unknown): GiftRequestsConfig {
     tabs: DEFAULT_REQUEST_TABS,
     defaultTier: REQUEST_TIERS.includes(c.defaultTier as RequestTier) ? (c.defaultTier as RequestTier) : "mid",
     perRun: num(c.perRun, 25, 100),
-    perDay: num(c.perDay, 100, 1000),
+    dayLimit: num(c.dayLimit, 300, 5000),
+    repDayLimit: num(c.repDayLimit, 100, 5000),
     sendEnabled: c.sendEnabled === true,
     sendPerRun: num(c.sendPerRun, 25, 100),
-    sendPerDay: num(c.sendPerDay, 100, 1000),
     origin: typeof c.origin === "string" ? c.origin.replace(/\/+$/, "") : "",
     presets,
     lastRun: c.lastRun && typeof c.lastRun === "object" ? (c.lastRun as GiftRequestsRun) : null,
@@ -160,10 +162,25 @@ function sheetError(err: unknown, account: string, tab = ""): string {
 
 const isMissingTab = (err: unknown): boolean => /unable to parse range/i.test(String((err as Error)?.message ?? err));
 
-async function sheetPagesInLastDay(tenantId: number): Promise<number> {
-  const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(lpPagesTable)
-    .where(and(eq(lpPagesTable.tenantId, tenantId), sql`${lpPagesTable.pageVariables}->>'request_source' = 'sheet'`, sql`${lpPagesTable.createdAt} > now() - interval '24 hours'`));
-  return r?.n ?? 0;
+/** Pages made from the sheet in the last 24 hours, by rep. */
+async function sheetPagesInLastDay(tenantId: number): Promise<Map<string, number>> {
+  const rows = await db.select({ rep: sql<string>`lower(coalesce(${lpPagesTable.pageVariables}->>'rep_email', ''))`, n: sql<number>`count(*)::int` }).from(lpPagesTable)
+    .where(and(eq(lpPagesTable.tenantId, tenantId), sql`${lpPagesTable.pageVariables}->>'request_source' = 'sheet'`, sql`${lpPagesTable.createdAt} > now() - interval '24 hours'`))
+    .groupBy(sql`1`);
+  return new Map(rows.map((r) => [r.rep, r.n]));
+}
+
+/** What's left of the per-check, workspace-per-day and rep-per-day limits; `use` spends one. */
+function limiter(perRun: number, dayLimit: number, repDayLimit: number, usedToday: Map<string, number>) {
+  let runLeft = perRun;
+  let dayLeft = Math.max(0, dayLimit - [...usedToday.values()].reduce((a, b) => a + b, 0));
+  const byRep = new Map(usedToday);
+  return {
+    get limit() { return runLeft; },
+    get dayLeft() { return dayLeft; },
+    repLeft: (rep: string) => Math.max(0, repDayLimit - (byRep.get(rep) ?? 0)),
+    use(rep: string) { runLeft--; dayLeft--; byRep.set(rep, (byRep.get(rep) ?? 0) + 1); },
+  };
 }
 
 /** Put the sheet's Salesforce contact id on a contact that has none. Never overwrites, never throws. */
@@ -229,14 +246,14 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
   for (const p of pages) if (p.recipientEmail && !existing.has(p.recipientEmail)) existing.set(p.recipientEmail, p.url ?? "");
   const reps = await loadRepDirectory(tenantId);
   const tiersReady = new Set(REQUEST_TIERS.filter((t) => cfg.presets[t]));
-  let budget = Math.max(0, Math.min(cfg.perRun, cfg.perDay - (await sheetPagesInLastDay(tenantId))));
+  const pageLimits = limiter(cfg.perRun, cfg.dayLimit, cfg.repDayLimit, await sheetPagesInLastDay(tenantId));
   const today = new Date().toISOString().slice(0, 10);
 
   // Emailing approved rows: the templates come from the sheet, so marketing can edit the wording there.
   let templates: EmailTemplate[] = [];
-  let sendBudget = 0;
+  let sendLimits = limiter(0, 0, 0, new Map());
   if (cfg.sendEnabled) {
-    sendBudget = Math.max(0, Math.min(cfg.sendPerRun, cfg.sendPerDay - (await sheetEmailsInLastDay(tenantId))));
+    sendLimits = limiter(cfg.sendPerRun, cfg.dayLimit, cfg.repDayLimit, await sheetEmailsInLastDay(tenantId));
     try { templates = parseTemplatesTab(await readTabValues(sheet, EMAIL_TEMPLATES_TAB)); }
     catch (err) { if (!isMissingTab(err)) run.problems.push(sheetError(err, account.email, EMAIL_TEMPLATES_TAB)); }
     run.sent = 0; run.notSent = 0;
@@ -254,7 +271,8 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
     }
     tabsRead++;
     if (typeof tab === "string") { run.problems.push(`"${tabName}" tab: ${tab}.`); continue; }
-    const plan = planRequests(tab.rows, { existing, isRep: (e) => reps.has(e), tiersReady, defaultTier: cfg.defaultTier, limit: budget, maxNote: MAX_NOTE });
+    const plan = planRequests(tab.rows, { existing, isRep: (e) => reps.has(e), tiersReady, defaultTier: cfg.defaultTier, limit: pageLimits.limit, dayLeft: pageLimits.dayLeft, repLeft: pageLimits.repLeft, maxNote: MAX_NOTE });
+    for (const c of plan.create) pageLimits.use(c.variables.rep_email);
     run.waiting += plan.waiting;
     if (plan.create.length || plan.notes.length) await makePages(tab, tabName, plan);
     if (!cfg.sendEnabled) continue;
@@ -262,19 +280,20 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
       // Read again: pages made a moment ago have their links on the tab now.
       const fresh = parseRequestsTab(await readTabValues(sheet, tabName));
       if (typeof fresh === "string") continue;
-      const sends = planSends(fresh.rows, sendBudget);
+      const sends = planSends(fresh.rows, { limit: sendLimits.limit, dayLeft: sendLimits.dayLeft, repLeft: sendLimits.repLeft });
       run.waiting += sends.waiting;
-      if (!sends.send.length) continue;
+      if (!sends.send.length && !sends.queued.size) continue;
       // The column name first, for the same reason as with pages.
       await writeCells(sheet, tabName, fresh.addHeaders.names.map((value, i) => ({ row: 1, col: fresh.addHeaders.startCol + i, value })));
-      const outcomes = new Map<string, string>();
+      const outcomes = new Map<string, string>(sends.queued);
       for (const s of sends.send) {
         const r = await sendGiftRequestEmail(tenantId, s, { templates, reps, today }).catch((err) => {
           logger.error({ err, tenantId }, "gift requests: send failed");
           return { sent: false, text: "Not sent: LP Studio hit an error. It will try again on the next check." };
         });
         outcomes.set(s.link, r.text);
-        if (r.sent) { sendBudget--; run.sent = (run.sent ?? 0) + 1; } else run.notSent = (run.notSent ?? 0) + 1;
+        // Only an email that went counts against the limits.
+        if (r.sent) { sendLimits.use(s.rep_email); run.sent = (run.sent ?? 0) + 1; } else run.notSent = (run.notSent ?? 0) + 1;
       }
       const after = parseRequestsTab(await readTabValues(sheet, tabName));
       if (typeof after === "string") throw new Error(after);
@@ -297,7 +316,6 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
       return;
     }
     const { links, failed } = await createPages(tenantId, cfg, plan.create);
-    budget -= links.size;
     run.created += links.size;
     for (const [email, url] of links) existing.set(email, url);
     const notes = [...plan.notes, ...failed];

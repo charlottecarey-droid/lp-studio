@@ -22,12 +22,13 @@ import type { SendRequest } from "./giftRequestRows";
 const CLAIM = "gift_email_claimed_at";
 const day = (d: Date | string | null | undefined): string => (d ? new Date(d).toISOString().slice(0, 10) : "");
 
-/** Emails sent from the sheet for this workspace in the last 24 hours. */
-export async function sheetEmailsInLastDay(tenantId: number): Promise<number> {
-  const [r] = await db.select({ n: sql<number>`count(*)::int` }).from(salesEmailSendsTable)
+/** Emails sent from the sheet for this workspace in the last 24 hours, by the rep they went out as. */
+export async function sheetEmailsInLastDay(tenantId: number): Promise<Map<string, number>> {
+  const rows = await db.select({ rep: sql<string>`lower(coalesce(${salesEmailSendsTable.metadata}->>'sentAs', ''))`, n: sql<number>`count(*)::int` }).from(salesEmailSendsTable)
     .innerJoin(salesContactsTable, eq(salesContactsTable.id, salesEmailSendsTable.contactId))
-    .where(and(eq(salesContactsTable.tenantId, tenantId), sql`${salesEmailSendsTable.metadata}->>'source' = 'gift-requests-sheet'`, sql`${salesEmailSendsTable.sentAt} > now() - interval '24 hours'`));
-  return r?.n ?? 0;
+    .where(and(eq(salesContactsTable.tenantId, tenantId), sql`${salesEmailSendsTable.metadata}->>'source' = 'gift-requests-sheet'`, sql`${salesEmailSendsTable.sentAt} > now() - interval '24 hours'`))
+    .groupBy(sql`1`);
+  return new Map(rows.map((r) => [r.rep, r.n]));
 }
 
 async function sendFromDomain(tenantId: number, e: { to: string; subject: string; body: string; link: string; repName: string; repEmail: string }): Promise<{ ok: true; id: string | null } | { ok: false; error: string }> {

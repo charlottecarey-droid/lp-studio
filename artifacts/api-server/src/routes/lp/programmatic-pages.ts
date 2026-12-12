@@ -309,10 +309,10 @@ async function giftRequestsView(tenantId: number, state: { config: GiftRequestsC
     tabs: SHOWN_REQUEST_TABS,
     defaultTier: c.defaultTier,
     perRun: c.perRun,
-    perDay: c.perDay,
+    dayLimit: c.dayLimit,
+    repDayLimit: c.repDayLimit,
     sendEnabled: c.sendEnabled,
     sendPerRun: c.sendPerRun,
-    sendPerDay: c.sendPerDay,
     shareWith: account?.email ?? null,
     presets: Object.fromEntries(REQUEST_TIERS.map((t) => [t, c.presets[t] ? { gifts: c.presets[t]!.gifts, savedBy: c.presets[t]!.savedBy, savedAt: c.presets[t]!.savedAt } : null])),
     lastRun: c.lastRun,
@@ -344,7 +344,7 @@ router.put("/lp/programmatic/gift-requests", async (req, res): Promise<void> => 
     const tenantId = getTenantId(req, res);
     if (tenantId === null) return;
     if (!req.authUser?.isAdmin) { res.status(403).json({ error: "Only workspace admins can set up sheet requests." }); return; }
-    const body = (req.body ?? {}) as { sheetUrl?: unknown; enabled?: unknown; defaultTier?: unknown; sendEnabled?: unknown };
+    const body = (req.body ?? {}) as { sheetUrl?: unknown; enabled?: unknown; defaultTier?: unknown; sendEnabled?: unknown; dayLimit?: unknown; repDayLimit?: unknown };
     const patch: Partial<GiftRequestsConfig> = {};
     if (typeof body.sheetUrl === "string") {
       const id = body.sheetUrl.trim() ? sheetIdFrom(body.sheetUrl) : "";
@@ -353,6 +353,12 @@ router.put("/lp/programmatic/gift-requests", async (req, res): Promise<void> => 
     }
     if (REQUEST_TIERS.includes(body.defaultTier as RequestTier)) patch.defaultTier = body.defaultTier as RequestTier;
     if (typeof body.sendEnabled === "boolean") patch.sendEnabled = body.sendEnabled;
+    for (const k of ["dayLimit", "repDayLimit"] as const) {
+      if (body[k] === undefined) continue;
+      const n = Number(body[k]);
+      if (!Number.isInteger(n) || n < 1 || n > 5000) { res.status(400).json({ error: "Limits must be whole numbers from 1 to 5000." }); return; }
+      patch[k] = n;
+    }
     const origin = await getTenantOutboundOrigin(tenantId, req).catch(() => "");
     if (origin) patch.origin = origin;
     const now = await loadGiftRequests(tenantId);

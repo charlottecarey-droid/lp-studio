@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { audienceOf, parseRequestsTab, planRequests, planSends, sendWritesFor, sf15, tierOf, writesFor, OWNED_COLUMNS, STATUS_CREATED, STATUS_EXISTING, type PlanContext, type RequestsTab } from "./giftRequestRows";
+import { QUEUED_REP, QUEUED_WORKSPACE, audienceOf, parseRequestsTab, planRequests, planSends, sendWritesFor, sf15, tierOf, writesFor, OWNED_COLUMNS, STATUS_CREATED, STATUS_EXISTING, type PlanContext, type RequestsTab } from "./giftRequestRows";
 
 const HEADER = ["Send?", "First name", "Company", "Email", "Rep email", "SF account ID", "SF contact ID", "Last name", "Title", "Gift tier", "Email template (pick one or write your own)", "Personal note"];
 const row = (send: string, first: string, company: string, email: string, rep = "rep@dandy.test", extra: Partial<Record<"tier" | "template" | "note" | "acct" | "contact", string>> = {}) =>
@@ -10,7 +10,7 @@ const tab = (...rows: string[][]): RequestsTab => {
   return t;
 };
 const ctx = (over: Partial<PlanContext> = {}): PlanContext => ({
-  existing: new Map(), isRep: (e) => e === "rep@dandy.test", tiersReady: new Set(["premium", "mid", "swag"]), defaultTier: "mid", limit: 25, maxNote: 600, ...over,
+  existing: new Map(), isRep: (e) => e === "rep@dandy.test", tiersReady: new Set(["premium", "mid", "swag"]), defaultTier: "mid", limit: 25, dayLeft: 1000, repLeft: () => 1000, maxNote: 600, ...over,
 });
 
 describe("gift requests tab", () => {
@@ -166,5 +166,33 @@ describe("create page and approved to send", () => {
     );
     const writes = sendWritesFor(t, new Map([["https://x.test/p/a", "Sent 2026-12-12"], ["https://x.test/p/e", "Not sent: fix it"]]));
     expect(writes).toEqual([{ row: 2, col: 10, value: "Sent 2026-12-12" }, { row: 3, col: 10, value: "Sent 2026-12-12" }]);
+  });
+});
+
+describe("daily limits", () => {
+  const H2 = [...HEADER, "Approved to send?", "LP Studio status", "Gift link", "Page created", "Email sent"];
+  it("holds a rep to their own limit without blocking other reps, and says so on the row", () => {
+    const t = tab(row("Yes", "A", "Acme", "a@acme.com", "rep@dandy.test"), row("Yes", "B", "Acme", "b@acme.com", "rep@dandy.test"), row("Yes", "C", "Acme", "c@acme.com", "other@dandy.test"));
+    const plan = planRequests(t.rows, ctx({ isRep: () => true, repLeft: (e) => (e === "rep@dandy.test" ? 1 : 5) }));
+    expect(plan.create.map((c) => c.email)).toEqual(["a@acme.com", "c@acme.com"]);
+    expect(plan.notes).toEqual([{ fingerprint: t.rows[1].fingerprint, status: QUEUED_REP }]);
+    expect(plan.waiting).toBe(1);
+  });
+  it("stops at the workspace's limit and marks the rest queued, once", () => {
+    const t = tab(row("Yes", "A", "Acme", "a@acme.com"), row("Yes", "B", "Acme", "b@acme.com"));
+    const plan = planRequests(t.rows, ctx({ dayLeft: 1 }));
+    expect(plan.create).toHaveLength(1);
+    expect(plan.notes.map((n) => n.status)).toEqual([QUEUED_WORKSPACE]);
+    const again = parseRequestsTab([H2, [...row("Yes", "B", "Acme", "b@acme.com"), "", QUEUED_WORKSPACE, "", "", ""]]) as RequestsTab;
+    expect(planRequests(again.rows, ctx({ dayLeft: 0 })).notes).toEqual([]);
+    // With room again, the queued row is made.
+    expect(planRequests(again.rows, ctx()).create).toHaveLength(1);
+  });
+  it("applies the same limits to emails", () => {
+    const r = (email: string, rep: string, link: string) => [...row("Yes", "Jo", "Acme", email, rep), "Yes", "Page created", link, "", ""];
+    const t = parseRequestsTab([H2, r("a@acme.com", "rep@dandy.test", "https://x.test/p/aaaaaa"), r("b@acme.com", "rep@dandy.test", "https://x.test/p/bbbbbb"), r("c@acme.com", "other@dandy.test", "https://x.test/p/cccccc"), r("d@acme.com", "other@dandy.test", "https://x.test/p/dddddd")]) as RequestsTab;
+    const plan = planSends(t.rows, { limit: 25, dayLeft: 2, repLeft: (e) => (e === "rep@dandy.test" ? 1 : 5) });
+    expect(plan.send.map((x) => x.email)).toEqual(["a@acme.com", "c@acme.com"]);
+    expect([...plan.queued]).toEqual([["https://x.test/p/bbbbbb", QUEUED_REP], ["https://x.test/p/dddddd", QUEUED_WORKSPACE]]);
   });
 });
