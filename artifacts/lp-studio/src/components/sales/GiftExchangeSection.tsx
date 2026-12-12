@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRightLeft, HandHeart, Loader2, Plus, Send, Trophy } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { ArrowRightLeft, HandHeart, Loader2, Plus, Send } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,16 +10,13 @@ type Kind = "offer" | "request";
 interface Post { id: number; kind: Kind; repEmail: string; repName: string; tier: TierId; qty: number; remaining: number; note: string; createdAt: string; mine: boolean }
 interface Balance { tier: TierId; left: number }
 interface ToThank { giverEmail: string; giverName: string; gifts: Partial<Record<TierId, number>> }
-interface LeaderRow { name: string; pagesSent: number; claimed: number; rate: number; me: boolean }
-interface Leaderboard { top: LeaderRow[]; myRank: number | null; mine: LeaderRow | null; ranked: number; minPages: number }
-interface ExchangeData { me: string; balances: Balance[]; posts: Post[]; reps?: Array<{ email: string; name: string }>; toThank?: ToThank[]; leaderboard?: Leaderboard; mostClaimed?: Leaderboard }
+interface ExchangeData { me: string; balances: Balance[]; posts: Post[]; reps?: Array<{ email: string; name: string }>; toThank?: ToThank[] }
 type FormKind = Kind | "give";
 
 const LABELS: Record<TierId, string> = { premium: "Premium", mid: "Mid-value", swag: "Swag" };
 
 const giftList = (gifts: Partial<Record<TierId, number>>) =>
   (Object.keys(LABELS) as TierId[]).filter((t) => gifts[t]).map((t) => `${gifts[t]} ${LABELS[t]}`).join(" and ");
-const pct = (r: number) => `${Math.round(r * 100)}%`;
 
 function ago(iso: string): string {
   const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
@@ -43,11 +39,14 @@ export function GiftExchangeSection({ onChange }: { onChange?: () => void }) {
   const [thanking, setThanking] = useState<{ giverEmail: string; message: string } | null>(null);
   const [form, setForm] = useState<{ kind: FormKind; tier: TierId; qty: string; note: string; toEmail: string } | null>(null);
 
+  const [loadError, setLoadError] = useState<string | null>(null);
   const load = useCallback(() => {
     fetch("/api/lp/gifts/exchange")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: ExchangeData | null) => setData(d))
-      .catch(() => setData(null));
+      .then(async (r) => {
+        if (r.ok) { setData((await r.json()) as ExchangeData); setLoadError(null); return; }
+        setLoadError(((await r.json().catch(() => null)) as { error?: string } | null)?.error || "Couldn't load the trading post.");
+      })
+      .catch(() => setLoadError("Couldn't load the trading post."));
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -65,7 +64,7 @@ export function GiftExchangeSection({ onChange }: { onChange?: () => void }) {
     }
   };
 
-  if (!data) return null;
+  if (!data) return loadError ? <Card className="p-4 text-sm text-red-700">{loadError} Try refreshing the page.</Card> : null;
   const left = (tier: TierId) => data.balances.find((b) => b.tier === tier)?.left ?? 0;
 
   const submit = async () => {
@@ -212,48 +211,6 @@ export function GiftExchangeSection({ onChange }: { onChange?: () => void }) {
       )}
       <p className="mt-3 text-[11px] text-muted-foreground">You're trading as {data.me}. Claim 1 and Give 1 on a post each move one gift.</p>
     </Card>
-    {(data.leaderboard || data.mostClaimed) && (
-      <div className="grid gap-4 md:grid-cols-2">
-        {data.mostClaimed && <ClaimLeaderboard board={data.mostClaimed} mode="count" />}
-        {data.leaderboard && <ClaimLeaderboard board={data.leaderboard} mode="rate" />}
-      </div>
-    )}
     </div>
-  );
-}
-
-/** Most gifts claimed (quantity) or claim rate (quality), side by side on the Trade gifts tab. */
-function ClaimLeaderboard({ board, mode }: { board: Leaderboard; mode: "count" | "rate" }) {
-  const medal = (i: number) => ["🥇", "🥈", "🥉"][i] ?? `${i + 1}`;
-  const rate = mode === "rate";
-  const score = (r: LeaderRow) => (rate ? pct(r.rate) : String(r.claimed));
-  const detail = (r: LeaderRow) => (rate ? `${r.claimed} of ${r.pagesSent}` : `${r.pagesSent} sent`);
-  return (
-    <Card className="p-4 sm:p-5">
-      <div className="mb-1 flex items-center gap-2 text-sm font-semibold"><Trophy className="h-4 w-4" />{rate ? "Best claim rate" : "Most gifts claimed"}</div>
-      <p className="mb-3 text-xs text-muted-foreground">
-        {rate ? `Share of each rep's gift pages that recipients claimed. You're ranked once you've sent ${board.minPages} pages.` : "How many recipients claimed a gift from each rep's pages."}
-      </p>
-      {board.top.length === 0 ? (
-        <p className="text-xs text-muted-foreground">{rate ? "No one's on the board yet." : "No gifts claimed yet. Be the first."}</p>
-      ) : (
-        <ol className="space-y-1">
-          {board.top.map((r, i) => (
-            <li key={`${r.name}-${i}`} className={cn("flex items-center gap-3 rounded-md px-2 py-1.5 text-sm", r.me && "bg-muted font-medium")}>
-              <span className="w-6 shrink-0 text-center tabular-nums">{medal(i)}</span>
-              <span className="min-w-0 flex-1 truncate">{r.me ? `${r.name} (you)` : r.name}</span>
-              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{detail(r)}</span>
-              <span className="w-10 shrink-0 text-right font-semibold tabular-nums">{score(r)}</span>
-            </li>
-          ))}
-        </ol>
-      )}
-      {board.mine && board.myRank && board.myRank > board.top.length && (
-        <p className="mt-2 text-xs text-muted-foreground">You're #{board.myRank} of {board.ranked} with {score(board.mine)}.</p>
-      )}
-      {!board.mine && board.top.length > 0 && (
-        <p className="mt-2 text-xs text-muted-foreground">{rate ? `Send ${board.minPages} gift pages to get ranked.` : "Get your first gift claimed to get on the board."}</p>
-      )}
-    </Card>
   );
 }

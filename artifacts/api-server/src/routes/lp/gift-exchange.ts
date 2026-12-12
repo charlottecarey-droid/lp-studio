@@ -7,6 +7,7 @@
 //   DELETE /lp/gifts/exchange/posts/:id        → poster cancels their own post
 //   POST   /lp/gifts/exchange/send             → { toEmail, tier, qty, note }: give gifts straight to one rep
 //   GET    /lp/gifts/claims/export?since=   → CSV of every gift claim (forms_leads permission)
+//   GET    /lp/gifts/leaderboard           → most gifts claimed + best claim rate (LP Studio data)
 //   POST   /lp/gifts/exchange/thanks           → { giverEmail, message }: thank a rep for gifts they gave you
 // Signed-in tenant users only; the acting rep is always the signed-in user.
 // Allocation + recipient claims come from the gifting sheet (gift-status.ts);
@@ -73,7 +74,7 @@ function giftPageFilter(tenantId: number, formId: number | null) {
     eq(lpPagesTable.tenantId, tenantId),
     eq(lpPagesTable.isTemplate, false),
     formId
-      ? sql`exists (select 1 from jsonb_array_elements(${lpPagesTable.blocks}) b where b->>'type' = 'gift-form' and b->'props'->>'formId' = ${String(formId)})`
+      ? sql`exists (select 1 from jsonb_array_elements(case when jsonb_typeof(${lpPagesTable.blocks}) = 'array' then ${lpPagesTable.blocks} else '[]'::jsonb end) b where b->>'type' = 'gift-form' and b->'props'->>'formId' = ${String(formId)})`
       : sql`${lpPagesTable.blocks} @> '[{"type":"gift-form"}]'::jsonb`,
   );
 }
@@ -279,13 +280,6 @@ router.get("/lp/gifts/exchange", limiter, async (req, res): Promise<void> => {
       row.gifts[t.tier] = (row.gifts[t.tier] ?? 0) + t.qty;
       byGiver.set(g, row);
     }
-    // Leaderboards come from LP Studio's own pages and claims, not the sheet, so they keep working when it can't be read.
-    const activity = await giftActivityByRep(me.tenantId, formId);
-    const names = leaderNames(activity.names, sheet?.allocations);
-    const board = claimLeaderboard(activity.pages, activity.claims, names);
-    const myRank = board.findIndex((r) => r.email === me.email);
-    const countBoard = claimCountLeaderboard(activity.pages, activity.claims, names);
-    const myCountRank = countBoard.findIndex((r) => r.email === me.email);
     const reps = [...(sheet?.allocations?.values() ?? [])]
       .filter((r) => r.email !== me.email)
       .map((r) => ({ email: r.email, name: r.name }))
@@ -295,13 +289,39 @@ router.get("/lp/gifts/exchange", limiter, async (req, res): Promise<void> => {
       balances,
       reps,
       toThank: [...byGiver.values()],
-      leaderboard: { top: board.slice(0, 10).map(({ email, ...r }) => ({ ...r, me: email === me.email })), myRank: myRank >= 0 ? myRank + 1 : null, mine: myRank >= 0 ? board[myRank] : null, ranked: board.length, minPages: 5 },
-      mostClaimed: { top: countBoard.slice(0, 10).map(({ email, ...r }) => ({ ...r, me: email === me.email })), myRank: myCountRank >= 0 ? myCountRank + 1 : null, mine: myCountRank >= 0 ? countBoard[myCountRank] : null, ranked: countBoard.length, minPages: 0 },
       posts: posts.map((p) => ({ id: p.id, kind: p.kind, repEmail: p.repEmail, repName: p.repName, tier: p.tier, qty: p.qty, remaining: p.remaining, note: p.note, createdAt: p.createdAt, mine: p.repEmail.toLowerCase() === me.email })),
     });
   } catch (err) {
     console.error("gift-exchange: list failed:", err);
     res.status(500).json({ error: "Couldn't load gift posts." });
+  }
+});
+
+/**
+ * Both gift leaderboards, on their own so nothing else on the Trade gifts
+ * tab can stop them loading. Built from LP Studio's own pages and claims;
+ * the sheet only lends rep names, and is skipped if it can't be read.
+ */
+router.get("/lp/gifts/leaderboard", limiter, async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  const me = signedIn(req, res);
+  if (!me) return;
+  try {
+    const formId = await giftSourceFormId(me.tenantId);
+    const sheet = formId ? await loadSheet(me.tenantId, formId).catch(() => null) : null;
+    const activity = await giftActivityByRep(me.tenantId, formId);
+    const names = leaderNames(activity.names, sheet?.allocations);
+    const board = claimLeaderboard(activity.pages, activity.claims, names);
+    const myRank = board.findIndex((r) => r.email === me.email);
+    const countBoard = claimCountLeaderboard(activity.pages, activity.claims, names);
+    const myCountRank = countBoard.findIndex((r) => r.email === me.email);
+    res.json({
+      leaderboard: { top: board.slice(0, 10).map(({ email, ...r }) => ({ ...r, me: email === me.email })), myRank: myRank >= 0 ? myRank + 1 : null, mine: myRank >= 0 ? board[myRank] : null, ranked: board.length, minPages: 5 },
+      mostClaimed: { top: countBoard.slice(0, 10).map(({ email, ...r }) => ({ ...r, me: email === me.email })), myRank: myCountRank >= 0 ? myCountRank + 1 : null, mine: myCountRank >= 0 ? countBoard[myCountRank] : null, ranked: countBoard.length, minPages: 0 },
+    });
+  } catch (err) {
+    console.error("gift-exchange: leaderboard failed:", err);
+    res.status(500).json({ error: "Couldn't load the leaderboards." });
   }
 });
 

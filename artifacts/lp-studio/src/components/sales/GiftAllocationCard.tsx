@@ -30,17 +30,24 @@ const LABELS: Record<TierId, string> = { premium: "Premium", mid: "Mid-value", s
  */
 export function GiftAllocationCard({ version = 0, onTrade }: { version?: number; onTrade?: () => void }) {
   const [data, setData] = useState<GiftAllocation | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     fetch("/api/lp/gifts/my-allocation")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: GiftAllocation | null) => { if (!cancelled) setData(d); })
-      .catch(() => { if (!cancelled) setData(null); });
+      .then(async (r) => {
+        if (cancelled) return;
+        if (r.ok) { setData((await r.json()) as GiftAllocation); setError(null); return; }
+        setError(((await r.json().catch(() => null)) as { error?: string } | null)?.error || "Couldn't load your gift allocation.");
+      })
+      .catch(() => { if (!cancelled) setError("Couldn't load your gift allocation."); });
     return () => { cancelled = true; };
   }, [version]);
 
-  if (data?.sheetProblems?.length && !data.sheetBackup?.length) return <GiftSheetProblems problems={data.sheetProblems} />;
+  if (error && !data) return <Card className="p-4 text-sm text-red-700">{error} Try refreshing the page.</Card>;
+
+  // The sheet has a problem and nothing (sheet or backup) gave allocations: say why instead of showing nothing.
+  if (data?.sheetProblems?.length && (!data.sheetBackup?.length || !data.configured)) return <GiftSheetProblems problems={data.sheetProblems} backup={data.configured ? data.sheetBackup : undefined} />;
   if (!data || !data.configured) return null;
   const note = <GiftSheetProblems problems={data.sheetProblems} backup={data.sheetBackup} />;
 

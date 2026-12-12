@@ -8,6 +8,7 @@ import { GiftAccountPicker } from "@/components/sales/GiftAccountPicker";
 import { GiftPagesTab } from "@/components/sales/GiftPagesTab";
 import { GiftSendHelp } from "@/components/sales/GiftSendHelp";
 import { GiftExchangeSection } from "@/components/sales/GiftExchangeSection";
+import { GiftLeaderboards } from "@/components/sales/GiftLeaderboards";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -501,6 +502,7 @@ export default function SalesGifting() {
           <div className="space-y-4">
             <GiftAllocationCard version={giftsVersion} />
             <GiftExchangeSection onChange={() => setGiftsVersion((v) => v + 1)} />
+            <GiftLeaderboards version={giftsVersion} />
           </div>
         )}
 
