@@ -19,6 +19,7 @@ import { getRequestHost } from "../../lib/requestHost";
 import { findTenantByHost } from "../../lib/tenantHosts";
 import { getIntegration } from "../../lib/lpIntegrationsStore";
 import { backupSheetConfig, readTabValues, type SheetsConfig } from "../../lib/google-sheets";
+import { GIFT_PAGES_TAB, readPagesTabEdits } from "../../lib/giftPagesSheetRows";
 import { decideGiftClaim, giftPageAllowsManyClaims, describeSheetReadError, sheetContentProblems, fallbackNote, giftKey, orderStatusForSlug, pickFallback, parseAllocationsTab, parseInventoryTab, parseInventoryTiers, parseOrdersTab, soldOutGifts, type GiftSheetData, type GiftTierKey, type GiftTierSource } from "../../lib/gift-sheet-status";
 
 const router = Router();
@@ -82,12 +83,21 @@ export async function loadSheet(tenantId: number, formId: number, fresh = false)
 async function readGiftSheet(cfg: SheetsConfig): Promise<{ data: GiftSheetData | null; problems: string[]; ordersOk: boolean }> {
   const ordersTab = cfg.tabName || "Leads";
   try {
-    const [ordersValues, inventoryValues, allocationValues] = await Promise.all([
+    const [ordersValues, inventoryValues, allocationValues, pagesValues] = await Promise.all([
       readTabValues(cfg, ordersTab),
       readTabValues(cfg, INVENTORY_TAB).catch(() => [] as string[][]),
       readTabValues(cfg, ALLOCATIONS_TAB).catch(() => [] as string[][]),
+      readTabValues(cfg, GIFT_PAGES_TAB).catch(() => [] as string[][]),
     ]);
     const { claimed, orders } = parseOrdersTab(ordersValues);
+    // Ship / delivered dates are typed per page on the Gifting Landing Pages tab.
+    const typed = readPagesTabEdits(pagesValues).bySlug;
+    for (const o of orders) {
+      const t = typed.get(o.slug);
+      if (!t) continue;
+      if (!o.shipDate && t.shipDate) o.shipDate = t.shipDate;
+      if (!o.deliveredDate && t.deliveredDate) o.deliveredDate = t.deliveredDate;
+    }
     const data: GiftSheetData = {
       stock: parseInventoryTab(inventoryValues), claimed, orders,
       tiers: parseInventoryTiers(inventoryValues), allocations: parseAllocationsTab(allocationValues),

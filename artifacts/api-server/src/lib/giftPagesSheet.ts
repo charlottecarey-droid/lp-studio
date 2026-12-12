@@ -14,7 +14,7 @@ import { lookupSfdcByEmails } from "./sales/sfdc-lookup";
 import { normEmail } from "./sales/sfdc-match";
 import { getIntegration } from "./lpIntegrationsStore";
 import { getTenantOutboundOrigin } from "./tenantHosts";
-import { GIFT_PAGES_TAB, GIFT_PAGES_HEADER, giftPagesSheetValues, isTestGiftPage, type GiftPageRow } from "./giftPagesSheetRows";
+import { GIFT_PAGES_TAB, GIFT_PAGES_HEADER, giftPagesSheetValues, isTestGiftPage, keptPagesTabRows, readPagesTabEdits, type GiftPageRow, type PagesTabEdits } from "./giftPagesSheetRows";
 import { backupSheetConfig, replaceTabValues, readTabValues, writeToSheets, type SheetsConfig } from "./google-sheets";
 import { orderStatusForSlug, parseOrdersTab } from "./gift-sheet-status";
 
@@ -127,9 +127,30 @@ export async function syncGiftPagesToSheet(tenantId: number, req: Request): Prom
       if (st.ordered && !p.giftChosen) p.giftChosen = st.gift;
     }
   } catch (err) { console.error("[gift-pages-sheet] orders tab read failed (ship status left blank):", err); }
+  // Ship / delivered dates typed on this tab itself, and columns the team
+  // added, survive the rewrite. If the tab can't be read, don't rewrite it:
+  // wiping hand-entered dates is worse than a stale tab.
+  let edits: PagesTabEdits;
+  try {
+    edits = readPagesTabEdits(await readTabValues(cfg, GIFT_PAGES_TAB));
+  } catch (err) {
+    if (!/unable to parse range/i.test(String((err as Error)?.message ?? err))) throw err;
+    edits = readPagesTabEdits([]); // the tab doesn't exist yet
+  }
+  for (const p of pages) {
+    const typed = edits.bySlug.get(p.slug);
+    if (!typed) continue;
+    if (typed.shipDate) p.shipDate = typed.shipDate;
+    if (typed.deliveredDate) p.deliveredDate = typed.deliveredDate;
+  }
+  const header = [...GIFT_PAGES_HEADER, ...edits.extraHeader];
+  const values = [
+    ...giftPagesSheetValues(pages).map((row, i) => [...row, ...(edits.bySlug.get(pages[i].slug)?.extras ?? edits.extraHeader.map(() => ""))]),
+    // Rows that aren't one of these pages (typed in by hand) stay, at the bottom.
+    ...keptPagesTabRows(edits, new Set(pages.map((p) => p.slug)), header),
+  ];
   // The backup sheet (if any) gets the same tab.
-  const values = giftPagesSheetValues(pages);
-  await writeToSheets(cfg, sheets.backup, (c) => replaceTabValues(c, GIFT_PAGES_TAB, GIFT_PAGES_HEADER, values), "Gifting Landing Pages tab");
+  await writeToSheets(cfg, sheets.backup, (c) => replaceTabValues(c, GIFT_PAGES_TAB, header, values), "Gifting Landing Pages tab");
   return pages.length;
 }
 

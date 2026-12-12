@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { giftPagesSheetValues, GIFT_PAGES_HEADER, giftStatusOf, isTestGiftPage } from "./giftPagesSheetRows";
+import { giftPagesSheetValues, GIFT_PAGES_HEADER, giftStatusOf, isTestGiftPage, keptPagesTabRows, readPagesTabEdits } from "./giftPagesSheetRows";
 
 describe("giftPagesSheetValues", () => {
   it("emits one row per page, aligned with the header", () => {
@@ -33,5 +33,34 @@ describe("giftPagesSheetValues", () => {
     // A shared team page with no recipient: real.
     expect(isTestGiftPage({ recipientEmail: "", slug: "mb2-gift", title: "Holiday Gift" }, tests)).toBe(false);
     expect(isTestGiftPage({ recipientEmail: "", slug: "contest-gifts" }, tests)).toBe(false);
+  });
+});
+
+describe("readPagesTabEdits", () => {
+  const tab = [
+    ["Page", "Gift status", "Ship date", "Delivered date", "Slug", "Tracking #", "Notes"],
+    ["A", "shipped", "2026-12-05", "", "gift-a", "1Z999", "left at desk"],
+    ["B", "sent", "", "", "gift-b", "", ""],
+    ["Hand-added", "", "2026-12-01", "", "", "", "sent by FedEx"],
+  ];
+  it("keeps dates and the team's own columns typed on the tab, by slug", () => {
+    const e = readPagesTabEdits(tab);
+    expect(e.extraHeader).toEqual(["Tracking #", "Notes"]);
+    expect(e.bySlug.get("gift-a")).toEqual({ shipDate: "2026-12-05", deliveredDate: "", extras: ["1Z999", "left at desk"] });
+    expect(e.bySlug.get("gift-b")?.shipDate).toBe("");
+  });
+  it("keeps rows that aren't LP Studio pages, under the new header by name", () => {
+    const e = readPagesTabEdits(tab);
+    const header = [...GIFT_PAGES_HEADER, ...e.extraHeader];
+    const kept = keptPagesTabRows(e, new Set(["gift-a", "gift-b"]), header);
+    expect(kept).toHaveLength(1);
+    expect(kept[0][header.indexOf("Page")]).toBe("Hand-added");
+    expect(kept[0][header.indexOf("Ship date")]).toBe("2026-12-01");
+    expect(kept[0][header.indexOf("Notes")]).toBe("sent by FedEx");
+  });
+  it("an empty or missing tab keeps nothing", () => {
+    const e = readPagesTabEdits([]);
+    expect(e.extraHeader).toEqual([]);
+    expect(keptPagesTabRows(e, new Set(), GIFT_PAGES_HEADER)).toEqual([]);
   });
 });
