@@ -8,8 +8,8 @@
  * card a gift send carries.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Globe, Loader2, Send, X } from "lucide-react";
-import { sendDraftEmail, useGoogleMail } from "@/lib/google-mail";
+import { Check, ExternalLink, FileText, Globe, Loader2, Send, X } from "lucide-react";
+import { allowGmailDrafts, saveDraftEmail, sendDraftEmail, useGoogleMail } from "@/lib/google-mail";
 import { buildEmailPreviewHtml } from "@/lib/email-preview";
 import { removeLink, setLink } from "@/lib/draft-link";
 
@@ -293,8 +293,85 @@ export function GmailSendButton({ contactId, toEmail, getSubject, getBody, link,
   );
 }
 
-/** True when the member has no Google connection, i.e. the plain "Email client" fallback is worth showing. */
+/**
+ * Leaves the email, unsent, in the member's Gmail Drafts (picture card
+ * included) so they can review and send it from Gmail. Shown only when Google
+ * is connected for sending; the first use asks Google for the extra drafts
+ * permission.
+ */
+export function GmailDraftButton({ contactId, getSubject, getBody, link, preview, size = "md" }: {
+  contactId: number;
+  getSubject: () => string;
+  getBody: () => string;
+  link: DraftLink | null;
+  preview: DraftLinkPreview | null | "loading";
+  size?: "sm" | "md";
+}) {
+  const { data } = useGoogleMail();
+  const [state, setState] = useState<"idle" | "saving" | "needs">("idle");
+  const [openUrl, setOpenUrl] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => { setState("idle"); setOpenUrl(""); setError(""); }, [contactId]);
+
+  if (!data?.canSendMail) return null;
+
+  const pad = size === "sm" ? "px-3 py-2 text-[12px]" : "px-4 py-2 text-sm";
+  const icon = size === "sm" ? "w-3.5 h-3.5" : "w-4 h-4";
+  const base = `inline-flex items-center gap-2 font-semibold rounded-lg transition-colors border border-border bg-card text-foreground hover:bg-muted/50 disabled:opacity-60 ${pad}`;
+  const waiting = !!link && preview === "loading";
+
+  async function allow() {
+    setError("");
+    const err = await allowGmailDrafts();
+    if (err) setError(err);
+  }
+
+  async function save() {
+    if (!data?.canDraftMail) { setState("needs"); return; }
+    setState("saving");
+    setError("");
+    const p = preview && preview !== "loading" ? preview : null;
+    const r = await saveDraftEmail({
+      contactId, subject: getSubject(), body: getBody(),
+      hotlinkId: link?.hotlinkId ?? null, imageUrl: link ? p?.imageUrl ?? "" : "", linkLabel: link ? p?.linkLabel ?? "" : "",
+    });
+    if (r.ok) { setOpenUrl(r.openUrl); setState("idle"); return; }
+    setError(r.error);
+    setState(r.needsDrafts ? "needs" : "idle");
+  }
+
+  if (openUrl) {
+    return (
+      <a href={openUrl} target="_blank" rel="noopener noreferrer" className={`${base} border-green-300 bg-green-50 text-green-800`}>
+        <Check className={icon} />
+        Saved. Open in Gmail
+        <ExternalLink className={icon} />
+      </a>
+    );
+  }
+
+  return (
+    <span className="inline-flex flex-col gap-1">
+      {state === "needs" ? (
+        <button onClick={() => void allow()} className={base} title="Google will ask you to allow LP Studio to create drafts">
+          <FileText className={icon} />
+          Allow Gmail drafts
+        </button>
+      ) : (
+        <button onClick={() => void save()} disabled={state === "saving" || waiting} className={base} title={waiting ? "Preparing the page picture…" : "Save to your Gmail Drafts to review and send from Gmail"}>
+          {state === "saving" ? <Loader2 className={`${icon} animate-spin`} /> : <FileText className={icon} />}
+          {state === "saving" ? "Saving…" : "Save as Gmail draft"}
+        </button>
+      )}
+      {state === "needs" && !error && <span className="text-[11px] text-muted-foreground max-w-[280px]">One-time step: Google needs your OK before LP Studio can save drafts.</span>}
+      {error && <span className="text-[11px] text-destructive max-w-[280px]">{error}</span>}
+    </span>
+  );
+}
+
+/** True when the member can't send through Google, i.e. the plain "Open in Gmail" / "Email client" fallbacks are worth showing. */
 export function useNoGoogleConnection(): boolean {
   const { data } = useGoogleMail();
-  return !!data && !data.connection;
+  return !!data && !data.canSendMail;
 }

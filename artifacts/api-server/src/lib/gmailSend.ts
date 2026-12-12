@@ -7,7 +7,7 @@
  * The message is built here, from plain text and URLs, so a caller can never
  * hand Gmail arbitrary HTML.
  */
-import { GMAIL_SEND_SCOPE, googleAccessToken } from "./googleWorkspace";
+import { GMAIL_COMPOSE_SCOPE, GMAIL_SEND_SCOPE, googleAccessToken } from "./googleWorkspace";
 
 const EMAIL_RE = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]+$/;
 
@@ -26,6 +26,10 @@ export function isWebUrl(v: unknown): v is string {
 
 export const canSendMail = (row: { scopes: string; status: string } | null | undefined): boolean =>
   !!row && row.status === "connected" && row.scopes.split(/\s+/).includes(GMAIL_SEND_SCOPE);
+
+/** Saving to Gmail Drafts needs its own permission on top of sending. */
+export const canDraftMail = (row: { scopes: string; status: string } | null | undefined): boolean =>
+  canSendMail(row) && row!.scopes.split(/\s+/).includes(GMAIL_COMPOSE_SCOPE);
 
 const esc = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -171,4 +175,22 @@ export async function sendGmail(connectionId: number, mime: string): Promise<Gma
   // 401/403 = the grant no longer covers sending (permission unticked, Gmail API off, access removed).
   if (resp.status === 401 || resp.status === 403) return { ok: false, reason: "reconnect", error: `Google wouldn't send from this account (${detail}). Connect Google again in Settings and keep "Send email" ticked.` };
   return { ok: false, reason: "failed", error: `Gmail couldn't send this email (${detail}).` };
+}
+
+export type GmailDraftResult = { ok: true; draftId: string; messageId: string } | { ok: false; reason: "reconnect" | "failed"; error: string };
+
+/** Put one message in the connection's Gmail Drafts, unsent, for the member to review and send themselves. */
+export async function createGmailDraft(connectionId: number, mime: string): Promise<GmailDraftResult> {
+  const token = await googleAccessToken(connectionId);
+  if (!token) return { ok: false, reason: "reconnect", error: "Google access was removed or expired. Connect Google again in Settings." };
+  const resp = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/drafts", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ message: { raw: Buffer.from(mime, "utf8").toString("base64url") } }),
+  });
+  const json = (await resp.json().catch(() => ({}))) as { id?: unknown; message?: { id?: unknown }; error?: { message?: unknown } };
+  if (resp.ok && typeof json.id === "string") return { ok: true, draftId: json.id, messageId: typeof json.message?.id === "string" ? json.message.id : "" };
+  const detail = typeof json.error?.message === "string" ? json.error.message : `Google returned ${resp.status}`;
+  if (resp.status === 401 || resp.status === 403) return { ok: false, reason: "reconnect", error: `Google wouldn't save a draft for this account (${detail}). Allow drafts for LP Studio and try again.` };
+  return { ok: false, reason: "failed", error: `Gmail couldn't save this draft (${detail}).` };
 }

@@ -11,6 +11,9 @@
  *                                 permission, asked for with auth-url?mail=1)
  *   POST   /lp/google/send-draft-email  send a drafted email to one of the
  *                                 tenant's own contacts from the member's Gmail
+ *   POST   /lp/google/save-draft-email  the same email, left unsent in the
+ *                                 member's Gmail Drafts (needs the optional
+ *                                 drafts permission: auth-url?drafts=1)
  */
 import { Router, type IRouter, type Request, type Response } from "express";
 import { and, desc, eq, sql } from "drizzle-orm";
@@ -20,7 +23,7 @@ import { applyEmailTracking } from "../sales/campaigns";
 import { getTenantOutboundOrigin } from "../../lib/tenantHosts";
 import { visiblePagesWhere } from "../../lib/pagePrivacy";
 import { sfdcService } from "../../lib/sfdc-service";
-import { buildDraftEmailHtml, buildDraftEmailMime, buildDraftEmailText, buildPageEmailMime, canSendMail, type DraftEmailCard, isEmailAddress, isWebUrl, sendGmail } from "../../lib/gmailSend";
+import { buildDraftEmailHtml, buildDraftEmailMime, buildDraftEmailText, buildPageEmailMime, canDraftMail, canSendMail, createGmailDraft, type DraftEmailCard, isEmailAddress, isWebUrl, sendGmail } from "../../lib/gmailSend";
 import { getTenantId } from "../../middleware/requireAuth";
 import { encryptCredential } from "../../lib/encryption";
 import { getRequestHost } from "../../lib/requestHost";
@@ -47,7 +50,7 @@ router.get("/lp/google/status", async (req: Request, res: Response): Promise<voi
     if (tenantId == null) return;
     const userId = req.authUser?.userId;
     const [row] = userId ? await db.select().from(lpGoogleConnectionsTable).where(mine(tenantId, userId)).limit(1) : [];
-    res.json({ configured: googleWorkspaceConfigured(), setup: googleWorkspaceConfigured() ? googleWorkspaceSetup() : null, connection: row ? { id: row.id, googleEmail: row.googleEmail, status: row.status, lastError: row.lastError } : null, canSendMail: canSendMail(row) });
+    res.json({ configured: googleWorkspaceConfigured(), setup: googleWorkspaceConfigured() ? googleWorkspaceSetup() : null, connection: row ? { id: row.id, googleEmail: row.googleEmail, status: row.status, lastError: row.lastError } : null, canSendMail: canSendMail(row), canDraftMail: canDraftMail(row) });
   } catch (err) {
     req.log.error({ err }, "google status failed");
     res.status(500).json({ error: "Could not check the Google connection" });
@@ -77,12 +80,15 @@ router.get("/lp/google/auth-url", async (req: Request, res: Response): Promise<v
   const returnTo = `${local ? "http" : "https"}://${host}${safeReturnPath(req.query.returnTo)}`;
   // Ask for the send permission when the member is setting up sending, and keep asking once they
   // have it, so reconnecting from a hub's Calendar tab never quietly drops it.
+  // Same for the drafts permission (asked for with drafts=1, from "Save as Gmail draft").
   let mail = req.query.mail === "1";
-  if (!mail) {
+  let drafts = req.query.drafts === "1";
+  if (!mail || !drafts) {
     const [row] = await db.select({ scopes: lpGoogleConnectionsTable.scopes, status: lpGoogleConnectionsTable.status }).from(lpGoogleConnectionsTable).where(mine(tenantId, user.userId)).limit(1).catch(() => []);
-    mail = canSendMail(row);
+    mail = mail || canSendMail(row);
+    drafts = drafts || canDraftMail(row);
   }
-  res.json({ url: googleConsentUrl(signConnectState({ tenantId, userId: user.userId, email: user.email.toLowerCase(), returnTo }), { mail }) });
+  res.json({ url: googleConsentUrl(signConnectState({ tenantId, userId: user.userId, email: user.email.toLowerCase(), returnTo }), { mail, drafts }) });
 });
 
 /** Send the browser back to where the member started, with the outcome in the query string. */
@@ -209,7 +215,8 @@ router.post("/lp/google/send-page-email", async (req: Request, res: Response): P
   }
 });
 
-router.post("/lp/google/send-draft-email", async (req: Request, res: Response): Promise<void> => {
+/** One handler for both: send the drafted email now, or leave it in the member's Gmail Drafts. */
+const draftEmailRoute = (asDraft: boolean) => async (req: Request, res: Response): Promise<void> => {
   try {
     const tenantId = getTenantId(req, res);
     if (tenantId == null) return;
@@ -269,6 +276,22 @@ router.post("/lp/google/send-draft-email", async (req: Request, res: Response): 
       res.status(409).json({ error: "Connect Google with sending turned on in Settings first.", reconnect: true });
       return;
     }
+    if (asDraft) {
+      if (!canDraftMail(conn)) {
+        res.status(409).json({ error: "Allow LP Studio to save drafts in your Gmail first.", needsDrafts: true });
+        return;
+      }
+      // No open pixel or click wrapping on a draft: it isn't sent yet, and the rep viewing their own
+      // draft would count as an open. The page link is still the contact's own tracked link.
+      const saved = await createGmailDraft(conn!.id, buildDraftEmailMime({ to, subject, text: buildDraftEmailText(body, card), html: buildDraftEmailHtml(body, card) }));
+      if (!saved.ok) {
+        req.log.warn({ connectionId: conn!.id, reason: saved.reason }, "gmail draft save failed");
+        res.status(saved.reason === "reconnect" ? 409 : 502).json({ error: saved.error, needsDrafts: saved.reason === "reconnect" });
+        return;
+      }
+      res.json({ ok: true, from: conn!.googleEmail, to, openUrl: `https://mail.google.com/mail/?authuser=${encodeURIComponent(conn!.googleEmail)}#drafts${saved.messageId ? `?compose=${saved.messageId}` : ""}` });
+      return;
+    }
     // The send row comes first: its id is what the open pixel and click links report back on.
     const [row] = await db.insert(salesEmailSendsTable).values({ contactId: contact.id, hotlinkId, email: to, status: "sent", sentAt: new Date(), metadata: { via: "gmail", draft: true, pageId, sentBy: conn!.googleEmail } }).returning({ id: salesEmailSendsTable.id });
     const html = applyEmailTracking(buildDraftEmailHtml(body, card), host, row.id);
@@ -292,8 +315,11 @@ router.post("/lp/google/send-draft-email", async (req: Request, res: Response): 
     })().catch((err) => req.log.warn({ err, contactId }, "gmail draft send: activity log failed"));
   } catch (err) {
     req.log.error({ err }, "gmail draft send failed");
-    if (!res.headersSent) res.status(500).json({ error: "Could not send the email" });
+    if (!res.headersSent) res.status(500).json({ error: asDraft ? "Could not save the draft" : "Could not send the email" });
   }
-});
+};
+
+router.post("/lp/google/send-draft-email", draftEmailRoute(false));
+router.post("/lp/google/save-draft-email", draftEmailRoute(true));
 
 export default router;

@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@workspace/db", () => ({ db: {}, lpGoogleConnectionsTable: {} }));
 
-import { buildPageEmailHtml, buildPageEmailMime, buildDraftEmailHtml, buildDraftEmailMime, buildDraftEmailText, canSendMail, isEmailAddress, isWebUrl } from "./gmailSend";
-import { GMAIL_SEND_SCOPE, GOOGLE_WORKSPACE_SCOPES, googleConsentUrl } from "./googleWorkspace";
+import { buildPageEmailHtml, buildPageEmailMime, canDraftMail, buildDraftEmailHtml, buildDraftEmailMime, buildDraftEmailText, canSendMail, isEmailAddress, isWebUrl } from "./gmailSend";
+import { GMAIL_COMPOSE_SCOPE, GMAIL_SEND_SCOPE, GOOGLE_WORKSPACE_SCOPES, googleConsentUrl } from "./googleWorkspace";
 
 const email = { to: "ada@example.com", subject: "A holiday gift for you 🎁", message: "Hi Ada,\n<b>thanks</b>", pageUrl: "https://x.com/p/abc", imageUrl: "https://x.com/card.png", linkLabel: "" };
 const part = (mime: string, n: number) => Buffer.from(mime.split(/Content-Transfer-Encoding: base64\r\n\r\n/)[n].split("\r\n--")[0].replace(/\r\n/g, ""), "base64").toString("utf8");
@@ -18,6 +18,12 @@ describe("sending a page from Gmail", () => {
     expect(canSendMail({ scopes: "openid email", status: "connected" })).toBe(false);
     expect(canSendMail({ scopes: GMAIL_SEND_SCOPE, status: "revoked" })).toBe(false);
     expect(canSendMail(null)).toBe(false);
+  });
+  it("asks for the drafts permission only when asked, and saving drafts needs it", () => {
+    expect(new URL(googleConsentUrl("s", { drafts: true })).searchParams.get("scope")).toBe([...GOOGLE_WORKSPACE_SCOPES, GMAIL_SEND_SCOPE, GMAIL_COMPOSE_SCOPE].join(" "));
+    expect(canDraftMail({ scopes: `${GMAIL_SEND_SCOPE} ${GMAIL_COMPOSE_SCOPE}`, status: "connected" })).toBe(true);
+    expect(canDraftMail({ scopes: GMAIL_SEND_SCOPE, status: "connected" })).toBe(false);
+    expect(canDraftMail({ scopes: `${GMAIL_SEND_SCOPE} ${GMAIL_COMPOSE_SCOPE}`, status: "revoked" })).toBe(false);
   });
   it("escapes the rep's message and links the preview picture to the page", () => {
     const html = buildPageEmailHtml(email);

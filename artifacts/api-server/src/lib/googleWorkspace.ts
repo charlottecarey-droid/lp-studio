@@ -136,12 +136,15 @@ export function safeReturnPath(raw: unknown): string {
   return /^\/(?![/\\])[^\\\s]{0,500}$/.test(v) ? v : "/";
 }
 
-export function googleConsentUrl(state: string, opts: { mail?: boolean } = {}): string {
+/** Optional, on top of sending: lets LP Studio put a drafted email in the member's Gmail Drafts. */
+export const GMAIL_COMPOSE_SCOPE = "https://www.googleapis.com/auth/gmail.compose";
+
+export function googleConsentUrl(state: string, opts: { mail?: boolean; drafts?: boolean } = {}): string {
   const q = new URLSearchParams({
     client_id: client().id,
     redirect_uri: googleWorkspaceRedirectUri(),
     response_type: "code",
-    scope: [...GOOGLE_WORKSPACE_SCOPES, ...(opts.mail ? [GMAIL_SEND_SCOPE] : [])].join(" "),
+    scope: [...GOOGLE_WORKSPACE_SCOPES, ...(opts.mail || opts.drafts ? [GMAIL_SEND_SCOPE] : []), ...(opts.drafts ? [GMAIL_COMPOSE_SCOPE] : [])].join(" "),
     access_type: "offline",
     // Always ask, so Google returns a refresh token even when the member connected before.
     prompt: "consent",
