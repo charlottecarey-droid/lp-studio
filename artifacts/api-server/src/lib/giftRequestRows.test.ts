@@ -195,4 +195,9 @@ describe("daily limits", () => {
     expect(plan.send.map((x) => x.email)).toEqual(["a@acme.com", "c@acme.com"]);
     expect([...plan.queued]).toEqual([["https://x.test/p/bbbbbb", QUEUED_REP], ["https://x.test/p/dddddd", QUEUED_WORKSPACE]]);
   });
+  it("treats a row handed to Marketo as done, so it isn't emailed as well", () => {
+    const H2 = [...HEADER, "Approved to send?", "LP Studio status", "Gift link", "Page created", "Email sent"];
+    const t = parseRequestsTab([H2, [...row("Yes", "Jo", "Acme", "a@acme.com"), "Yes", "Page created", "https://x.test/p/aaaaaa", "", "Added to Marketo list 2026-12-12"], [...row("Yes", "Bo", "Acme", "b@acme.com"), "Yes", "Page created", "https://x.test/p/bbbbbb", "", "Not sent: Marketo didn't take this person"]]) as RequestsTab;
+    expect(planSends(t.rows, 25).send.map((x) => x.email)).toEqual(["b@acme.com"]);
+  });
 });

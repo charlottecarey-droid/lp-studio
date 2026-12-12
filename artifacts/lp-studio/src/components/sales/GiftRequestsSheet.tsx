@@ -10,13 +10,28 @@ import { allGifts, buildGiftProps, composeSource, giftBrandOf, type GiftAudience
 const API = "/api/lp/programmatic/gift-requests";
 const TIERS: Array<{ id: GiftTierId; label: string }> = [{ id: "premium", label: "Premium" }, { id: "mid", label: "Mid" }, { id: "swag", label: "Swag" }];
 
-interface Run { at: string; created: number; linked: number; flagged: number; waiting: number; sent?: number; notSent?: number; problems: string[] }
+interface Run { at: string; created: number; linked: number; flagged: number; waiting: number; sent?: number; notSent?: number; pushed?: number; problems: string[] }
 interface Setup {
-  enabled: boolean; sheetUrl: string; tabs: string[]; defaultTier: GiftTierId; perRun: number; dayLimit: number; repDayLimit: number; sendEnabled: boolean; sendPerRun: number; shareWith: string | null;
+  enabled: boolean; sheetUrl: string; tabs: string[]; defaultTier: GiftTierId; perRun: number; dayLimit: number; repDayLimit: number; sendVia: SendVia; sendPerRun: number; marketo: MarketoTarget; marketoConnected: boolean; shareWith: string | null;
   presets: Record<GiftTierId, { gifts: string[]; savedBy: string | null; savedAt: string } | null>;
   lastRun: Run | null;
 }
 
+type SendVia = "off" | "email" | "marketo";
+interface MarketoTarget { listId: string; linkField: string; repNameField: string; repEmailField: string; tierField: string }
+const NO_MARKETO: MarketoTarget = { listId: "", linkField: "", repNameField: "", repEmailField: "", tierField: "" };
+const MARKETO_FIELDS: Array<[keyof MarketoTarget, string, string]> = [
+  ["listId", "Static list ID", "e.g. 1042"],
+  ["linkField", "Field for the gift link", "e.g. holidayGiftLink"],
+  ["repNameField", "Field for the rep's name (optional)", ""],
+  ["repEmailField", "Field for the rep's email (optional)", ""],
+  ["tierField", "Field for the gift tier (optional)", ""],
+];
+const SEND_CONFIRM: Record<SendVia, string> = {
+  off: "",
+  email: "Email from LP Studio? From the next check, every row with a gift link and \"Approved to send?\" = Yes is emailed its gift link, including rows approved earlier.",
+  marketo: "Push to Marketo? From the next check, every row with a gift link and \"Approved to send?\" = Yes is added to the Marketo list, including rows approved earlier. Any Marketo campaign triggered by that list will email them.",
+};
 const when = (iso: string): string => { const d = new Date(iso); return Number.isFinite(d.getTime()) ? d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""; };
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
@@ -25,7 +40,8 @@ function runLine(r: Run): string {
   if (r.linked) parts.push(`${plural(r.linked, "row")} already had a page`);
   if (r.flagged) parts.push(`${plural(r.flagged, "row")} need fixing (see the sheet's LP Studio status column)`);
   if (r.sent) parts.push(`${plural(r.sent, "email")} sent`);
-  if (r.notSent) parts.push(`${plural(r.notSent, "email")} not sent (see the sheet's Email sent column)`);
+  if (r.pushed) parts.push(`${plural(r.pushed, "person", "people")} added to the Marketo list`);
+  if (r.notSent) parts.push(`${plural(r.notSent, "row")} not sent (see the sheet's Email sent column)`);
   if (r.waiting) parts.push(`${r.waiting} waiting for the next check`);
   return parts.join(" · ");
 }
@@ -55,10 +71,11 @@ function GiftRequestsSetup() {
   const [envelope, setEnvelope] = useState(false);
   const [url, setUrl] = useState("");
   const [limits, setLimits] = useState({ rep: "", day: "" });
+  const [mk, setMk] = useState<MarketoTarget>(NO_MARKETO);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const take = (s: Setup) => { setSetup(s); setUrl(s.sheetUrl); setLimits({ rep: String(s.repDayLimit), day: String(s.dayLimit) }); };
+  const take = (s: Setup) => { setSetup(s); setUrl(s.sheetUrl); setLimits({ rep: String(s.repDayLimit), day: String(s.dayLimit) }); setMk({ ...NO_MARKETO, ...s.marketo }); };
   useEffect(() => {
     if (!open) return;
     fetch(API).then((r) => (r.ok ? r.json() : null)).then((s: Setup | null) => { if (s) take(s); }).catch(() => {});
@@ -165,11 +182,32 @@ function GiftRequestsSetup() {
           <Button size="sm" variant="outline" disabled={busy !== null || (limits.rep === String(setup.repDayLimit) && limits.day === String(setup.dayLimit))} onClick={() => call("limits", "", "PUT", { repDayLimit: Number(limits.rep), dayLimit: Number(limits.day) })}>{busy === "limits" && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />}Save</Button>
         </div>
         <p className="text-xs text-muted-foreground">Counted over the last 24 hours, for pages and (separately) for emails. Rows over a daily limit say "Queued" on the sheet and are done automatically when there's room. Each check does up to {setup.perRun}.</p>
-        <label className="flex items-start gap-2 text-xs">
-          <input type="checkbox" className="mt-0.5" checked={setup.sendEnabled} disabled={busy !== null || !setup.sheetUrl}
-            onChange={(e) => { if (!e.target.checked || window.confirm("Turn on emailing? From the next check, every row with a gift link and \"Approved to send?\" = Yes is emailed its gift link.")) void call("send", "", "PUT", { sendEnabled: e.target.checked }); }} />
-          <span>Email the gift link to rows where "Approved to send?" is Yes. It goes from the rep's own Gmail when they've connected it with sending on (Settings → Gmail); otherwise from this workspace's sending address under the rep's name, with replies going to the rep. The wording comes from the sheet's "Email templates" tab. The daily limits above apply to emails too.</span>
-        </label>
+        <div className="space-y-1.5 text-xs">
+          <label className="flex flex-wrap items-center gap-2">
+            <span>When "Approved to send?" is Yes:</span>
+            <select className="h-7 rounded border bg-background px-1.5 text-xs" value={setup.sendVia} disabled={busy !== null || !setup.sheetUrl}
+              onChange={(e) => { const v = e.target.value as SendVia; if (v === "off" || window.confirm(SEND_CONFIRM[v])) void call("send", "", "PUT", { sendVia: v }); }}>
+              <option value="off">Don't send (pages and links only)</option>
+              <option value="email">Email from LP Studio</option>
+              <option value="marketo">Push to Marketo</option>
+            </select>
+          </label>
+          {setup.sendVia === "off" && <p className="text-muted-foreground">Approved rows wait. Choose a way to send and they go out on the next check.</p>}
+          {setup.sendVia === "email" && <p className="text-muted-foreground">The gift link is emailed from the rep's own Gmail when they've connected it with sending on (Settings → Gmail); otherwise from this workspace's sending address under the rep's name, with replies going to the rep. The wording comes from the sheet's "Email templates" tab. The daily limits above apply to emails too.</p>}
+          {setup.sendVia === "marketo" && <p className="text-muted-foreground">Each approved person is created or updated in Marketo with their gift link, then added to the static list. LP Studio sends no email: a Marketo campaign triggered by the list does. The sheet's email template and personal note aren't passed on.</p>}
+          {setup.sendVia === "marketo" && !setup.marketoConnected && <p className="text-red-700 flex items-start gap-1.5"><AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />Marketo isn't connected for this workspace.</p>}
+          {setup.sendVia === "marketo" && (!setup.marketo.listId || !setup.marketo.linkField) && <p className="text-amber-700 flex items-start gap-1.5"><AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />Nothing is pushed until the list ID and the gift link field are filled in below.</p>}
+          <details open={setup.sendVia === "marketo"}>
+            <summary className="cursor-pointer text-muted-foreground">Marketo list and fields</summary>
+            <div className="mt-1.5 space-y-1.5">
+              {MARKETO_FIELDS.map(([k, label, hint]) => (
+                <label key={k} className="flex items-center gap-2"><span className="w-56 shrink-0">{label}</span><Input value={mk[k]} placeholder={hint} onChange={(e) => setMk({ ...mk, [k]: e.target.value })} className="h-7 text-xs" /></label>
+              ))}
+              <p className="text-muted-foreground">Fields are the REST API names from Marketo's field management, not the labels.</p>
+              <Button size="sm" variant="outline" disabled={busy !== null || MARKETO_FIELDS.every(([k]) => mk[k].trim() === (setup.marketo?.[k] ?? ""))} onClick={() => call("marketo", "", "PUT", { marketo: mk })}>{busy === "marketo" && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />}Save</Button>
+            </div>
+          </details>
+        </div>
         {run && <p className="text-xs">Last check {when(run.at)}: {runLine(run)}</p>}
         {run?.problems.map((p, i) => <p key={i} className="text-xs text-red-700 flex items-start gap-1.5"><AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />{p}</p>)}
         {error && <p className="text-xs text-red-700">{error}</p>}

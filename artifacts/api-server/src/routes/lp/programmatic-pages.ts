@@ -9,7 +9,8 @@ import { getTenantId } from "../../middleware/requireAuth";
 import { requirePlanFeature } from "../../middleware/requirePlanFeature";
 import { userCanPublish } from "./pages";
 import { generatePagesFromTemplate } from "../../lib/bulkGeneratePages";
-import { loadGiftRequests, saveGiftRequests, runGiftRequests, sheetIdFrom, sheetsAccount, SHOWN_REQUEST_TABS, type GiftRequestsConfig } from "../../lib/giftRequestsSheet";
+import { marketoService } from "../../lib/marketo-service";
+import { loadGiftRequests, saveGiftRequests, runGiftRequests, sheetIdFrom, sheetsAccount, SHOWN_REQUEST_TABS, SEND_VIA, MARKETO_KEYS, type GiftRequestsConfig, type SendVia } from "../../lib/giftRequestsSheet";
 import { REQUEST_TIERS, type RequestTier } from "../../lib/giftRequestRows";
 import { sanitizeGiftProps } from "../../lib/sales/rep-directory";
 import { triggerPublishedRender } from "../../lib/triggerPublishedRender";
@@ -311,8 +312,10 @@ async function giftRequestsView(tenantId: number, state: { config: GiftRequestsC
     perRun: c.perRun,
     dayLimit: c.dayLimit,
     repDayLimit: c.repDayLimit,
-    sendEnabled: c.sendEnabled,
+    sendVia: c.sendVia,
     sendPerRun: c.sendPerRun,
+    marketo: c.marketo,
+    marketoConnected: !!(await marketoService.getFormSyncCredentials(tenantId).catch(() => null)),
     shareWith: account?.email ?? null,
     presets: Object.fromEntries(REQUEST_TIERS.map((t) => [t, c.presets[t] ? { gifts: c.presets[t]!.gifts, savedBy: c.presets[t]!.savedBy, savedAt: c.presets[t]!.savedAt } : null])),
     lastRun: c.lastRun,
@@ -344,7 +347,7 @@ router.put("/lp/programmatic/gift-requests", async (req, res): Promise<void> => 
     const tenantId = getTenantId(req, res);
     if (tenantId === null) return;
     if (!req.authUser?.isAdmin) { res.status(403).json({ error: "Only workspace admins can set up sheet requests." }); return; }
-    const body = (req.body ?? {}) as { sheetUrl?: unknown; enabled?: unknown; defaultTier?: unknown; sendEnabled?: unknown; dayLimit?: unknown; repDayLimit?: unknown };
+    const body = (req.body ?? {}) as { sheetUrl?: unknown; enabled?: unknown; defaultTier?: unknown; sendEnabled?: unknown; sendVia?: unknown; marketo?: unknown; dayLimit?: unknown; repDayLimit?: unknown };
     const patch: Partial<GiftRequestsConfig> = {};
     if (typeof body.sheetUrl === "string") {
       const id = body.sheetUrl.trim() ? sheetIdFrom(body.sheetUrl) : "";
@@ -352,7 +355,23 @@ router.put("/lp/programmatic/gift-requests", async (req, res): Promise<void> => 
       patch.sheetId = id;
     }
     if (REQUEST_TIERS.includes(body.defaultTier as RequestTier)) patch.defaultTier = body.defaultTier as RequestTier;
-    if (typeof body.sendEnabled === "boolean") patch.sendEnabled = body.sendEnabled;
+    // A page loaded before the choice existed still sends the old on/off.
+    if (typeof body.sendEnabled === "boolean") patch.sendVia = body.sendEnabled ? "email" : "off";
+    if (SEND_VIA.includes(body.sendVia as SendVia)) patch.sendVia = body.sendVia as SendVia;
+    if (body.marketo && typeof body.marketo === "object") {
+      const m = body.marketo as Record<string, unknown>;
+      const next = { ...(await loadGiftRequests(tenantId)).config.marketo };
+      for (const k of MARKETO_KEYS) {
+        if (typeof m[k] !== "string") continue;
+        const v = (m[k] as string).trim();
+        if (v && !(k === "listId" ? /^\d{1,12}$/ : /^[A-Za-z_][A-Za-z0-9_]{0,79}$/).test(v)) {
+          res.status(400).json({ error: k === "listId" ? "The Marketo list ID is the number in the list's address." : `"${v.slice(0, 40)}" doesn't look like a Marketo field's API name (letters, numbers and underscores, no spaces).` });
+          return;
+        }
+        next[k] = v;
+      }
+      patch.marketo = next;
+    }
     for (const k of ["dayLimit", "repDayLimit"] as const) {
       if (body[k] === undefined) continue;
       const n = Number(body[k]);

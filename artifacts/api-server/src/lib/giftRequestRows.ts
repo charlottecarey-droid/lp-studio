@@ -252,12 +252,15 @@ export function writesFor(tab: RequestsTab, created: Map<string, string>, notes:
 }
 
 export interface SendRequest {
-  link: string; email: string; first_name: string; company: string; rep_email: string;
+  link: string; email: string; first_name: string; last_name: string; company: string; rep_email: string;
+  /** The row's "Gift tier" cell, as typed. */
+  gift_tier: string;
   /** The row's "Email template" cell: a template's name, the rep's own email, or blank. */
   template: string;
 }
 
-export const isSent = (cellText: string): boolean => /^sent\b/i.test(cellText.trim());
+/** Done either way: emailed by LP Studio, or handed to Marketo to send. */
+export const isSent = (cellText: string): boolean => /^(sent|added to marketo)\b/i.test(cellText.trim());
 
 export interface SendLimits { limit: number; dayLeft: number; repLeft: (repEmail: string) => number }
 
@@ -283,7 +286,7 @@ export function planSends(rows: RequestRow[], limits: number | SendLimits): { se
     if (repUsed >= l.repLeft(r.rep_email)) { waiting++; queued.set(r.link, QUEUED_REP); continue; }
     if (send.length >= l.limit) { waiting++; continue; }
     usedByRep.set(r.rep_email, repUsed + 1);
-    send.push({ link: r.link, email: r.email, first_name: r.first_name, company: r.company, rep_email: r.rep_email, template: r.email_template });
+    send.push({ link: r.link, email: r.email, first_name: r.first_name, last_name: r.last_name, gift_tier: r.gift_tier, company: r.company, rep_email: r.rep_email, template: r.email_template });
   }
   return { send, waiting, queued };
 }

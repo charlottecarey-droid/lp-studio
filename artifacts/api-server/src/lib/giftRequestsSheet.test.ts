@@ -18,7 +18,7 @@ describe("gift requests setup", () => {
   });
   it("falls back to safe defaults", () => {
     const c = readGiftRequestsConfig(null);
-    expect(c).toMatchObject({ sheetId: "", tabs: DEFAULT_REQUEST_TABS, defaultTier: "mid", perRun: 25, dayLimit: 300, repDayLimit: 100, presets: {}, lastRun: null });
+    expect(c).toMatchObject({ sheetId: "", tabs: DEFAULT_REQUEST_TABS, defaultTier: "mid", perRun: 25, dayLimit: 300, repDayLimit: 100, sendVia: "off", presets: {}, lastRun: null });
     expect(readGiftRequestsConfig({ tabs: ["Pick recipients", "Gift requests"] }).tabs).toEqual(DEFAULT_REQUEST_TABS);
     expect(DEFAULT_REQUEST_TABS.slice(0, 2)).toEqual(["Pick existing contacts", "Add new recipients"]);
     expect(readGiftRequestsConfig({ perRun: 9999, dayLimit: -1, repDayLimit: 40, defaultTier: "gold", origin: "https://x.test/" })).toMatchObject({ perRun: 100, dayLimit: 300, repDayLimit: 40, defaultTier: "mid", origin: "https://x.test" });
@@ -34,5 +34,11 @@ describe("gift requests setup", () => {
     } });
     expect(Object.keys(c.presets)).toEqual(["premium"]);
     expect(c.presets.premium).toMatchObject({ templateId: 7, gifts: ["AirPods"] });
+  });
+  it("keeps emailing on for a setup saved before there was a choice, and reads the Marketo target", () => {
+    expect(readGiftRequestsConfig({ sendEnabled: true }).sendVia).toBe("email");
+    expect(readGiftRequestsConfig({ sendEnabled: true, sendVia: "off" }).sendVia).toBe("off");
+    expect(readGiftRequestsConfig({ sendVia: "fax" }).sendVia).toBe("off");
+    expect(readGiftRequestsConfig({ sendVia: "marketo", marketo: { listId: " 1042 ", linkField: "giftLink", tierField: 7 } })).toMatchObject({ sendVia: "marketo", marketo: { listId: "1042", linkField: "giftLink", repNameField: "", repEmailField: "", tierField: "" } });
   });
 });

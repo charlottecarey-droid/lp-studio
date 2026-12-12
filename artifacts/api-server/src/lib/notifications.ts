@@ -1260,6 +1260,8 @@ export interface MarketoLinkLead {
   lastName: string;
   company: string;
   link: string;
+  /** More lead fields to set, by REST API name. Blank values are left out. */
+  extra?: Record<string, string>;
 }
 
 export interface MarketoStaticListResult {
@@ -1267,6 +1269,10 @@ export interface MarketoStaticListResult {
   failed: number;
   addedToList: number;
   reasons: string[];
+  /** Emails (lowercased) now on the static list. */
+  listed: string[];
+  /** Emails (lowercased) Marketo turned down, with why. */
+  rejected: Record<string, string>;
 }
 
 /**
@@ -1316,7 +1322,7 @@ export async function syncLinksToMarketoStaticList(
       { created, listId: args.listId, linkField: args.linkFieldName },
       "MARKETO_FAKE_MODE: skipping real Marketo sync, returning synthetic success",
     );
-    return { created, failed: 0, addedToList: created, reasons: [] };
+    return { created, failed: 0, addedToList: created, reasons: [], listed: args.rows.map((r) => r.email.toLowerCase()), rejected: {} };
   }
 
   const token = await getMarketoToken(config);
@@ -1343,10 +1349,19 @@ export async function syncLinksToMarketoStaticList(
     );
   }
 
+  // The same for any extra fields: one unknown name would sink the whole batch.
+  const extraNames = new Set(args.rows.flatMap((r) => Object.entries(r.extra ?? {}).filter(([, v]) => v).map(([k]) => k)));
+  for (const name of extraNames) {
+    if (!validFields.has(name)) throw new Error(`Marketo has no lead field named "${name}". Check the field's REST API name and try again.`);
+  }
+
   const reasons: string[] = [];
   let created = 0;
   let failed = 0;
   const syncedLeadIds: number[] = [];
+  const emailOfLead = new Map<number, string>();
+  const listed: string[] = [];
+  const rejected: Record<string, string> = {};
 
   // createOrUpdate in batches (Marketo caps at 300 records per request).
   const BATCH = 300;
@@ -1357,6 +1372,7 @@ export async function syncLinksToMarketoStaticList(
       firstName: r.firstName,
       lastName: r.lastName,
       company: r.company,
+      ...Object.fromEntries(Object.entries(r.extra ?? {}).filter(([, v]) => v)),
       [linkField]: r.link,
     }));
     try {
@@ -1380,9 +1396,11 @@ export async function syncLinksToMarketoStaticList(
         if (rec.id && (!rec.reasons || rec.reasons.length === 0)) {
           created++;
           syncedLeadIds.push(rec.id);
+          if (slice[j]) emailOfLead.set(rec.id, slice[j].email.toLowerCase());
         } else {
           failed++;
           for (const reason of rec.reasons ?? []) reasons.push(reason.message);
+          if (slice[j]) rejected[slice[j].email.toLowerCase()] = rec.reasons?.map((x) => x.message).join("; ") || "Marketo turned this person down";
         }
       }
     } catch (err) {
@@ -1392,6 +1410,7 @@ export async function syncLinksToMarketoStaticList(
       // from other batches still get added to the static list below.
       failed += slice.length;
       reasons.push(err instanceof Error ? err.message : String(err));
+      for (const r of slice) rejected[r.email.toLowerCase()] = err instanceof Error ? err.message : String(err);
     }
   }
 
@@ -1416,7 +1435,10 @@ export async function syncLinksToMarketoStaticList(
         throw new Error(`Marketo could not add leads to list ${args.listId}: ${msg}`);
       }
       for (const rec of body.result ?? []) {
-        if (rec.status === "added" || rec.status === "memberof") addedToList++;
+        if (rec.status !== "added" && rec.status !== "memberof") continue;
+        addedToList++;
+        const email = rec.id ? emailOfLead.get(rec.id) : undefined;
+        if (email) listed.push(email);
       }
     } catch (err) {
       // The leads were already created/updated above — a failure to add this
@@ -1429,7 +1451,7 @@ export async function syncLinksToMarketoStaticList(
   // De-duplicate reasons for a compact summary.
   const uniqueReasons = [...new Set(reasons)].slice(0, 5);
   logger.info({ created, failed, addedToList, listId: args.listId }, "Personalized links synced to Marketo static list");
-  return { created, failed, addedToList, reasons: uniqueReasons };
+  return { created, failed, addedToList, reasons: uniqueReasons, listed, rejected };
 }
 
 // NOTE: The legacy per-tenant client_credentials Salesforce sync (getSalesforceToken

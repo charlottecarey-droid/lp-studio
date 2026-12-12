@@ -25,7 +25,9 @@ import { generatePagesFromTemplate } from "./bulkGeneratePages";
 import { isUniqueViolation } from "./dbErrors";
 import { parseTemplatesTab, type EmailTemplate } from "./giftRequestEmail";
 import { sendGiftRequestEmail, sheetEmailsInLastDay } from "./giftRequestSend";
-import { parseRequestsTab, planRequests, planSends, sendWritesFor, writesFor, REQUEST_TIERS, type CellNote, type CreateRequest, type RequestAudience, type RequestTier, type RequestsTab } from "./giftRequestRows";
+import { marketoService } from "./marketo-service";
+import { syncLinksToMarketoStaticList } from "./notifications";
+import { parseRequestsTab, planRequests, planSends, sendWritesFor, tierOf, writesFor, REQUEST_TIERS, type CellNote, type CreateRequest, type RequestAudience, type RequestTier, type RequestsTab } from "./giftRequestRows";
 
 export const GIFT_REQUESTS_PROVIDER = "gift_requests";
 /**
@@ -62,6 +64,8 @@ export interface GiftRequestsRun {
   sent?: number;
   /** Approved rows whose email didn't go (the row says why). */
   notSent?: number;
+  /** Approved rows added to the Marketo list. */
+  pushed?: number;
   problems: string[];
 }
 
@@ -74,14 +78,24 @@ export interface GiftRequestsConfig {
   dayLimit: number;
   /** Most pages (and, separately, most emails) for one rep in 24 hours. */
   repDayLimit: number;
-  /** Email rows whose "Approved to send?" says yes. Off until switched on. */
-  sendEnabled: boolean;
+  /** What happens to rows whose "Approved to send?" says yes: nothing, an email from LP Studio, or a push to Marketo (which sends). */
+  sendVia: SendVia;
   sendPerRun: number;
+  /** The Marketo static list and the lead fields (REST API names) the link and rep go on. */
+  marketo: MarketoTarget;
   /** Site address links are built on, saved whenever someone opens the setup. */
   origin: string;
   presets: Partial<Record<RequestTier, GiftRequestPreset>>;
   lastRun: GiftRequestsRun | null;
 }
+
+export type SendVia = "off" | "email" | "marketo";
+export const SEND_VIA: SendVia[] = ["off", "email", "marketo"];
+export interface MarketoTarget { listId: string; linkField: string; repNameField: string; repEmailField: string; tierField: string }
+export const MARKETO_KEYS = ["listId", "linkField", "repNameField", "repEmailField", "tierField"] as const;
+const TIER_LABEL: Record<RequestTier, string> = { premium: "Premium", mid: "Mid", swag: "Swag" };
+/** Most rows handed to Marketo in one check (one request's worth). */
+const MARKETO_PER_RUN = 300;
 
 const num = (v: unknown, fallback: number, max: number): number => {
   const n = Number(v);
@@ -112,7 +126,9 @@ export function readGiftRequestsConfig(raw: unknown): GiftRequestsConfig {
     perRun: num(c.perRun, 25, 100),
     dayLimit: num(c.dayLimit, 300, 5000),
     repDayLimit: num(c.repDayLimit, 100, 5000),
-    sendEnabled: c.sendEnabled === true,
+    // Before there was a choice, emailing was a plain on/off.
+    sendVia: SEND_VIA.includes(c.sendVia as SendVia) ? (c.sendVia as SendVia) : c.sendEnabled === true ? "email" : "off",
+    marketo: Object.fromEntries(MARKETO_KEYS.map((k) => [k, typeof (c.marketo as Record<string, unknown> | undefined)?.[k] === "string" ? String((c.marketo as Record<string, unknown>)[k]).trim().slice(0, 80) : ""])) as unknown as MarketoTarget,
     sendPerRun: num(c.sendPerRun, 25, 100),
     origin: typeof c.origin === "string" ? c.origin.replace(/\/+$/, "") : "",
     presets,
@@ -252,7 +268,15 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
   // Emailing approved rows: the templates come from the sheet, so marketing can edit the wording there.
   let templates: EmailTemplate[] = [];
   let sendLimits = limiter(0, 0, 0, new Map());
-  if (cfg.sendEnabled) {
+  const marketo = cfg.sendVia === "marketo" ? await marketoService.getFormSyncCredentials(tenantId) : null;
+  let marketoReady = false;
+  if (cfg.sendVia === "marketo") {
+    if (!marketo) run.problems.push("Sending is set to Marketo, but Marketo isn't connected for this workspace.");
+    else if (!cfg.marketo.listId || !cfg.marketo.linkField) run.problems.push("Sending is set to Marketo, but the static list ID or the gift link field isn't filled in yet. Pages are still being made.");
+    else marketoReady = true;
+    run.pushed = 0; run.notSent = 0;
+  }
+  if (cfg.sendVia === "email") {
     sendLimits = limiter(cfg.sendPerRun, cfg.dayLimit, cfg.repDayLimit, await sheetEmailsInLastDay(tenantId));
     try { templates = parseTemplatesTab(await readTabValues(sheet, EMAIL_TEMPLATES_TAB)); }
     catch (err) { if (!isMissingTab(err)) run.problems.push(sheetError(err, account.email, EMAIL_TEMPLATES_TAB)); }
@@ -275,7 +299,8 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
     for (const c of plan.create) pageLimits.use(c.variables.rep_email);
     run.waiting += plan.waiting;
     if (plan.create.length || plan.notes.length) await makePages(tab, tabName, plan);
-    if (!cfg.sendEnabled) continue;
+    if (marketoReady && marketo) { await pushToMarketo(tabName, marketo); continue; }
+    if (cfg.sendVia !== "email") continue;
     try {
       // Read again: pages made a moment ago have their links on the tab now.
       const fresh = parseRequestsTab(await readTabValues(sheet, tabName));
@@ -305,6 +330,50 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
   }
   if (!tabsRead && !run.problems.length) run.problems.push(`The sheet has no ${SHOWN_REQUEST_TABS.map((t) => `"${t}"`).join(" or ")} tab.`);
   return run;
+
+  /** Approved rows with a link go onto the Marketo list, link and rep on the lead; Marketo sends. */
+  async function pushToMarketo(tabName: string, creds: NonNullable<typeof marketo>): Promise<void> {
+    if (!account) return;
+    try {
+      const fresh = parseRequestsTab(await readTabValues(sheet, tabName));
+      if (typeof fresh === "string") return;
+      const left = MARKETO_PER_RUN - (run.pushed ?? 0);
+      const sends = planSends(fresh.rows, left);
+      run.waiting += sends.waiting;
+      if (!sends.send.length) return;
+      await writeCells(sheet, tabName, fresh.addHeaders.names.map((value, i) => ({ row: 1, col: fresh.addHeaders.startCol + i, value })));
+      const m = cfg.marketo;
+      const outcomes = new Map<string, string>();
+      try {
+        const result = await syncLinksToMarketoStaticList(creds, {
+          listId: m.listId, linkFieldName: m.linkField,
+          rows: sends.send.map((s) => ({
+            email: s.email, firstName: s.first_name, lastName: s.last_name, company: s.company, link: s.link,
+            extra: {
+              ...(m.repNameField ? { [m.repNameField]: reps.get(s.rep_email)?.name ?? "" } : {}),
+              ...(m.repEmailField ? { [m.repEmailField]: s.rep_email } : {}),
+              ...(m.tierField ? { [m.tierField]: TIER_LABEL[tierOf(s.gift_tier, cfg.defaultTier) ?? cfg.defaultTier] } : {}),
+            },
+          })),
+        });
+        const listed = new Set(result.listed);
+        for (const s of sends.send) {
+          if (listed.has(s.email)) { outcomes.set(s.link, `Added to Marketo list ${today}`); run.pushed = (run.pushed ?? 0) + 1; }
+          else { outcomes.set(s.link, `Not sent: Marketo didn't take this person (${(result.rejected[s.email] ?? result.reasons[0] ?? "it couldn't add them to the list").slice(0, 160)}). It will try again on the next check.`); run.notSent = (run.notSent ?? 0) + 1; }
+        }
+      } catch (err) {
+        // Nothing was sent to Marketo (a wrong field name, or Marketo is down): say so once, not on every row.
+        run.problems.push(`Marketo: ${err instanceof Error ? err.message : "the push failed"}`);
+        return;
+      }
+      const after = parseRequestsTab(await readTabValues(sheet, tabName));
+      if (typeof after === "string") throw new Error(after);
+      await writeCells(sheet, tabName, sendWritesFor(after, outcomes));
+    } catch (err) {
+      // Adding someone to the list twice does nothing in Marketo, so a later check is safe.
+      run.problems.push(sheetError(err, account.email, tabName));
+    }
+  }
 
   async function makePages(tab: RequestsTab, tabName: string, plan: ReturnType<typeof planRequests>): Promise<void> {
     if (!account) return;
