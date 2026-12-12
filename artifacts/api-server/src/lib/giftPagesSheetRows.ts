@@ -55,10 +55,15 @@ export interface PagesTabEdits {
   rows: Array<{ slug: string; cells: Map<string, string> }>;
 }
 
-/** Old tab rows whose slug isn't among `slugs` (added by hand, or pages since left off), laid out under `header` by column name. */
+/**
+ * Old tab rows typed in by hand, laid out under `header` by column name. A row
+ * LP Studio wrote has a Page ID; when that page is deleted (or now left off as
+ * a test), its row goes. Only rows with no Page ID, and not one of `slugs`, stay.
+ */
 export function keptPagesTabRows(edits: PagesTabEdits, slugs: Set<string>, header: string[]): string[][] {
   return edits.rows
     .filter((r) => !r.slug || !slugs.has(r.slug))
+    .filter((r) => !(r.cells.get("page id") ?? ""))
     .filter((r) => [...r.cells.values()].some(Boolean))
     .map((r) => header.map((h) => r.cells.get(keyOf(h)) ?? ""));
 }

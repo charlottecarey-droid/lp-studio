@@ -43,6 +43,11 @@ describe("readPagesTabEdits", () => {
     ["B", "sent", "", "", "gift-b", "", ""],
     ["Hand-added", "", "2026-12-01", "", "", "", "sent by FedEx"],
   ];
+  it("drops rows LP Studio wrote for pages since deleted (they have a Page ID)", () => {
+    const e = readPagesTabEdits([["Page", "Slug", "Page ID"], ["Deleted test page", "gift-gone", "123"], ["Typed by hand", "", ""]]);
+    const kept = keptPagesTabRows(e, new Set(["gift-a"]), [...GIFT_PAGES_HEADER]);
+    expect(kept.map((r) => r[GIFT_PAGES_HEADER.indexOf("Page")])).toEqual(["Typed by hand"]);
+  });
   it("keeps dates and the team's own columns typed on the tab, by slug", () => {
     const e = readPagesTabEdits(tab);
     expect(e.extraHeader).toEqual(["Tracking #", "Notes"]);
