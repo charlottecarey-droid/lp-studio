@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { DraftLinkPanel, GmailDraftButton, GmailSendButton, copyDraftBody, researchSummary, useDraftLink, useNoGoogleConnection, type DraftLink } from "@/components/sales/DraftEmailSend";
+import { DraftLinkPanel, GmailDraftButton, GmailSendButton, copyDraftBody, researchSummary, useDraftLink, waitForSavedBrief, useNoGoogleConnection, type DraftLink } from "@/components/sales/DraftEmailSend";
 import { buildMailtoUrl } from "@/lib/email-preview";
 import { AlertTriangle, Mail } from "lucide-react";
 import { X, Copy, Check, Loader2, Sparkles, Globe, ChevronDown, ChevronUp, ExternalLink, FileText } from "lucide-react";
@@ -62,6 +62,7 @@ export default function DraftEmailModal({ contact, accountId, accountName, onClo
     async function generate() {
       setLoading(true);
       setError("");
+      const startedAt = Date.now();
       try {
         const res = await fetch(`${API_BASE}/sales/draft-email`, {
           method: "POST",
@@ -82,6 +83,8 @@ export default function DraftEmailModal({ contact, accountId, accountName, onClo
           linkOrigin?: string;
           accountName?: string;
           titleUpdate?: string | null;
+          brief?: string | null;
+          briefPending?: boolean;
           researchUsed?: boolean;
           sources?: string[];
           hookSource?: string | null;
@@ -96,6 +99,17 @@ export default function DraftEmailModal({ contact, accountId, accountName, onClo
         setLinkOrigin(data.linkOrigin ?? "");
         setCleanAccountName(data.accountName ?? "");
         setTitleUpdate(data.titleUpdate ?? null);
+        // The brief is written alongside the email; if it wasn't done yet, pick up the saved copy.
+        if (data.brief) {
+          setBrief(data.brief);
+        } else if (data.briefPending) {
+          setBriefLoading(true);
+          void waitForSavedBrief(contact.id, startedAt, () => cancelled).then((text) => {
+            if (cancelled) return;
+            if (text) setBrief(text);
+            setBriefLoading(false);
+          });
+        }
         setDraftKey((k) => k + 1);
         setResearchUsed(!!data.researchUsed);
         setSources(data.sources ?? []);
@@ -353,7 +367,7 @@ export default function DraftEmailModal({ contact, accountId, accountName, onClo
                   }
                   <p className="text-[11px] text-muted-foreground italic flex-1 text-left">
                     {briefLoading
-                      ? `Generating contact brief for ${contact.firstName}…`
+                      ? `Writing contact brief for ${contact.firstName}…`
                       : brief
                         ? `Contact brief — ${contact.firstName} ${contact.lastName}`
                         : `Generate contact brief for ${contact.firstName}`}

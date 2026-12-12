@@ -248,7 +248,7 @@ Rules:
  * and the new contact-detail panel (no research, leans on account
  * briefing) can share the same prompt + LLM fallback chain.
  */
-async function generateContactBriefText(args: ContactBriefPromptArgs): Promise<string> {
+export async function generateContactBriefText(args: ContactBriefPromptArgs): Promise<string> {
   const ai = getAIClient();
   if (!ai) throw new Error("No AI client configured");
 
@@ -266,7 +266,7 @@ async function generateContactBriefText(args: ContactBriefPromptArgs): Promise<s
         Authorization: `Bearer ${ai.apiKey}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ model: "gpt-5", messages }),
+      body: JSON.stringify({ model: "gpt-5", ...briefEffort(), messages }),
     },
     45000
   );
@@ -313,7 +313,7 @@ async function generateContactBriefText(args: ContactBriefPromptArgs): Promise<s
  * UPSERT on the unique index so the contact-detail page always sees the
  * freshest version without an unbounded history table.
  */
-async function persistContactBrief(tenantId: number, contactId: number, briefText: string) {
+export async function persistContactBrief(tenantId: number, contactId: number, briefText: string) {
   const [row] = await db.insert(salesContactBriefingsTable)
     .values({ tenantId, contactId, briefText, status: "complete" })
     .onConflictDoUpdate({
@@ -326,6 +326,12 @@ async function persistContactBrief(tenantId: number, contactId: number, briefTex
     })
     .returning();
   return row;
+}
+
+/** Same optional speed switch as the email writer (see writerEffort in draft-email.ts); unset = today's behaviour. */
+function briefEffort(): { reasoning_effort?: string } {
+  const v = (process.env.DRAFT_EMAIL_REASONING_EFFORT ?? "").trim().toLowerCase();
+  return ["minimal", "low", "medium", "high"].includes(v) ? { reasoning_effort: v } : {};
 }
 
 async function loadContactAndAccount(tenantId: number, contactId: number) {

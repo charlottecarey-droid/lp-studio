@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { SalesLayout } from "@/components/layout/sales-layout";
 import { SearchableDropdown, type DropdownItem } from "@/components/ui/searchable-dropdown";
 import { useEmailDraft } from "@/hooks/use-email-draft";
-import { DraftLinkPanel, GmailDraftButton, GmailSendButton, researchSummary, useNoGoogleConnection } from "@/components/sales/DraftEmailSend";
+import { DraftLinkPanel, GmailDraftButton, GmailSendButton, researchAge, researchSummary, useNoGoogleConnection } from "@/components/sales/DraftEmailSend";
 
 function formatSourceLabel(url: string): string {
   try { return new URL(url).hostname.replace(/^www\./, ""); }
@@ -194,6 +194,20 @@ export default function SalesDraftEmail() {
                           {researchSummary({ researchUsed: d.researchUsed, sourceCount: d.sources.length, hookSource: d.hookSource, personalization: d.personalization })}
                         </p>
                         {d.emailTheme && <p className="text-[11px] text-muted-foreground italic">Thread: {d.emailTheme}</p>}
+                        {d.researchCachedAt && (
+                          <p className="text-[11px] text-muted-foreground">
+                            Using research from {researchAge(d.researchCachedAt)} ·{" "}
+                            <span
+                              role="button"
+                              tabIndex={0}
+                              onClick={(e) => { e.stopPropagation(); void d.generateEmail(true); }}
+                              onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); void d.generateEmail(true); } }}
+                              className="underline hover:text-foreground"
+                            >
+                              Refresh research
+                            </span>
+                          </p>
+                        )}
                       </div>
                       {d.sources.length > 0 && (
                         d.sourcesOpen ? <ChevronUp className="w-3.5 h-3.5 text-muted-foreground shrink-0" /> : <ChevronDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
@@ -244,7 +258,7 @@ export default function SalesDraftEmail() {
                     )}
                     <p className="text-[11px] text-muted-foreground italic flex-1 text-left">
                       {d.briefLoading
-                        ? `Generating contact brief for ${d.selectedContact?.firstName}…`
+                        ? `Writing contact brief for ${d.selectedContact?.firstName}…`
                         : d.brief
                           ? `Contact brief — ${d.selectedContact?.firstName} ${d.selectedContact?.lastName}`
                           : `Generate contact brief for ${d.selectedContact?.firstName}`}
@@ -313,7 +327,7 @@ export default function SalesDraftEmail() {
 
                 {/* Action buttons */}
                 <div className="flex flex-wrap gap-3 pt-4 border-t border-border/50">
-                  <Button onClick={d.generateEmail} variant="outline" className="gap-2" disabled={d.generating}>
+                  <Button onClick={() => void d.generateEmail()} variant="outline" className="gap-2" disabled={d.generating}>
                     <RefreshCw className={`w-4 h-4 ${d.generating ? "animate-spin" : ""}`} />
                     {d.generating ? "Regenerating…" : "Regenerate"}
                   </Button>

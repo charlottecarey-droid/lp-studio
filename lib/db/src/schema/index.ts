@@ -30,6 +30,7 @@ export * from "./salesEmails";
 export * from "./salesSignals";
 export * from "./salesBriefings";
 export * from "./salesContactBriefings";
+export * from "./salesResearchCache";
 export * from "./salesInbound";
 export * from "./salesLayoutDefaults";
 export * from "./salesOnePagerTemplates";

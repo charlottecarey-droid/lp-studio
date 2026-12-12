@@ -240,3 +240,25 @@ describe("draft email post-processing", () => {
     expect(prompt).toMatch(/\n\[MICROSITE_URL\]\n/);
   });
 });
+
+describe("draft email — digested research", () => {
+  it("hands the writer only code-cleared facts in place of raw research prose", () => {
+    const prompt = buildPrompt(makeBrandCtx(), {
+      research: { person: "RAW PERSON PROSE", company: "RAW COMPANY PROSE", linkedin: "", site: "" },
+      qualified: {
+        news: [{ fact: "Spoke at the DSO Summit", date: "2026-05-01", about: "person", kind: "event", source: "https://x.com/a", relevance: 3 }],
+        context: [{ fact: "Runs 12 locations in Texas", date: null, about: "company", kind: "context", source: null, relevance: 2 }],
+        dropped: 2,
+      },
+    });
+    expect(prompt).toContain("[2026-05-01] (person, directly relevant to their role) Spoke at the DSO Summit");
+    expect(prompt).toContain("Runs 12 locations in Texas");
+    expect(prompt).toContain("USE YOUR JUDGMENT");
+    expect(prompt).not.toContain("RAW PERSON PROSE");
+    expect(prompt).not.toContain("RAW COMPANY PROSE");
+  });
+  it("falls back to the raw research when the digest is unavailable", () => {
+    const prompt = buildPrompt(makeBrandCtx(), { research: { person: "RAW PERSON PROSE", company: "", linkedin: "", site: "" }, qualified: null });
+    expect(prompt).toContain("RAW PERSON PROSE");
+  });
+});

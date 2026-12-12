@@ -8,6 +8,11 @@ import { getSalesBrandContext, type SalesBrandContext } from "../../lib/salesBra
 import { getAIClient, fetchWithTimeout, type BriefingData } from "../../lib/ai-utils";
 import { getTenantOutboundOrigin } from "../../lib/tenantHosts";
 import { cleanAccountDisplayName } from "@workspace/lead-utils";
+import {
+  ACCOUNT_SITE_TTL_MS, CONTACT_RESEARCH_TTL_MS, digestResearch, formatQualifiedFacts, qualifyFacts,
+  readResearchCache, writeResearchCache, type QualifiedFacts, type ResearchFact,
+} from "../../lib/sales/draftResearch";
+import { generateContactBriefText, persistContactBrief } from "./person-brief";
 import { detectAdvisoryFacts, trackFactEvent, type FactWarning } from "../../lib/factFlags";
 
 /** Best-effort wrapper: log + return a default if the promise rejects. */
@@ -34,6 +39,17 @@ export function spaceOutEmailSections(text: string): string {
     .map((l) => l.trimEnd())
     .filter((l) => l.trim().length > 0)
     .join("\n\n");
+}
+
+/**
+ * Optional reasoning effort for the gpt-5 calls behind Draft Email (the email
+ * and the brief). Unset = the model's default, i.e. exactly today's behaviour.
+ * Set DRAFT_EMAIL_REASONING_EFFORT=low (or minimal/medium/high) to trade
+ * deliberation for speed once output quality has been compared.
+ */
+export function writerEffort(): { reasoning_effort?: string } {
+  const v = (process.env.DRAFT_EMAIL_REASONING_EFFORT ?? "").trim().toLowerCase();
+  return ["minimal", "low", "medium", "high"].includes(v) ? { reasoning_effort: v } : {};
 }
 
 const META_KEYS = ["HOOK_SOURCE", "THEME", "PERSONALIZATION", "TITLE_UPDATE"] as const;
@@ -232,6 +248,12 @@ export interface DraftEmailPromptArgs {
   research: DraftEmailResearch;
   /** Whether a published microsite hotlink exists for this contact. */
   hasMicrosite: boolean;
+  /**
+   * Research already digested into dated facts and date-checked in code
+   * (lib/sales/draftResearch). When present it replaces the raw research
+   * prose; null/absent = the digest was unavailable, use the raw research.
+   */
+  qualified?: QualifiedFacts | null;
   /** Injected for deterministic dates in tests; defaults to now. */
   now?: Date;
 }
@@ -290,7 +312,7 @@ Never put punctuation or words on the same line as [MICROSITE_URL]. Do NOT inven
   const noLinkedIn = !linkedinResearch || linkedinResearch.includes("No LinkedIn") || linkedinResearch.includes("no public");
   const researchIsWeak = noPersonInfo && noCompanyNews && noLinkedIn;
 
-  const researchBlock = [
+  const researchBlock = args.qualified ? formatQualifiedFacts(args.qualified) : [
     researchIsWeak
       ? `⚠️ RESEARCH WAS THIN — web searches returned very little about ${fullName} or ${accountName}. Rely on the ACCOUNT INTELLIGENCE briefing below and default to a role-specific pain point hook. Do NOT invent facts or cite unverified sources.`
       : "",
@@ -441,7 +463,7 @@ Durable facts about ${firstName || "this person"} and ${accountName} have no exp
 - the company's real footprint: number of locations, regions/provinces/states, ownership model, growth strategy
 - priorities they or the company have stated publicly
 State these plainly as things you know — never as "I saw you recently…" unless it is genuinely recent news.
-If the research or briefing contains ANY such detail, the email MUST use at least one. A generic email that could be sent unchanged to anyone with the same job title is a failure.
+When the research or briefing has a detail like this that fits your theme, use one — it is what makes the email theirs rather than one that could go to anyone with the same job title. Don't force a detail that doesn't fit the theme.
 
 ⚠️ LOCATION MILESTONE RULE:
 Our database shows ${accountName} currently has ${numLocations ?? "an unknown number of"} locations.
@@ -767,6 +789,9 @@ router.post("/draft-email", requireAuth, async (req, res): Promise<void> => {
   }
 
   const { contactId, accountId } = req.body;
+  // refresh=true redoes the web research instead of reusing the saved copy.
+  const refresh = req.body?.refresh === true;
+  const t0 = Date.now();
 
   const ai = getAIClient();
   if (!ai) {
@@ -795,11 +820,14 @@ router.post("/draft-email", requireAuth, async (req, res): Promise<void> => {
     let contactTier = "";
 
     let verifiedContactId: number | null = null;
+    let contactRow: typeof salesContactsTable.$inferSelect | null = null;
+    let accountRow: typeof salesAccountsTable.$inferSelect | null = null;
     if (contactId) {
       const [c] = await db.select().from(salesContactsTable)
         .where(and(eq(salesContactsTable.id, Number(contactId)), eq(salesContactsTable.tenantId, tenantId)));
       if (c) {
         verifiedContactId = c.id;
+        contactRow = c;
         firstName    = c.firstName ?? "";
         lastName     = c.lastName ?? "";
         title        = c.title ?? "";
@@ -834,6 +862,7 @@ router.post("/draft-email", requireAuth, async (req, res): Promise<void> => {
       const [a] = await db.select().from(salesAccountsTable)
         .where(and(eq(salesAccountsTable.id, Number(accountId)), eq(salesAccountsTable.tenantId, tenantId)));
       if (a) {
+        accountRow = a;
         // Prospect-facing name: strip CRM decoration ("- Strat HQ", "Inc.") even
         // from a stored displayName, so it never lands in the email.
         accountName       = cleanAccountDisplayName(a.displayName || a.name);
@@ -923,9 +952,32 @@ router.post("/draft-email", requireAuth, async (req, res): Promise<void> => {
       numLocations, privateEquityFirm, linkedinUrl, domain,
     });
 
+    // Saved research: the person/company searches are reused for about a week and the
+    // website read for about a month, so Regenerate (and a second draft for the same
+    // person) skips straight to writing. The key ties a saved copy to who it was about.
+    interface ContactResearch { key: string; person: string; company: string; linkedin: string; citations: string[]; facts: ResearchFact[] | null; currentTitle: string }
+    interface SiteResearch { key: string; site: string; citations: string[]; source: "firecrawl" | "perplexity" }
+    const contactKey = [fullName, title, accountName, linkedinUrl].join("|").toLowerCase();
+    const siteKey = domain.toLowerCase();
+    const [cachedContact, cachedSite] = await Promise.all([
+      !refresh && verifiedContactId !== null
+        ? readResearchCache<ContactResearch>(tenantId, "contact", verifiedContactId, contactKey, CONTACT_RESEARCH_TTL_MS)
+        : null,
+      !refresh && accountRow && domain
+        ? readResearchCache<SiteResearch>(tenantId, "account", accountRow.id, siteKey, ACCOUNT_SITE_TTL_MS)
+        : null,
+    ]);
+    let siteSource: "firecrawl" | "perplexity" | null = null;
+    let siteCitations: string[] = [];
+
     const researchTasks: Promise<void>[] = [];
 
-    if (PERPLEXITY_KEY && accountName) {
+    if (cachedContact) {
+      personResearch = cachedContact.payload.person ?? "";
+      companyResearch = cachedContact.payload.company ?? "";
+      linkedinResearch = cachedContact.payload.linkedin ?? "";
+      allCitations.push(...(cachedContact.payload.citations ?? []));
+    } else if (PERPLEXITY_KEY && accountName) {
       researchTasks.push(
         bestEffort("perplexity person", perplexitySearch(PERPLEXITY_KEY, personQuery, "person"), { content: "", citations: [] as string[] })
           .then(r => { personResearch = r.content; allCitations.push(...r.citations); }),
@@ -936,20 +988,52 @@ router.post("/draft-email", requireAuth, async (req, res): Promise<void> => {
       );
     }
 
-    if (FIRECRAWL_KEY && domain) {
+    if (cachedSite) {
+      siteResearch = cachedSite.payload.site ?? "";
+      siteSource = siteResearch ? cachedSite.payload.source : null;
+      siteCitations = cachedSite.payload.citations ?? [];
+    } else if (FIRECRAWL_KEY && domain) {
       researchTasks.push(
         bestEffort("firecrawl scrape", firecrawlScrape(FIRECRAWL_KEY, domain), "")
-          .then(r => { siteResearch = r; }),
+          .then(r => { siteResearch = r; siteSource = r ? "firecrawl" : null; }),
       );
     } else if (PERPLEXITY_KEY && domain && accountName) {
       // Fallback: use Perplexity for site if no Firecrawl key
       researchTasks.push(
         bestEffort("perplexity site", perplexitySearch(PERPLEXITY_KEY, siteQuery, "site", [domain]), { content: "", citations: [] as string[] })
-          .then(r => { siteResearch = r.content; allCitations.push(...r.citations); }),
+          .then(r => { siteResearch = r.content; siteSource = r.content ? "perplexity" : null; siteCitations = r.citations; }),
       );
     }
 
     await Promise.all(researchTasks);
+    allCitations.push(...siteCitations);
+    const tResearch = Date.now();
+
+    // Digest: raw research → dated facts; code (not the writer) then decides what is recent.
+    // Saved with the research. A failed digest is null → the writer gets the raw research as before.
+    const now = new Date();
+    let digestFacts: ResearchFact[] | null = cachedContact?.payload.facts ?? null;
+    let researchedTitle = cachedContact?.payload.currentTitle ?? "";
+    if (!digestFacts) {
+      const digest = await digestResearch({ fullName, title, accountName, person: personResearch, linkedin: linkedinResearch, company: companyResearch, site: siteResearch, today: now });
+      digestFacts = digest?.facts ?? null;
+      researchedTitle = digest?.currentTitle ?? "";
+    }
+    const qualified = digestFacts ? qualifyFacts(digestFacts, now) : null;
+    const tDigest = Date.now();
+
+    // Save what was gathered live. Not awaited: the draft shouldn't wait on it.
+    // An all-empty result isn't saved, so a transient search outage isn't remembered for a week.
+    if (!cachedContact && verifiedContactId !== null && (personResearch || companyResearch || linkedinResearch)) {
+      void writeResearchCache(tenantId, "contact", verifiedContactId, {
+        key: contactKey, person: personResearch, company: companyResearch, linkedin: linkedinResearch,
+        citations: allCitations.filter(u => !siteCitations.includes(u)), facts: digestFacts, currentTitle: researchedTitle,
+      });
+    }
+    if (!cachedSite && accountRow && siteResearch && siteSource) {
+      void writeResearchCache(tenantId, "account", accountRow.id, { key: siteKey, site: siteResearch, citations: siteCitations, source: siteSource });
+    }
+    const researchCachedAt = cachedContact?.fetchedAt ?? null;
 
     const noPersonInfo = !personResearch || personResearch.includes("No person-level information found");
     const noCompanyNews = !companyResearch || companyResearch.includes("No recent company news found");
@@ -987,7 +1071,22 @@ router.post("/draft-email", requireAuth, async (req, res): Promise<void> => {
         site: siteResearch,
       },
       hasMicrosite,
+      qualified,
+      now,
     });
+
+    // The contact brief is written alongside the email from the same research, and saved to
+    // the contact, so the rep never has to ask for it separately. It never slows the email
+    // down: if it isn't finished when the email is, the reply says so (briefPending) and the
+    // composer picks the saved brief up from GET /contacts/:id/brief a moment later.
+    const researchText = { person: personResearch, linkedin: linkedinResearch, company: companyResearch, site: siteResearch };
+    const briefPromise: Promise<string | null> = contactRow && accountRow
+      ? bestEffort("draft-email contact brief", (async () => {
+          const text = await generateContactBriefText({ contact: contactRow!, account: accountRow!, briefing, researchText, brandCtx });
+          await persistContactBrief(tenantId, contactRow!.id, text).catch((err) => console.error("persistContactBrief failed (non-fatal):", err));
+          return text as string | null;
+        })(), null)
+      : Promise.resolve(null);
 
     // ─── 9. Call AI ───────────────────────────────────────────────
     const response = await fetchWithTimeout(
@@ -1000,6 +1099,7 @@ router.post("/draft-email", requireAuth, async (req, res): Promise<void> => {
         },
         body: JSON.stringify({
           model: "gpt-5",
+          ...writerEffort(),
           messages: [
             { role: "system", content: systemMsg },
             { role: "user", content: prompt },
@@ -1109,7 +1209,7 @@ router.post("/draft-email", requireAuth, async (req, res): Promise<void> => {
     if (hookSource && hookSource.startsWith("http") && !sources.includes(hookSource)) {
       sources.push(hookSource);
     }
-    if (FIRECRAWL_KEY && domain && siteResearch) {
+    if (siteSource === "firecrawl" && domain && siteResearch) {
       const siteUrl = domain.startsWith("http") ? domain : `https://${domain}`;
       if (!sources.includes(siteUrl)) sources.push(siteUrl);
     }
@@ -1129,9 +1229,27 @@ router.post("/draft-email", requireAuth, async (req, res): Promise<void> => {
       trackFactEvent("fact_flag_advisory_detected", { tenantId, source: "draft-email", count: factWarnings.length });
     }
 
+    const tWrite = Date.now();
+    // Include the brief only if it is already done; never wait on it.
+    const PENDING = Symbol("pending");
+    const briefNow = await Promise.race([briefPromise, new Promise<typeof PENDING>((r) => setTimeout(() => r(PENDING), 50))]);
+    const brief = briefNow === PENDING ? null : briefNow;
+    const briefPending = briefNow === PENDING;
+    const timings = { researchMs: tResearch - t0, digestMs: tDigest - tResearch, writeMs: tWrite - tDigest, totalMs: Date.now() - t0 };
+    console.info(`[draft-email] timings ${JSON.stringify(timings)} cachedResearch=${!!cachedContact} cachedSite=${!!cachedSite} digest=${qualified ? `${qualified.news.length}news/${qualified.context.length}ctx/${qualified.dropped}dropped` : "unavailable"} brief=${brief ? "inline" : briefPending ? "pending" : "none"}`);
+    // The digest reads the current title straight from the research; prefer it over the writer's guess.
+    const titleUpdate = (researchedTitle || meta.titleUpdate || "").trim();
+
     res.json({
       subject,
       body,
+      brief,
+      briefPending,
+      // When the research behind this draft was gathered, if it was reused (null = gathered just now).
+      researchCachedAt: researchCachedAt ? researchCachedAt.toISOString() : null,
+      // Facts cleared for use, for the composer's research summary (null = digest unavailable).
+      researchFacts: qualified ? { news: qualified.news.length, context: qualified.context.length, dropped: qualified.dropped } : null,
+      timings,
       factWarnings,
       hasMicrosite,
       micrositeUrl,
@@ -1146,17 +1264,12 @@ router.post("/draft-email", requireAuth, async (req, res): Promise<void> => {
       // What the email actually used about this person/company (null = generic).
       personalization: meta.personalization || null,
       // Research-found current title when it differs from the CRM title.
-      titleUpdate: meta.titleUpdate && meta.titleUpdate.toLowerCase() !== title.trim().toLowerCase() ? meta.titleUpdate : null,
+      titleUpdate: titleUpdate && titleUpdate.toLowerCase() !== title.trim().toLowerCase() ? titleUpdate : null,
       researchUsed:   !noPersonInfo || !noCompanyNews || !!linkedinResearch,
       siteResearched: !!siteResearch,
-      siteSource:     siteResearch ? (FIRECRAWL_KEY && domain ? "firecrawl" : "perplexity") : null,
+      siteSource:     siteResearch ? siteSource : null,
       sources,
-      researchText: {
-        person:   personResearch   || "",
-        linkedin: linkedinResearch || "",
-        company:  companyResearch  || "",
-        site:     siteResearch     || "",
-      },
+      researchText,
     });
   } catch (err) {
     console.error("POST /sales/draft-email error:", err);

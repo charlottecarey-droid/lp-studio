@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { copyDraftBody, useDraftLink, type DraftLink } from "@/components/sales/DraftEmailSend";
+import { copyDraftBody, useDraftLink, waitForSavedBrief, type DraftLink } from "@/components/sales/DraftEmailSend";
 import { buildMailtoUrl } from "@/lib/email-preview";
 
 const API_BASE = "/api";
@@ -47,6 +47,9 @@ interface EmailDraftResult {
   titleUpdate?: string | null;
   researchText?: ResearchText;
   factWarnings?: FactWarning[];
+  brief?: string | null;
+  briefPending?: boolean;
+  researchCachedAt?: string | null;
 }
 
 export function useEmailDraft(urlContactId: number | null) {
@@ -83,6 +86,7 @@ export function useEmailDraft(urlContactId: number | null) {
   const [researchText, setResearchText] = useState<ResearchText | null>(null);
   const [factWarnings, setFactWarnings] = useState<FactWarning[]>([]);
   const [error, setError] = useState("");
+  const [researchCachedAt, setResearchCachedAt] = useState<string | null>(null);
 
   // ── Copy ───────────────────────────────────────────────────
   const [copiedSubject, setCopiedSubject] = useState(false);
@@ -172,8 +176,11 @@ export function useEmailDraft(urlContactId: number | null) {
   // ── Generate email ─────────────────────────────────────────
   const cancelRef = useRef(false);
 
-  const generateEmail = useCallback(async () => {
+  // refresh=true redoes the web research instead of reusing the saved copy.
+  const generateEmail = useCallback(async (refresh = false) => {
     if (!selectedContactId || !selectedAccountId) return;
+    const startedAt = Date.now();
+    const contactId = selectedContactId;
 
     cancelRef.current = false;
     setGenerating(true);
@@ -188,13 +195,13 @@ export function useEmailDraft(urlContactId: number | null) {
     setResearchText(null);
     setFactWarnings([]);
     setBrief("");
-    setBriefOpen(false);
+    setBriefLoading(false);
 
     try {
       const res = await fetch(`${API_BASE}/sales/draft-email`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contactId: selectedContactId, accountId: selectedAccountId }),
+        body: JSON.stringify({ contactId: selectedContactId, accountId: selectedAccountId, refresh }),
       });
 
       if (cancelRef.current) return;
@@ -223,6 +230,18 @@ export function useEmailDraft(urlContactId: number | null) {
       setTitleUpdate(data.titleUpdate ?? null);
       setResearchText(data.researchText ?? null);
       setFactWarnings(Array.isArray(data.factWarnings) ? data.factWarnings : []);
+      setResearchCachedAt(data.researchCachedAt ?? null);
+      // The brief is written alongside the email; if it wasn't done yet, pick up the saved copy.
+      if (data.brief) {
+        setBrief(data.brief);
+      } else if (data.briefPending) {
+        setBriefLoading(true);
+        void waitForSavedBrief(contactId, startedAt, () => cancelRef.current).then((text) => {
+          if (cancelRef.current) return;
+          if (text) setBrief(text);
+          setBriefLoading(false);
+        });
+      }
     } catch (err) {
       if (!cancelRef.current) {
         setError(err instanceof Error ? err.message : "Error generating email");
@@ -235,7 +254,7 @@ export function useEmailDraft(urlContactId: number | null) {
   // Auto-generate when contact is selected
   useEffect(() => {
     if (!selectedContactId || !selectedAccountId) return;
-    generateEmail();
+    void generateEmail();
     return () => { cancelRef.current = true; };
   }, [selectedContactId, selectedAccountId, generateEmail]);
 
@@ -354,7 +373,7 @@ export function useEmailDraft(urlContactId: number | null) {
     generating, subject, body, hasMicrosite, micrositeUrl, researchUsed,
     sources, sourcesOpen, setSourcesOpen,
     hookSource, emailTheme, personalization, titleUpdate, researchText, error,
-    factWarnings,
+    factWarnings, researchCachedAt,
     generateEmail,
     textareaRef,
 

@@ -33,6 +33,33 @@ export function researchSummary(r: {
   return "No research found — written from a role-based pain point";
 }
 
+/** "today", "yesterday", "3 days ago" for when saved research was gathered. */
+export function researchAge(iso: string | null, now = Date.now()): string {
+  if (!iso) return "";
+  const days = Math.floor((now - new Date(iso).getTime()) / 86_400_000);
+  return days <= 0 ? "earlier today" : days === 1 ? "yesterday" : `${days} days ago`;
+}
+
+/**
+ * The contact brief is written on the server alongside the email. When it
+ * wasn't finished in time for the draft reply, wait for the saved copy:
+ * resolves with the brief text, or "" if it never shows up (the caller then
+ * offers the manual Generate button).
+ */
+export async function waitForSavedBrief(contactId: number, since: number, isCancelled: () => boolean): Promise<string> {
+  for (let i = 0; i < 24 && !isCancelled(); i++) {
+    await new Promise((r) => setTimeout(r, 2500));
+    if (isCancelled()) return "";
+    try {
+      const r = await fetch(`/api/sales/contacts/${contactId}/brief`);
+      const row = r.ok ? ((await r.json()) as { briefText?: string; updatedAt?: string } | null) : null;
+      // 5s of slack for clock differences between the browser and the server.
+      if (row?.briefText && row.updatedAt && new Date(row.updatedAt).getTime() >= since - 5000) return row.briefText;
+    } catch { /* keep waiting */ }
+  }
+  return "";
+}
+
 // ─── Page link ───────────────────────────────────────────────
 
 export interface DraftLink { url: string; pageId: number; hotlinkId: number }
