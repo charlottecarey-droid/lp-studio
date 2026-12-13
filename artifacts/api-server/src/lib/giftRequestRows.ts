@@ -167,6 +167,29 @@ export interface PlanContext {
   repLeft: (repEmail: string) => number;
   /** The longest personal note a page takes. */
   maxNote: number;
+  /** Ready-made notes by their short name (see parseNoteOptions). A cell holding a name gets the note. */
+  notes?: Map<string, string>;
+}
+
+const noteKey = (s: string): string => s.trim().replace(/\s+/g, " ").toLowerCase();
+
+/**
+ * The "Note options" tab: column A is the note, column B its short name
+ * ("Good for"). Row 1 is headings. A name that appears twice keeps its first note.
+ */
+export function parseNoteOptions(values: string[][]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const row of values.slice(1)) {
+    const note = String(row[0] ?? "").trim();
+    const name = noteKey(String(row[1] ?? ""));
+    if (note && name && !out.has(name)) out.set(name, note);
+  }
+  return out;
+}
+
+/** What goes on the page: the ready-made note when the cell holds one's name, otherwise the rep's own words. */
+export function resolveNote(cell: string, notes?: Map<string, string>): string {
+  return notes?.get(noteKey(cell)) ?? cell;
 }
 
 export interface CreateRequest {
@@ -221,7 +244,7 @@ export function planRequests(rows: RequestRow[], ctx: PlanContext): RequestPlan 
       first_name: r.first_name.slice(0, 80), last_name: r.last_name.slice(0, 80), company: r.company.slice(0, 160),
       email: r.email, rep_email: r.rep_email, sent_via: "email", request_source: "sheet",
     };
-    if (r.personal_note) variables.personal_note = r.personal_note.slice(0, ctx.maxNote);
+    if (r.personal_note) variables.personal_note = resolveNote(r.personal_note, ctx.notes).slice(0, ctx.maxNote);
     const acct = sf15(r.sf_account_id);
     if (acct) variables.sf_account_id = acct;
     plan.create.push({ fingerprint: r.fingerprint, email: r.email, tier, audience: audienceOf(r.audience, r.email_template), variables, sfContactId: sf15(r.sf_contact_id) });

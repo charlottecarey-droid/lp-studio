@@ -28,7 +28,7 @@ import { parseTemplatesTab, type EmailTemplate } from "./giftRequestEmail";
 import { checkGiftLink, sendGiftRequestEmail, sheetEmailsInLastDay } from "./giftRequestSend";
 import { marketoService } from "./marketo-service";
 import { syncLinksToMarketoStaticList } from "./notifications";
-import { makeLimiter, marketoLeads, marketoOutcomes, parseRequestsTab, planRequests, planSends, sendWritesFor, writesFor, REQUEST_TIERS, type CellNote, type CreateRequest, type RequestAudience, type RequestTier, type RequestsTab } from "./giftRequestRows";
+import { parseNoteOptions, makeLimiter, marketoLeads, marketoOutcomes, parseRequestsTab, planRequests, planSends, sendWritesFor, writesFor, REQUEST_TIERS, type CellNote, type CreateRequest, type RequestAudience, type RequestTier, type RequestsTab } from "./giftRequestRows";
 
 export const GIFT_REQUESTS_PROVIDER = "gift_requests";
 /**
@@ -40,6 +40,8 @@ export const DEFAULT_REQUEST_TABS = ["Pick existing contacts", "Add new recipien
 /** The tab names to show people. */
 export const SHOWN_REQUEST_TABS = DEFAULT_REQUEST_TABS.slice(0, 2);
 export const EMAIL_TEMPLATES_TAB = "Email templates";
+/** Ready-made personal notes: the note in column A, its short name in column B. Optional. */
+export const NOTE_OPTIONS_TAB = "Note options";
 const MAX_NOTE = 600;
 const ADVISORY_LOCK_CLASSID = 20261212;
 /** A second lock, held only while settings are read, merged and written back. */
@@ -285,6 +287,11 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
     run.sent = 0; run.notSent = 0;
   }
 
+  // A Personal note cell may hold a ready-made note's short name; without the tab, notes are used as written.
+  let notes = new Map<string, string>();
+  try { notes = parseNoteOptions(await readTabValues(sheet, NOTE_OPTIONS_TAB)); }
+  catch (err) { if (!isMissingTab(err)) run.problems.push(sheetError(err, account.email, NOTE_OPTIONS_TAB)); }
+
   let tabsRead = 0;
   for (const tabName of cfg.tabs) {
     let tab: RequestsTab | string;
@@ -297,7 +304,7 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
     }
     tabsRead++;
     if (typeof tab === "string") { run.problems.push(`"${tabName}" tab: ${tab}.`); continue; }
-    const plan = planRequests(tab.rows, { existing, isRep: (e) => reps.has(e), tiersReady, defaultTier: cfg.defaultTier, limit: pageLimits.limit, dayLeft: pageLimits.dayLeft, repLeft: pageLimits.repLeft, maxNote: MAX_NOTE });
+    const plan = planRequests(tab.rows, { existing, isRep: (e) => reps.has(e), tiersReady, defaultTier: cfg.defaultTier, limit: pageLimits.limit, dayLeft: pageLimits.dayLeft, repLeft: pageLimits.repLeft, maxNote: MAX_NOTE, notes });
     for (const c of plan.create) pageLimits.use(c.variables.rep_email);
     run.waiting += plan.waiting;
     if (plan.create.length || plan.notes.length) await makePages(tab, tabName, plan);

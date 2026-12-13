@@ -325,5 +325,22 @@ describe("campaigns", () => {
     expect(run).toMatchObject({ created: 1, linked: 0 });
     expect(cellOf(PICK, 1, "LP Studio status")).toBe("Page created");
   });
-});
 
+  it("puts the full note on the page when the Personal note cell holds a ready-made note's name", async () => {
+    const named = person("Jo", "jo@acme.com", { create: "Yes" }); named[COL["Personal note"]] = "Customer who hosted you";
+    const own = person("Bo", "bo@acme.com", { create: "Yes" }); own[COL["Personal note"]] = "Great seeing you in Austin";
+    h.state.tabs[PICK] = [HEADER, named, own];
+    h.state.tabs["Note options"] = [["Note", "Good for"], ["Thank you so much for hosting us!", "Customer who hosted you"]];
+    await runGiftRequests(1);
+    expect(h.state.created.map((v) => v.personal_note)).toEqual(["Thank you so much for hosting us!", "Great seeing you in Austin"]);
+    // The rep's cell is theirs: the name stays in the sheet.
+    expect(cellOf(PICK, 1, "Personal note")).toBe("Customer who hosted you");
+  });
+  it("uses the cell as written when the sheet has no Note options tab", async () => {
+    const named = person("Jo", "jo@acme.com", { create: "Yes" }); named[COL["Personal note"]] = "Customer who hosted you";
+    h.state.tabs[PICK] = [HEADER, named];
+    const run = await runGiftRequests(1);
+    expect(h.state.created[0].personal_note).toBe("Customer who hosted you");
+    expect(run?.problems).toEqual([]);
+  });
+});

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isEmail, makeLimiter, marketoLeads, marketoOutcomes, QUEUED_REP, QUEUED_WORKSPACE, audienceOf, parseRequestsTab, planRequests, planSends, sendWritesFor, sf15, tierOf, writesFor, OWNED_COLUMNS, STATUS_CREATED, STATUS_EXISTING, type PlanContext, type RequestsTab } from "./giftRequestRows";
+import { parseNoteOptions, resolveNote, isEmail, makeLimiter, marketoLeads, marketoOutcomes, QUEUED_REP, QUEUED_WORKSPACE, audienceOf, parseRequestsTab, planRequests, planSends, sendWritesFor, sf15, tierOf, writesFor, OWNED_COLUMNS, STATUS_CREATED, STATUS_EXISTING, type PlanContext, type RequestsTab } from "./giftRequestRows";
 
 const HEADER = ["Send?", "First name", "Company", "Email", "Rep email", "SF account ID", "SF contact ID", "Last name", "Title", "Gift tier", "Email template (pick one or write your own)", "Personal note"];
 const row = (send: string, first: string, company: string, email: string, rep = "rep@dandy.test", extra: Partial<Record<"tier" | "template" | "note" | "acct" | "contact", string>> = {}) =>
@@ -272,5 +272,18 @@ describe("pushing to Marketo", () => {
     const done = marketoOutcomes(sends(), { listed: ["jo@acme.com"], rejected: {}, reasons: ["List not found"] }, "2026-12-12");
     const after = parseRequestsTab([H2, [...r("Jo", "jo@acme.com", "https://x.test/p/aaaaaa").slice(0, -1), done.outcomes.get("https://x.test/p/aaaaaa")!], [...r("Bo", "bo@acme.com", "https://x.test/p/bbbbbb").slice(0, -1), done.outcomes.get("https://x.test/p/bbbbbb")!]]) as RequestsTab;
     expect(planSends(after.rows, 300).send.map((x) => x.email)).toEqual(["bo@acme.com"]);
+  });
+});
+
+describe("ready-made notes picked by name", () => {
+  const notes = parseNoteOptions([["Note", "Good for"], ["Thank you so much for hosting us!", "Customer who hosted you"], ["Happy holidays!", " Cold  prospect "], ["Second one loses", "cold prospect"], ["", "No note"], ["No name", ""]]);
+  it("reads the note from column A and its name from column B, skipping the heading and half-filled rows", () => {
+    expect([...notes]).toEqual([["customer who hosted you", "Thank you so much for hosting us!"], ["cold prospect", "Happy holidays!"]]);
+  });
+  it("swaps a name for its note whatever the capitals or spacing, and leaves anything else as written", () => {
+    expect(resolveNote("customer who  hosted you ", notes)).toBe("Thank you so much for hosting us!");
+    expect(resolveNote("Thanks for lunch, Jo", notes)).toBe("Thanks for lunch, Jo");
+    expect(resolveNote("Thank you so much for hosting us!", notes)).toBe("Thank you so much for hosting us!");
+    expect(resolveNote("Cold prospect", undefined)).toBe("Cold prospect");
   });
 });
