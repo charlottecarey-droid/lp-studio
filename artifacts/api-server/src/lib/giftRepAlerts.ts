@@ -71,7 +71,7 @@ export function repAlertEmail(d: RepDigest, repFirstName: string): { subject: st
   const intro = d.items.length === 1
     ? `The gift you sent ${escapeHtml(who(d.items[0]))} has ${verb}.`
     : `${d.items.length} gifts you sent have ${verb}:`;
-  const nudge = d.kind === "delivered" ? "A good moment to check in." : "You'll hear again when it's delivered.";
+  const nudge = d.kind === "delivered" ? "A good moment to check in." : d.items.length === 1 ? "You'll hear again when it's delivered." : "You'll hear again as each one is delivered.";
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8" /></head>
 <body style="font-family:system-ui,-apple-system,sans-serif;margin:0;padding:24px;color:#1f2937;font-size:15px;line-height:1.5">
 <div style="max-width:560px;margin:0 auto">

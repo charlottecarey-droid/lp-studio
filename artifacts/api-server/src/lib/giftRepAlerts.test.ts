@@ -48,6 +48,7 @@ describe("the email", () => {
     expect(mail.subject).toBe("2 of your gifts have shipped");
     expect(mail.html).toContain("b@acme.com");
     expect(mail.html).toContain("Hi,");
+    expect(mail.html).toContain("as each one is delivered");
   });
   it("can't be broken by what someone typed on a gift form", () => {
     const mail = repAlertEmail({ repEmail: "rep@dandy.test", kind: "shipped", items: [item(1, "a@acme.com", { name: "<script>x</script>", company: "A & B" })] }, "Sam");
