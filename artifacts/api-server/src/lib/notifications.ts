@@ -1309,7 +1309,7 @@ async function getMarketoLeadFieldNames(config: MarketoConfig, token: string): P
  */
 export async function syncLinksToMarketoStaticList(
   config: MarketoConfig,
-  args: { rows: MarketoLinkLead[]; listId: string; linkFieldName: string },
+  args: { rows: MarketoLinkLead[]; listId: string; linkFieldName: string; /** Add to the list without writing a link (tracking lists). */ allowNoLink?: boolean },
 ): Promise<MarketoStaticListResult> {
   // Test mode (mirrors ASANA_FAKE_MODE): when MARKETO_FAKE_MODE === "1" the real
   // Marketo REST calls (token, field describe, createOrUpdate, list-add) are
@@ -1327,7 +1327,7 @@ export async function syncLinksToMarketoStaticList(
 
   const token = await getMarketoToken(config);
   const linkField = args.linkFieldName.trim();
-  if (!linkField) throw new Error("A Marketo field for the personalized link is required.");
+  if (!linkField && !args.allowNoLink) throw new Error("A Marketo field for the personalized link is required.");
 
   // Validate the link field exists before sending anything (fail-closed).
   // If the describe call returns NO fields we cannot validate the mapping, so
@@ -1341,7 +1341,7 @@ export async function syncLinksToMarketoStaticList(
       "Check the Marketo API credentials and their lead-schema read permission, then try again.",
     );
   }
-  if (!validFields.has(linkField)) {
+  if (linkField && !validFields.has(linkField)) {
     const sample = [...validFields].slice(0, 8).join(", ");
     throw new Error(
       `Marketo has no lead field named "${linkField}". Check the field's REST API name and try again.` +
@@ -1373,7 +1373,7 @@ export async function syncLinksToMarketoStaticList(
       lastName: r.lastName,
       company: r.company,
       ...Object.fromEntries(Object.entries(r.extra ?? {}).filter(([, v]) => v)),
-      [linkField]: r.link,
+      ...(linkField ? { [linkField]: r.link } : {}),
     }));
     try {
       const res = await retryFetch(`${marketoRestBase(config)}/v1/leads.json`, {

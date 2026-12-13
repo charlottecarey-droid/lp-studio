@@ -12,7 +12,7 @@ import { allGifts, buildGiftProps, composeSource, giftBrandOf, type GiftAudience
 const API = "/api/lp/programmatic/gift-requests";
 const TIERS: Array<{ id: GiftTierId; label: string }> = [{ id: "premium", label: "Premium" }, { id: "mid", label: "Mid" }, { id: "swag", label: "Swag" }];
 
-interface Run { at: string; created: number; linked: number; flagged: number; waiting: number; sent?: number; notSent?: number; pushed?: number; problems: string[] }
+interface Run { at: string; created: number; linked: number; flagged: number; waiting: number; sent?: number; notSent?: number; pushed?: number; tracked?: number; trackedClaims?: number; problems: string[] }
 interface Setup {
   enabled: boolean; sheetUrl: string; tabs: string[]; defaultTier: GiftTierId; perRun: number; dayLimit: number; repDayLimit: number; sendVia: SendVia; sendPerRun: number; marketo: MarketoTarget; marketoConnected: boolean; shareWith: string | null;
   presets: Record<GiftTierId, { gifts: string[]; savedBy: string | null; savedAt: string } | null>;
@@ -20,8 +20,12 @@ interface Setup {
 }
 
 type SendVia = "off" | "email" | "marketo";
-interface MarketoTarget { listId: string; linkField: string; repNameField: string; repEmailField: string; tierField: string }
-const NO_MARKETO: MarketoTarget = { listId: "", linkField: "", repNameField: "", repEmailField: "", tierField: "" };
+interface MarketoTarget { listId: string; linkField: string; repNameField: string; repEmailField: string; tierField: string; pageListId: string; claimedListId: string }
+const NO_MARKETO: MarketoTarget = { listId: "", linkField: "", repNameField: "", repEmailField: "", tierField: "", pageListId: "", claimedListId: "" };
+const TRACK_FIELDS: Array<[keyof MarketoTarget, string, string]> = [
+  ["pageListId", "List for everyone a gift page was made for", "Static list ID, e.g. 1043"],
+  ["claimedListId", "List for everyone who claimed a gift", "Static list ID, e.g. 1044"],
+];
 const MARKETO_FIELDS: Array<[keyof MarketoTarget, string, string]> = [
   ["listId", "Static list ID", "e.g. 1042"],
   ["linkField", "Field for the gift link", "e.g. holidayGiftLink"],
@@ -43,6 +47,8 @@ function runLine(r: Run): string {
   if (r.flagged) parts.push(`${plural(r.flagged, "row")} need fixing (see the sheet's LP Studio status column)`);
   if (r.sent) parts.push(`${plural(r.sent, "email")} sent`);
   if (r.pushed) parts.push(`${plural(r.pushed, "person", "people")} added to the Marketo list`);
+  if (r.tracked) parts.push(`${plural(r.tracked, "person", "people")} added to the Marketo "page made" list`);
+  if (r.trackedClaims) parts.push(`${plural(r.trackedClaims, "person", "people")} added to the Marketo "claimed" list`);
   if (r.notSent) parts.push(`${plural(r.notSent, "row")} not sent (see the sheet's Email sent column)`);
   if (r.waiting) parts.push(`${r.waiting} waiting for the next check`);
   return parts.join(" · ");
@@ -166,6 +172,7 @@ function GiftRequestsSetup() {
 
   const limitsChanged = limits.rep !== String(setup.repDayLimit) || limits.day !== String(setup.dayLimit);
   const marketoChanged = !MARKETO_FIELDS.every(([k]) => mk[k].trim() === (setup.marketo?.[k] ?? ""));
+  const trackChanged = !TRACK_FIELDS.every(([k]) => mk[k].trim() === (setup.marketo?.[k] ?? ""));
   const spin = (what: string) => busy === what && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />;
 
   return (
@@ -313,9 +320,20 @@ function GiftRequestsSetup() {
                     <label key={k} className="space-y-1.5 text-sm"><span className="block">{label}</span><Input value={mk[k]} placeholder={hint} onChange={(e) => setMk({ ...mk, [k]: e.target.value })} /></label>
                   ))}
                 </div>
-                <Button variant="outline" disabled={busy !== null || !marketoChanged} onClick={() => call("marketo", "", "PUT", { marketo: mk })}>{spin("marketo")}Save Marketo settings</Button>
+                <Button variant="outline" disabled={busy !== null || !marketoChanged} onClick={() => call("marketo", "", "PUT", { marketo: Object.fromEntries(MARKETO_FIELDS.map(([k]) => [k, mk[k]])) })}>{spin("marketo")}Save Marketo settings</Button>
               </Section>
             )}
+
+            <Section title="Track in Marketo" hint="Optional, and separate from sending. LP Studio adds people to these static lists by itself; a Marketo campaign triggered by each list can add them to a Salesforce campaign. No email is sent from here.">
+              {!setup.marketoConnected && <p className="text-sm text-red-700 flex items-start gap-2"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />Marketo isn't connected for this workspace.</p>}
+              <div className="grid gap-4 sm:grid-cols-2">
+                {TRACK_FIELDS.map(([k, label, hint]) => (
+                  <label key={k} className="space-y-1.5 text-sm"><span className="block">{label}</span><Input value={mk[k]} placeholder={hint} onChange={(e) => setMk({ ...mk, [k]: e.target.value })} /></label>
+                ))}
+              </div>
+              <p className="text-sm text-muted-foreground">Saving a list adds everyone who already has a gift page (or has already claimed) on the next checks, up to 300 per check, then keeps it up to date. Test pages are left out.</p>
+              <Button variant="outline" disabled={busy !== null || !trackChanged} onClick={() => { if (window.confirm("Save the tracking lists? From the next check, everyone who already has a gift page or has claimed is added to them. If a Marketo campaign is triggered by these lists, it will run for all of them.")) void call("track", "", "PUT", { marketo: Object.fromEntries(TRACK_FIELDS.map(([k]) => [k, mk[k]])) }); }}>{spin("track")}Save tracking lists</Button>
+            </Section>
           </TabsContent>
         </Tabs>
       </DialogContent>

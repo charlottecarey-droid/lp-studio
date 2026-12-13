@@ -9,12 +9,13 @@ const h = vi.hoisted(() => {
   const state = {
     tabs: {} as Record<string, string[][]>,
     integrations: {} as Record<string, { config: unknown; enabled: boolean }>,
-    pages: [] as Array<{ recipientEmail: string; url: string }>,
+    pages: [] as Array<{ recipientEmail: string; url: string; id?: number; redeemedAt?: Date | null }>,
     locked: true,
     writeFails: null as null | { code: number; message: string },
     emails: [] as Array<{ email: string; link: string; rep: string }>,
     marketo: [] as Array<{ listId: string; linkFieldName: string; rows: Array<{ email: string; link: string; extra?: Record<string, string> }> }>,
     marketoRejects: new Set<string>(),
+    marks: new Set<string>(),
     blocked: new Map<string, string>(),
     created: [] as Array<Record<string, string>>,
     seq: 0,
@@ -88,6 +89,12 @@ vi.mock("./notifications", () => ({
     return { created: listed.length, failed: args.rows.length - listed.length, addedToList: listed.length, reasons: [], listed, rejected: Object.fromEntries([...h.state.marketoRejects].map((e) => [e, "Invalid email"])) };
   },
 }));
+vi.mock("./giftMarketoTracking", async () => ({
+  trackingBatch: (await vi.importActual<typeof import("./giftMarketoTracking")>("./giftMarketoTracking")).trackingBatch,
+  loadTrackPages: async (_t: number, pages: Array<{ id?: number; recipientEmail: string; url: string; redeemedAt?: Date | null }>) =>
+    pages.map((p, i) => ({ id: p.id ?? i + 1, email: p.recipientEmail, firstName: "", lastName: "", company: "", link: p.url, claimed: !!p.redeemedAt, listed: { page: h.state.marks.has(`page:${p.recipientEmail}`), claimed: h.state.marks.has(`claimed:${p.recipientEmail}`) } })),
+  markTracked: async (_t: number, kind: string, ids: number[]) => { for (const id of ids) { const p = h.state.pages.find((x, i) => ((x as { id?: number }).id ?? i + 1) === id); if (p) h.state.marks.add(`${kind}:${p.recipientEmail}`); } },
+}));
 vi.mock("./logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 
 import { runGiftRequests, saveGiftRequests, loadGiftRequests, SEND_PACING } from "./giftRequestsSheet";
@@ -112,7 +119,7 @@ const setup = (config: Record<string, unknown> = {}) => {
 
 beforeEach(() => {
   Object.assign(h.state, { tabs: {}, integrations: {}, pages: [], locked: true, writeFails: null, emails: [], marketo: [], created: [], seq: 0 });
-  h.state.marketoRejects.clear(); h.state.blocked.clear();
+  h.state.marketoRejects.clear(); h.state.blocked.clear(); h.state.marks.clear();
   setup();
 });
 
@@ -362,5 +369,30 @@ describe("campaigns", () => {
     expect(cellOf(PICK, 4, "Email sent")).toMatch(/^Sent /);
     await runGiftRequests(1);
     expect(h.state.emails).toHaveLength(7);
+  });
+
+  it("adds everyone with a gift page, and everyone who claimed, to their Marketo tracking lists once", async () => {
+    h.state.integrations.marketo = { enabled: true, config: {} };
+    h.state.tabs[PICK] = [HEADER, person("Jo", "jo@acme.com", { create: "Yes" })];
+    h.state.pages = [{ id: 50, recipientEmail: "old@acme.com", url: "https://gifts.test/p/old", redeemedAt: new Date("2026-12-10T00:00:00Z") }];
+    setup({ marketo: { listId: "", linkField: "", repNameField: "", repEmailField: "", tierField: "", pageListId: "700", claimedListId: "701" } });
+    const run = await runGiftRequests(1);
+    // Sending is off: nothing is emailed, the lists still fill. The page made in this same check is included.
+    expect(h.state.emails).toEqual([]);
+    expect(h.state.marketo.map((m) => [m.listId, m.rows.map((r) => r.email).sort()])).toEqual([["700", ["jo@acme.com", "old@acme.com"]], ["701", ["old@acme.com"]]]);
+    expect([run?.tracked, run?.trackedClaims, run?.problems]).toEqual([2, 1, []]);
+    h.state.marketo.length = 0;
+    await runGiftRequests(1);
+    expect(h.state.marketo).toEqual([]);
+  });
+  it("leaves Marketo alone when no tracking list is set, and says so when Marketo isn't connected", async () => {
+    h.state.pages = [{ id: 50, recipientEmail: "old@acme.com", url: "https://gifts.test/p/old" }];
+    h.state.tabs[PICK] = [HEADER];
+    await runGiftRequests(1);
+    expect(h.state.marketo).toEqual([]);
+    setup({ marketo: { pageListId: "700" } });
+    const run = await runGiftRequests(1);
+    expect(h.state.marketo).toEqual([]);
+    expect(run?.problems.join(" ")).toMatch(/Marketo isn't connected/);
   });
 });

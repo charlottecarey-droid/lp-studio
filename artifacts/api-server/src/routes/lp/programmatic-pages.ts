@@ -10,7 +10,7 @@ import { requirePlanFeature } from "../../middleware/requirePlanFeature";
 import { userCanPublish } from "./pages";
 import { generatePagesFromTemplate } from "../../lib/bulkGeneratePages";
 import { marketoService } from "../../lib/marketo-service";
-import { loadGiftRequests, saveGiftRequests, runGiftRequests, sheetIdFrom, sheetsAccount, SHOWN_REQUEST_TABS, SEND_VIA, MARKETO_KEYS, type GiftRequestsConfig, type SendVia } from "../../lib/giftRequestsSheet";
+import { loadGiftRequests, saveGiftRequests, runGiftRequests, sheetIdFrom, sheetsAccount, SHOWN_REQUEST_TABS, SEND_VIA, MARKETO_KEYS, MARKETO_LIST_KEYS, type GiftRequestsConfig, type SendVia } from "../../lib/giftRequestsSheet";
 import { REQUEST_TIERS, type RequestTier } from "../../lib/giftRequestRows";
 import { existingGiftRecipients } from "../../lib/giftPagesSheetRows";
 import { loadSheet } from "./gift-status";
@@ -366,8 +366,9 @@ router.put("/lp/programmatic/gift-requests", async (req, res): Promise<void> => 
       for (const k of MARKETO_KEYS) {
         if (typeof m[k] !== "string") continue;
         const v = (m[k] as string).trim();
-        if (v && !(k === "listId" ? /^\d{1,12}$/ : /^[A-Za-z_][A-Za-z0-9_]{0,79}$/).test(v)) {
-          res.status(400).json({ error: k === "listId" ? "The Marketo list ID is the number in the list's address." : `"${v.slice(0, 40)}" doesn't look like a Marketo field's API name (letters, numbers and underscores, no spaces).` });
+        const isList = MARKETO_LIST_KEYS.includes(k);
+        if (v && !(isList ? /^\d{1,12}$/ : /^[A-Za-z_][A-Za-z0-9_]{0,79}$/).test(v)) {
+          res.status(400).json({ error: isList ? "The Marketo list ID is the number in the list's address." : `"${v.slice(0, 40)}" doesn't look like a Marketo field's API name (letters, numbers and underscores, no spaces).` });
           return;
         }
         next[k] = v;

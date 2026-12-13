@@ -15,7 +15,7 @@ const saved = (gifts: string[]) => ({ gifts, savedBy: "admin@dandy.test", savedA
 const setupOf = (over: Record<string, unknown> = {}) => ({
   enabled: true, sheetUrl: "https://docs.google.com/spreadsheets/d/abc/edit", tabs: ["Pick existing contacts", "Add new recipients"], defaultTier: "mid",
   perRun: 25, dayLimit: 300, repDayLimit: 100, sendVia: "off", sendPerRun: 25,
-  marketo: { listId: "", linkField: "", repNameField: "", repEmailField: "", tierField: "" }, marketoConnected: true, shareWith: "svc@lp.test",
+  marketo: { listId: "", linkField: "", repNameField: "", repEmailField: "", tierField: "", pageListId: "", claimedListId: "" }, marketoConnected: true, shareWith: "svc@lp.test",
   presets: { premium: saved(["AirPods kit", "Meta Ray-Bans"]), mid: saved(["Candy Trio", "Yeti Mug"]), swag: saved(["Zip Sweater"]) },
   lastRun: { at: "2026-12-12T17:49:00.000Z", created: 0, linked: 0, flagged: 0, waiting: 0, problems: [] },
   ...over,
