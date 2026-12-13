@@ -20,7 +20,7 @@ import { db, pool, lpPagesTable, lpIntegrationsTable, salesContactsTable } from 
 import { logger } from "./logger";
 import { getIntegration, upsertIntegration } from "./lpIntegrationsStore";
 import { readTabValues, writeCells, type SheetsConfig } from "./google-sheets";
-import { campaignGiftPages, GIFT_SOURCE_SLUGS } from "./giftPagesSheet";
+import { addShipStatus, campaignGiftPages, GIFT_SOURCE_SLUGS } from "./giftPagesSheet";
 import { isTestGiftPage } from "./giftPagesSheetRows";
 import { loadRepDirectory, sanitizeGiftProps } from "./sales/rep-directory";
 import { generatePagesFromTemplate } from "./bulkGeneratePages";
@@ -29,7 +29,7 @@ import { parseTemplatesTab, type EmailTemplate } from "./giftRequestEmail";
 import { checkGiftLink, sendGiftRequestEmail, sheetEmailsInLastDay } from "./giftRequestSend";
 import { marketoService } from "./marketo-service";
 import { syncLinksToMarketoStaticList } from "./notifications";
-import { loadTrackPages, markTracked, trackingBatch, type TrackKind } from "./giftMarketoTracking";
+import { loadTrackPages, markTracked, trackingBatch, trackingExtra, type TrackKind } from "./giftMarketoTracking";
 import { parseNoteOptions, makeLimiter, marketoLeads, marketoOutcomes, parseRequestsTab, planRequests, planSends, sendWritesFor, writesFor, REQUEST_TIERS, type CellNote, type CreateRequest, type RequestAudience, type RequestTier, type RequestsTab } from "./giftRequestRows";
 
 export const GIFT_REQUESTS_PROVIDER = "gift_requests";
@@ -86,6 +86,9 @@ export interface GiftRequestsRun {
   /** People added to the Marketo "page made" and "claimed" tracking lists. */
   tracked?: number;
   trackedClaims?: number;
+  /** People added to the Marketo "shipped" and "delivered" tracking lists. */
+  trackedShipped?: number;
+  trackedDelivered?: number;
   problems: string[];
 }
 
@@ -111,10 +114,18 @@ export interface GiftRequestsConfig {
 
 export type SendVia = "off" | "email" | "marketo";
 export const SEND_VIA: SendVia[] = ["off", "email", "marketo"];
-/** listId is where approved rows go to be emailed; pageListId and claimedListId are tracking lists (see giftMarketoTracking). */
-export interface MarketoTarget { listId: string; linkField: string; repNameField: string; repEmailField: string; tierField: string; pageListId: string; claimedListId: string }
-export const MARKETO_KEYS = ["listId", "linkField", "repNameField", "repEmailField", "tierField", "pageListId", "claimedListId"] as const;
-export const MARKETO_LIST_KEYS: ReadonlyArray<(typeof MARKETO_KEYS)[number]> = ["listId", "pageListId", "claimedListId"];
+/**
+ * listId is where approved rows go to be emailed. The other four lists are
+ * tracking lists, and the four fields after them carry the gift, the claimed
+ * date and the ship / delivered dates onto the lead (see giftMarketoTracking).
+ */
+export interface MarketoTarget {
+  listId: string; linkField: string; repNameField: string; repEmailField: string; tierField: string;
+  pageListId: string; claimedListId: string; shippedListId: string; deliveredListId: string;
+  giftField: string; claimedDateField: string; shipDateField: string; deliveredDateField: string;
+}
+export const MARKETO_KEYS = ["listId", "linkField", "repNameField", "repEmailField", "tierField", "pageListId", "claimedListId", "shippedListId", "deliveredListId", "giftField", "claimedDateField", "shipDateField", "deliveredDateField"] as const;
+export const MARKETO_LIST_KEYS: ReadonlyArray<(typeof MARKETO_KEYS)[number]> = ["listId", "pageListId", "claimedListId", "shippedListId", "deliveredListId"];
 /** Most rows handed to Marketo in one check (one request's worth). */
 const MARKETO_PER_RUN = 300;
 
@@ -364,30 +375,48 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
   await trackInMarketo();
   return run;
 
-  /** Everyone with a gift page, and everyone who claimed, onto their Marketo tracking lists. Whatever the send choice. */
+  /**
+   * Everyone with a gift page, everyone who claimed, and everyone whose gift
+   * has shipped or been delivered, onto their Marketo tracking lists, with the
+   * gift and dates on the lead. Whatever the send choice.
+   */
   async function trackInMarketo(): Promise<void> {
-    const lists: Array<[TrackKind, string]> = [["page", cfg.marketo.pageListId], ["claimed", cfg.marketo.claimedListId]];
+    const m = cfg.marketo;
+    const lists: Array<[TrackKind, string, string]> = [["page", m.pageListId, "page made"], ["claimed", m.claimedListId, "claimed"], ["shipped", m.shippedListId, "shipped"], ["delivered", m.deliveredListId, "delivered"]];
     if (!lists.some(([, id]) => id)) return;
+    const withDetails = !!(m.giftField || m.claimedDateField);
+    let tracked: Awaited<ReturnType<typeof loadTrackPages>>;
+    let creds: NonNullable<typeof marketo>;
     try {
-      const creds = marketo ?? (await marketoService.getFormSyncCredentials(tenantId));
-      if (!creds) { run.problems.push("Marketo tracking lists are set, but Marketo isn't connected for this workspace."); return; }
+      const got = marketo ?? (await marketoService.getFormSyncCredentials(tenantId));
+      if (!got) { run.problems.push("Marketo tracking lists are set, but Marketo isn't connected for this workspace."); return; }
+      creds = got;
       // Read again: this check's new pages count too.
-      const fresh = await campaignGiftPages(tenantId, cfg.origin);
-      const tracked = await loadTrackPages(tenantId, fresh.pages.filter((p) => !isTestGiftPage(p)));
-      for (const [kind, listId] of lists) {
-        if (!listId) continue;
-        const batch = trackingBatch(tracked, kind, MARKETO_PER_RUN);
-        if (!batch.leads.length) continue;
-        const result = await syncLinksToMarketoStaticList(creds, {
-          listId, linkFieldName: cfg.marketo.linkField, allowNoLink: true,
-          rows: batch.leads.map((l) => ({ email: l.email, firstName: l.firstName, lastName: l.lastName, company: l.company, link: l.link })),
-        });
-        await markTracked(tenantId, kind, batch.pagesFor(result.listed));
-        if (kind === "page") run.tracked = result.listed.length; else run.trackedClaims = result.listed.length;
-        if (result.failed) run.problems.push(`Marketo turned down ${result.failed} ${result.failed === 1 ? "person" : "people"} for the ${kind === "page" ? "page made" : "claimed"} list${result.reasons[0] ? `: ${result.reasons[0]}` : "."}`);
-      }
+      const pages = (await campaignGiftPages(tenantId, cfg.origin)).pages.filter((p) => !isTestGiftPage(p));
+      // Ship and delivered dates live on the gifting sheet, not in LP Studio.
+      if (m.shippedListId || m.deliveredListId) await addShipStatus(tenantId, pages);
+      tracked = await loadTrackPages(tenantId, pages);
     } catch (err) {
       run.problems.push(`Marketo tracking: ${err instanceof Error ? err.message : "the push failed"}`);
+      return;
+    }
+    // One list failing (a mistyped field name, say) doesn't hold up the others.
+    for (const [kind, listId, label] of lists) {
+      if (!listId) continue;
+      try {
+        const batch = trackingBatch(tracked, kind, MARKETO_PER_RUN, withDetails);
+        if (!batch.leads.length) continue;
+        const result = await syncLinksToMarketoStaticList(creds, {
+          listId, linkFieldName: m.linkField, allowNoLink: true,
+          rows: batch.leads.map((l) => ({ email: l.email, firstName: l.firstName, lastName: l.lastName, company: l.company, link: l.link, extra: trackingExtra(l, kind, m) })),
+        });
+        await markTracked(tenantId, kind, batch.pagesFor(result.listed), withDetails);
+        const n = result.listed.length;
+        if (kind === "page") run.tracked = n; else if (kind === "claimed") run.trackedClaims = n; else if (kind === "shipped") run.trackedShipped = n; else run.trackedDelivered = n;
+        if (result.failed) run.problems.push(`Marketo turned down ${result.failed} ${result.failed === 1 ? "person" : "people"} for the ${label} list${result.reasons[0] ? `: ${result.reasons[0]}` : "."}`);
+      } catch (err) {
+        run.problems.push(`Marketo tracking (${label} list): ${err instanceof Error ? err.message : "the push failed"}`);
+      }
     }
   }
 

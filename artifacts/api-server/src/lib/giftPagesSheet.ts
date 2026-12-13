@@ -154,6 +154,35 @@ export function syncGiftPagesToSheet(tenantId: number, req: Request): Promise<nu
   return next;
 }
 
+/**
+ * Fill each page's ship date, delivered date and chosen gift from the gifting
+ * sheet: the orders tab, then dates typed on the Gifting Landing Pages tab.
+ * Leaves pages as they are when the sheet can't be read.
+ */
+export async function addShipStatus(tenantId: number, pages: GiftPageRow[]): Promise<void> {
+  if (!pages.length) return;
+  const sheets = await resolveSheet(tenantId, pages);
+  if (!sheets) return;
+  const cfg = sheets.main;
+  try {
+    const { orders } = parseOrdersTab(await readTabValues(cfg, cfg.tabName || "Leads"));
+    for (const p of pages) {
+      const st = orderStatusForSlug(orders, p.slug);
+      if (st.shipped) p.shipDate = st.shipDate;
+      if (st.delivered) p.deliveredDate = st.deliveredDate;
+      if (st.ordered && !p.giftChosen) p.giftChosen = st.gift;
+    }
+  } catch (err) { console.error("[gift-pages-sheet] orders tab read failed (ship status left blank):", err); }
+  try {
+    const typed = readPagesTabEdits(await readTabValues(cfg, GIFT_PAGES_TAB)).bySlug;
+    for (const p of pages) {
+      const t = typed.get(p.slug);
+      if (t?.shipDate) p.shipDate = t.shipDate;
+      if (t?.deliveredDate) p.deliveredDate = t.deliveredDate;
+    }
+  } catch { /* the tab doesn't exist yet */ }
+}
+
 async function rewriteGiftPagesTab(tenantId: number, req: Request): Promise<number | null> {
   const origin = await getTenantOutboundOrigin(tenantId, req).catch(() => "");
   const all = await listGiftPages(tenantId, origin);
