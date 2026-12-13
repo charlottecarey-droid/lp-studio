@@ -13,7 +13,9 @@
  * person is pushed once however the page was made.
  */
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { db, lpPagesTable } from "@workspace/db";
+import { db, lpPagesTable, lpLeadsTable } from "@workspace/db";
+import { giftPageAllowsManyClaims } from "./gift-sheet-status";
+import { isEmail } from "./giftRequestRows";
 
 export type TrackKind = "page" | "claimed" | "shipped" | "delivered";
 export const TRACK_KINDS: TrackKind[] = ["page", "claimed", "shipped", "delivered"];
@@ -62,7 +64,7 @@ export function marketoDate(raw: string | Date | null | undefined): string {
 }
 
 /** The lead fields to write with a push to this list: only named fields with something to say. */
-export function trackingExtra(p: TrackPage, kind: TrackKind, f: TrackFields): Record<string, string> {
+export function trackingExtra(p: Pick<TrackPage, "gift" | "claimedOn" | "shippedOn" | "deliveredOn">, kind: TrackKind, f: TrackFields): Record<string, string> {
   const pairs: Array<[string | undefined, string | undefined]> =
     kind === "claimed" ? [[f.giftField, p.gift], [f.claimedDateField, p.claimedOn]]
     : kind === "shipped" ? [[f.shipDateField, p.shippedOn]]
@@ -136,4 +138,100 @@ export function trackingBatch(pages: TrackPage[], kind: TrackKind, cap: number, 
     leads, waiting,
     pagesFor: (listedEmails) => { const ok = new Set(listedEmails.map((e) => e.toLowerCase())); return due.filter((p) => sent.has(p.email) && ok.has(p.email)).map((p) => p.id); },
   };
+}
+
+/* ── Team pages ──────────────────────────────────────────────────────────────
+ * A team page (one link a whole office claims from) has no named recipient, so
+ * the lists above never see its people. Each person who claims on one goes to
+ * the claimed list under the email they typed on the form. Only team pages:
+ * a page made for one person always uses the email it was made for, never a
+ * typed one, so Marketo isn't fed addresses nobody checked.
+ */
+
+/** Emails from a team page already on each list, kept on the page. */
+export type TeamKind = Exclude<TrackKind, "page">;
+export const TEAM_KINDS: TeamKind[] = ["claimed", "shipped", "delivered"];
+const TEAM_MARK: Record<TeamKind, string> = { claimed: "marketo_team_claimed_listed", shipped: "marketo_team_shipped_listed", delivered: "marketo_team_delivered_listed" };
+
+export interface TeamClaim {
+  pageId: number; email: string; firstName: string; lastName: string; company: string;
+  gift: string; claimedOn: string; listed: Partial<Record<TeamKind, boolean>>;
+  /** This person's own ship / delivered dates from the gifting sheet (see withTeamDates). */
+  shipped?: boolean; delivered?: boolean; shippedOn?: string; deliveredOn?: string;
+}
+
+/** Put each person's own ship and delivered dates on their claim. `dates` is keyed "slug|email". */
+export function withTeamDates(claims: TeamClaim[], slugOf: Map<number, string>, dates: Map<string, { shipDate: string; deliveredDate: string }>): TeamClaim[] {
+  return claims.map((c) => {
+    const d = dates.get(`${slugOf.get(c.pageId) ?? ""}|${c.email}`);
+    if (!d) return c;
+    return { ...c, shipped: !!d.shipDate.trim(), delivered: !!d.deliveredDate.trim(), shippedOn: marketoDate(d.shipDate), deliveredOn: marketoDate(d.deliveredDate) };
+  });
+}
+
+/** A gift lead's fields → the person, or null when the typed email isn't a usable address. */
+export function teamClaimFrom(pageId: number, fields: Record<string, unknown>, createdAt: Date | null, listed: Partial<Record<TeamKind, Set<string>>>): TeamClaim | null {
+  const pick = (...keys: string[]): string => { for (const k of keys) { const v = fields[k]; if (typeof v === "string" && v.trim()) return v.trim(); } return ""; };
+  const email = pick("Email", "email", "Email Address").toLowerCase();
+  if (!email || !isEmail(email)) return null;
+  return {
+    pageId, email, firstName: pick("First name", "First Name"), lastName: pick("Last name", "Last Name"),
+    company: pick("Company / Practice", "DSO / organization", "Company"), gift: pick("Gift"), claimedOn: marketoDate(createdAt),
+    listed: Object.fromEntries(TEAM_KINDS.map((k) => [k, !!listed[k]?.has(email)])),
+  };
+}
+
+/** Everyone who has claimed on this campaign's team pages (published, no named recipient, several claims allowed), oldest first. */
+export async function loadTeamClaims(tenantId: number, pages: TrackSource[]): Promise<TeamClaim[]> {
+  const candidates = pages.filter((p) => p.status === "published" && !p.recipientEmail).map((p) => p.id);
+  if (!candidates.length) return [];
+  const rows = await db.select({ id: lpPagesTable.id, blocks: lpPagesTable.blocks, vars: lpPagesTable.pageVariables })
+    .from(lpPagesTable).where(and(eq(lpPagesTable.tenantId, tenantId), inArray(lpPagesTable.id, candidates)));
+  const team = rows.filter((r) => giftPageAllowsManyClaims(r.blocks, r.vars));
+  if (!team.length) return [];
+  const listedBy = new Map(team.map((r) => [r.id, Object.fromEntries(TEAM_KINDS.map((k) => {
+    const raw = (r.vars as Record<string, unknown> | null)?.[TEAM_MARK[k]];
+    return [k, new Set(Array.isArray(raw) ? raw.filter((e): e is string => typeof e === "string") : [])];
+  })) as Record<TeamKind, Set<string>>]));
+  const leads = await db.select({ pageId: lpLeadsTable.pageId, fields: lpLeadsTable.fields, createdAt: lpLeadsTable.createdAt })
+    .from(lpLeadsTable).where(and(eq(lpLeadsTable.tenantId, tenantId), inArray(lpLeadsTable.pageId, team.map((r) => r.id))))
+    .orderBy(lpLeadsTable.createdAt);
+  return leads.flatMap((l) => {
+    const c = teamClaimFrom(l.pageId, (l.fields ?? {}) as Record<string, unknown>, l.createdAt ? new Date(l.createdAt) : null, listedBy.get(l.pageId) ?? {});
+    return c ? [c] : [];
+  });
+}
+
+/** Who to push to a list now: one entry per email it applies to and that isn't on it yet, up to `cap`; then which emails to remember on which page. */
+export function teamClaimBatch(claims: TeamClaim[], kind: TeamKind, cap: number): { leads: TeamClaim[]; waiting: number; marksFor: (listedEmails: string[]) => Map<number, string[]> } {
+  const leads: TeamClaim[] = [];
+  const seen = new Set<string>();
+  let waiting = 0;
+  for (const c of claims) {
+    if (kind === "shipped" ? !c.shipped : kind === "delivered" ? !c.delivered : false) continue;
+    if (c.listed[kind] || seen.has(c.email)) continue;
+    seen.add(c.email);
+    if (leads.length >= cap) { waiting++; continue; }
+    leads.push(c);
+  }
+  return {
+    leads, waiting,
+    marksFor: (listedEmails) => {
+      const ok = new Set(listedEmails.map((e) => e.toLowerCase()));
+      const out = new Map<number, string[]>();
+      for (const c of leads) if (ok.has(c.email)) out.set(c.pageId, [...(out.get(c.pageId) ?? []), c.email]);
+      return out;
+    },
+  };
+}
+
+/** Remember, on each team page, the emails now on this list. */
+export async function markTeamClaims(tenantId: number, kind: TeamKind, byPage: Map<number, string[]>): Promise<void> {
+  const key = TEAM_MARK[kind];
+  for (const [pageId, emails] of byPage) {
+    if (!emails.length) continue;
+    await db.update(lpPagesTable)
+      .set({ pageVariables: sql`jsonb_set(coalesce(${lpPagesTable.pageVariables}, '{}'::jsonb), ARRAY[${key}]::text[], coalesce(${lpPagesTable.pageVariables}->${key}, '[]'::jsonb) || ${JSON.stringify(emails)}::jsonb)` })
+      .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.id, pageId)));
+  }
 }

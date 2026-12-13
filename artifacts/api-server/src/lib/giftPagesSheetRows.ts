@@ -29,6 +29,42 @@ export interface GiftPageRow {
   recipientEmail?: string; sf?: SfdcMatch | null;
   /** The recipient's first name the rep entered, for the email greeting. */
   recipientFirstName?: string;
+  /** A team page: one link several people claim from (see giftPageAllowsManyClaims). */
+  team?: boolean;
+}
+
+/** One person's order on a team page, as the orders tab has it. */
+export interface TeamOrder { slug: string; email: string; gift: string; timestamp?: string; shipDate?: string; deliveredDate?: string }
+
+/** How a row on the tab is matched to one person on a team page. */
+export const recipientKey = (slug: string, email: string): string => `${slug.trim()}|${email.trim().toLowerCase()}`;
+
+/** The first order per person on each team page, in the order they came in. Orders with no email can't be told apart, so they're left out. */
+export function teamOrdersBySlug(pages: Array<Pick<GiftPageRow, "slug" | "team">>, orders: TeamOrder[]): Map<string, TeamOrder[]> {
+  const team = new Set(pages.filter((p) => p.team).map((p) => p.slug));
+  const out = new Map<string, TeamOrder[]>();
+  const seen = new Set<string>();
+  for (const o of orders) {
+    const email = (o.email ?? "").trim().toLowerCase();
+    if (!team.has(o.slug) || !email.includes("@") || seen.has(recipientKey(o.slug, email))) continue;
+    seen.add(recipientKey(o.slug, email));
+    out.set(o.slug, [...(out.get(o.slug) ?? []), { ...o, email }]);
+  }
+  return out;
+}
+
+/**
+ * The ship / delivered dates for one order: the dates typed on that person's
+ * own row of the tab, else the order's own, else dates typed on the page's
+ * row (which stand for everyone on that page).
+ */
+export function datesForOrder(edits: Pick<PagesTabEdits, "bySlug" | "byRecipient">, o: { slug: string; email?: string; shipDate?: string; deliveredDate?: string }): { shipDate: string; deliveredDate: string } {
+  const mine = o.email ? edits.byRecipient.get(recipientKey(o.slug, o.email)) : undefined;
+  const page = edits.bySlug.get(o.slug);
+  return {
+    shipDate: mine?.shipDate || o.shipDate || page?.shipDate || "",
+    deliveredDate: mine?.deliveredDate || o.deliveredDate || page?.deliveredDate || "",
+  };
 }
 
 /**
@@ -70,14 +106,45 @@ export function existingGiftRecipients(emails: string[], pages: GiftPageRow[], o
   return out;
 }
 
+const pageRow = (p: GiftPageRow): string[] => [
+  p.title, giftStatusOf(p), p.sentVia || "rep", p.giftChosen ?? "", p.redeemedAt ? p.redeemedAt.toISOString() : "", p.shipDate ?? "", p.deliveredDate ?? "",
+  p.status, p.url ?? "", p.slug, p.createdBy ?? "",
+  p.createdAt.toISOString(), p.updatedAt.toISOString(), String(p.orders), String(p.id),
+  p.recipientEmail ?? "", ...sfSheetColumns(p.sf),
+];
+
 /** Rows of the tab, one per page, aligned with GIFT_PAGES_HEADER. */
 export function giftPagesSheetValues(pages: GiftPageRow[]): string[][] {
-  return pages.map((p) => [
-    p.title, giftStatusOf(p), p.sentVia || "rep", p.giftChosen ?? "", p.redeemedAt ? p.redeemedAt.toISOString() : "", p.shipDate ?? "", p.deliveredDate ?? "",
-    p.status, p.url ?? "", p.slug, p.createdBy ?? "",
-    p.createdAt.toISOString(), p.updatedAt.toISOString(), String(p.orders), String(p.id),
-    p.recipientEmail ?? "", ...sfSheetColumns(p.sf),
-  ]);
+  return pages.map(pageRow);
+}
+
+/** A row of the tab and what it stands for: a page, or one person's order on a team page. */
+export interface PagesTabRow { cells: string[]; slug: string; recipient: string }
+
+/**
+ * The tab's rows: one per page, and under each team page one more per person
+ * who claimed from it, so each has their own ship and delivered date. The
+ * team page's own row stays as the page (its dates, if typed, stand for
+ * everyone who has none of their own).
+ */
+export function giftPagesTabRows(
+  pages: GiftPageRow[], teamOrders: Map<string, TeamOrder[]>, edits: Pick<PagesTabEdits, "bySlug" | "byRecipient">,
+  sfByEmail: Map<string, SfdcMatch | null> = new Map(),
+): PagesTabRow[] {
+  return pages.flatMap((p) => {
+    const rows: PagesTabRow[] = [{ cells: pageRow(p), slug: p.slug, recipient: "" }];
+    if (!p.team) return rows;
+    for (const o of teamOrders.get(p.slug) ?? []) {
+      const d = datesForOrder(edits, o);
+      const when = Date.parse(o.timestamp ?? "");
+      const person: GiftPageRow = {
+        ...p, orders: 1, giftChosen: o.gift, redeemedAt: Number.isFinite(when) ? new Date(when) : null,
+        shipDate: d.shipDate, deliveredDate: d.deliveredDate, recipientEmail: o.email, sf: sfByEmail.get(o.email) ?? null,
+      };
+      rows.push({ cells: pageRow(person), slug: p.slug, recipient: o.email });
+    }
+    return rows;
+  });
 }
 
 const keyOf = (h: unknown): string => String(h ?? "").trim().replace(/\s+/g, " ").toLowerCase();
@@ -86,8 +153,10 @@ const DELIVERED_RE = /^deliver(ed|y)([ _-]?date)?$/i;
 
 /** What people typed on the tab that LP Studio must not wipe when it rewrites it. */
 export interface PagesTabEdits {
-  /** Per slug: ship / delivered dates typed on the tab, and values of the team's own extra columns. */
+  /** Per slug: ship / delivered dates typed on the page's own row, and values of the team's own extra columns. */
   bySlug: Map<string, { shipDate: string; deliveredDate: string; extras: string[] }>;
+  /** The same per person on a team page (see recipientKey): each row that names a recipient email. */
+  byRecipient: Map<string, { shipDate: string; deliveredDate: string; extras: string[] }>;
   /** Columns the team added that LP Studio doesn't write (notes, tracking numbers...), in their order. */
   extraHeader: string[];
   /** Every row as column name (lower-cased) → value, to carry over rows for pages LP Studio no longer lists. */
@@ -110,7 +179,12 @@ export function keptPagesTabRows(edits: PagesTabEdits, slugs: Set<string>, heade
 /**
  * Read the current "Gifting Landing Pages" tab before it's rewritten: the
  * Ship date / Delivered date the team fills in by hand, and any columns they
- * added. Rows are matched to pages by Slug.
+ * added. Rows are matched to pages by Slug, and to one person on a team page
+ * by Slug plus Recipient email.
+ *
+ * A slug with several rows is a team page: its page row is the one with no
+ * recipient email. If that row is missing (deleted, say), no row speaks for
+ * the whole page, so one person's dates are never applied to everyone.
  */
 export function readPagesTabEdits(values: string[][]): PagesTabEdits {
   const header = (values[0] ?? []).map((h) => String(h ?? "").trim());
@@ -124,15 +198,25 @@ export function readPagesTabEdits(values: string[][]): PagesTabEdits {
     slug: slugCol >= 0 ? String(row[slugCol] ?? "").trim() : "",
     cells: new Map(header.map((h, i) => [keyOf(h), String(row[i] ?? "").trim()] as [string, string]).filter(([k]) => k)),
   }));
+  const byRecipient: PagesTabEdits["byRecipient"] = new Map();
   if (slugCol >= 0) {
+    const emailCol = header.findIndex((h) => /^recipient[ _-]?email$/i.test(h));
+    const perSlug = new Map<string, Array<{ email: string; entry: { shipDate: string; deliveredDate: string; extras: string[] } }>>();
     for (const row of values.slice(1)) {
       const slug = String(row[slugCol] ?? "").trim();
-      if (!slug || bySlug.has(slug)) continue;
+      if (!slug) continue;
       const cell = (i: number) => (i >= 0 ? String(row[i] ?? "").trim() : "");
-      bySlug.set(slug, { shipDate: cell(shipCol), deliveredDate: cell(deliveredCol), extras: extraCols.map(cell) });
+      const email = cell(emailCol).toLowerCase();
+      const entry = { shipDate: cell(shipCol), deliveredDate: cell(deliveredCol), extras: extraCols.map(cell) };
+      perSlug.set(slug, [...(perSlug.get(slug) ?? []), { email, entry }]);
+      if (email && !byRecipient.has(recipientKey(slug, email))) byRecipient.set(recipientKey(slug, email), entry);
+    }
+    for (const [slug, found] of perSlug) {
+      const page = found.find((f) => !f.email) ?? (new Set(found.map((f) => f.email)).size === 1 ? found[0] : undefined);
+      if (page) bySlug.set(slug, page.entry);
     }
   }
-  return { bySlug, extraHeader: extraCols.map((i) => header[i]), rows };
+  return { bySlug, byRecipient, extraHeader: extraCols.map((i) => header[i]), rows };
 }
 
 /** The tab's layout is wrong in a way LP Studio won't guess around; the message is shown to the user as is. */

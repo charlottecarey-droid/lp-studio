@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-vi.mock("@workspace/db", () => ({ db: {}, lpPagesTable: {} }));
-import { marketoDate, trackingBatch, trackingExtra, type TrackPage } from "./giftMarketoTracking";
+vi.mock("@workspace/db", () => ({ db: {}, lpPagesTable: {}, lpLeadsTable: {} }));
+import { marketoDate, teamClaimBatch, teamClaimFrom, withTeamDates, trackingBatch, trackingExtra, type TrackPage } from "./giftMarketoTracking";
 
 const page = (id: number, email: string, over: Partial<TrackPage> = {}): TrackPage => ({
   id, email, firstName: "Jo", lastName: "Lee", company: "Acme", link: `https://x.test/p/tok${id}`, claimed: false, listed: { page: false, claimed: false }, ...over,
@@ -75,3 +75,34 @@ describe("dates for Marketo", () => {
     for (const v of ["", "shipped", "yes", "13/45/2026", "2026-02-30", "12", null, undefined]) expect(marketoDate(v)).toBe("");
   });
 });
+
+describe("people who claim on a team page", () => {
+  const when = new Date("2026-12-13T15:00:00Z");
+  it("are read from what they typed on the form", () => {
+    expect(teamClaimFrom(9, { Email: " Jo@MB2.com ", "First name": "Jo", "Last name": "Lee", "Company / Practice": "MB2 Dental", Gift: "Yeti Mug" }, when, { shipped: new Set(["jo@mb2.com"]) })).toEqual({
+      pageId: 9, email: "jo@mb2.com", firstName: "Jo", lastName: "Lee", company: "MB2 Dental", gift: "Yeti Mug", claimedOn: "2026-12-13", listed: { claimed: false, shipped: true, delivered: false },
+    });
+  });
+  it("are skipped when the email isn't a usable address", () => {
+    for (const Email of ["", "not an email", "a@b", "Holiday gift from dandy - no response required"]) expect(teamClaimFrom(9, { Email }, when, {})).toBeNull();
+  });
+  it("go to the list once each, and are remembered on their page", () => {
+    const c = (pageId: number, email: string, listed = false) => ({ pageId, email, firstName: "", lastName: "", company: "", gift: "", claimedOn: "", listed: { claimed: listed } });
+    const b = teamClaimBatch([c(9, "a@mb2.com"), c(9, "b@mb2.com", true), c(9, "a@mb2.com"), c(10, "c@mb2.com"), c(10, "d@mb2.com")], "claimed", 2);
+    expect(b.leads.map((l) => l.email)).toEqual(["a@mb2.com", "c@mb2.com"]);
+    expect(b.waiting).toBe(1);
+    // Only those Marketo took are remembered.
+    expect([...b.marksFor(["A@mb2.com"])]).toEqual([[9, ["a@mb2.com"]]]);
+  });
+  it("go to shipped and delivered on their own dates, not the rest of the team's", () => {
+    const c = (email: string) => ({ pageId: 9, email, firstName: "", lastName: "", company: "", gift: "", claimedOn: "", listed: {} });
+    const dated = withTeamDates([c("a@mb2.com"), c("b@mb2.com"), c("c@mb2.com")], new Map([[9, "mb2-gift"]]), new Map([
+      ["mb2-gift|a@mb2.com", { shipDate: "12/15/2026", deliveredDate: "" }],
+      ["mb2-gift|b@mb2.com", { shipDate: "12/15/2026", deliveredDate: "12/18/2026" }],
+    ]));
+    expect(teamClaimBatch(dated, "shipped", 300).leads.map((l) => [l.email, l.shippedOn])).toEqual([["a@mb2.com", "2026-12-15"], ["b@mb2.com", "2026-12-15"]]);
+    expect(teamClaimBatch(dated, "delivered", 300).leads.map((l) => [l.email, l.deliveredOn])).toEqual([["b@mb2.com", "2026-12-18"]]);
+    expect(teamClaimBatch(dated, "claimed", 300).leads).toHaveLength(3);
+  });
+});
+

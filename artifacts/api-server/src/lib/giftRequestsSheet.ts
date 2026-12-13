@@ -29,7 +29,7 @@ import { parseTemplatesTab, type EmailTemplate } from "./giftRequestEmail";
 import { checkGiftLink, sendGiftRequestEmail, sheetEmailsInLastDay } from "./giftRequestSend";
 import { marketoService } from "./marketo-service";
 import { syncLinksToMarketoStaticList } from "./notifications";
-import { loadTrackPages, markTracked, trackingBatch, trackingExtra, type TrackKind } from "./giftMarketoTracking";
+import { loadTeamClaims, loadTrackPages, markTeamClaims, markTracked, teamClaimBatch, trackingBatch, trackingExtra, withTeamDates, type TeamClaim, type TrackKind } from "./giftMarketoTracking";
 import { parseNoteOptions, makeLimiter, marketoLeads, marketoOutcomes, parseRequestsTab, planRequests, planSends, sendWritesFor, writesFor, REQUEST_TIERS, type CellNote, type CreateRequest, type RequestAudience, type RequestTier, type RequestsTab } from "./giftRequestRows";
 
 export const GIFT_REQUESTS_PROVIDER = "gift_requests";
@@ -386,6 +386,7 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
     if (!lists.some(([, id]) => id)) return;
     const withDetails = !!(m.giftField || m.claimedDateField);
     let tracked: Awaited<ReturnType<typeof loadTrackPages>>;
+    let teamClaims: TeamClaim[] = [];
     let creds: NonNullable<typeof marketo>;
     try {
       const got = marketo ?? (await marketoService.getFormSyncCredentials(tenantId));
@@ -394,8 +395,11 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
       // Read again: this check's new pages count too.
       const pages = (await campaignGiftPages(tenantId, cfg.origin)).pages.filter((p) => !isTestGiftPage(p));
       // Ship and delivered dates live on the gifting sheet, not in LP Studio.
-      if (m.shippedListId || m.deliveredListId) await addShipStatus(tenantId, pages);
+      const teamDates = m.shippedListId || m.deliveredListId ? await addShipStatus(tenantId, pages) : new Map<string, { shipDate: string; deliveredDate: string }>();
       tracked = await loadTrackPages(tenantId, pages);
+      if (m.claimedListId || m.shippedListId || m.deliveredListId) {
+        teamClaims = withTeamDates(await loadTeamClaims(tenantId, pages), new Map(pages.map((p) => [p.id, p.slug])), teamDates);
+      }
     } catch (err) {
       run.problems.push(`Marketo tracking: ${err instanceof Error ? err.message : "the push failed"}`);
       return;
@@ -416,6 +420,26 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
         if (result.failed) run.problems.push(`Marketo turned down ${result.failed} ${result.failed === 1 ? "person" : "people"} for the ${label} list${result.reasons[0] ? `: ${result.reasons[0]}` : "."}`);
       } catch (err) {
         run.problems.push(`Marketo tracking (${label} list): ${err instanceof Error ? err.message : "the push failed"}`);
+      }
+    }
+    // Team pages: each person who claimed, under the email they typed, then
+    // again when their own gift ships and is delivered. Their gift-link field
+    // is left alone (the link is the team's, not theirs).
+    for (const [kind, listId, label] of lists) {
+      if (kind === "page" || !listId || !teamClaims.length) continue;
+      try {
+        const batch = teamClaimBatch(teamClaims, kind, MARKETO_PER_RUN);
+        if (!batch.leads.length) continue;
+        const result = await syncLinksToMarketoStaticList(creds, {
+          listId, linkFieldName: "", allowNoLink: true,
+          rows: batch.leads.map((c) => ({ email: c.email, firstName: c.firstName, lastName: c.lastName, company: c.company, link: "", extra: trackingExtra(c, kind, m) })),
+        });
+        await markTeamClaims(tenantId, kind, batch.marksFor(result.listed));
+        const n = result.listed.length;
+        if (kind === "claimed") run.trackedClaims = (run.trackedClaims ?? 0) + n; else if (kind === "shipped") run.trackedShipped = (run.trackedShipped ?? 0) + n; else run.trackedDelivered = (run.trackedDelivered ?? 0) + n;
+        if (result.failed) run.problems.push(`Marketo turned down ${result.failed} ${result.failed === 1 ? "person" : "people"} from a team page for the ${label} list${result.reasons[0] ? `: ${result.reasons[0]}` : "."}`);
+      } catch (err) {
+        run.problems.push(`Marketo tracking (team pages, ${label} list): ${err instanceof Error ? err.message : "the push failed"}`);
       }
     }
   }

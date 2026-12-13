@@ -9,10 +9,12 @@ const h = vi.hoisted(() => {
   const state = {
     tabs: {} as Record<string, string[][]>,
     integrations: {} as Record<string, { config: unknown; enabled: boolean }>,
-    pages: [] as Array<{ recipientEmail: string; url: string; id?: number; redeemedAt?: Date | null; giftChosen?: string; shipDate?: string; deliveredDate?: string }>,
+    pages: [] as Array<{ recipientEmail: string; slug?: string; url: string; id?: number; redeemedAt?: Date | null; giftChosen?: string; shipDate?: string; deliveredDate?: string }>,
     locked: true,
     writeFails: null as null | { code: number; message: string },
     emails: [] as Array<{ email: string; link: string; rep: string }>,
+    teamDates: new Map<string, { shipDate: string; deliveredDate: string }>(),
+    teamClaims: [] as Array<{ pageId: number; email: string; firstName: string; lastName: string; company: string; gift: string; claimedOn: string }>,
     marketo: [] as Array<{ listId: string; linkFieldName: string; rows: Array<{ email: string; link: string; extra?: Record<string, string> }> }>,
     marketoRejects: new Set<string>(),
     marks: new Set<string>(),
@@ -55,7 +57,7 @@ vi.mock("./google-sheets", () => ({
     }
   },
 }));
-vi.mock("./giftPagesSheet", () => ({ campaignGiftPages: async () => ({ pages: h.state.pages, formIds: [7] }), addShipStatus: async () => {}, GIFT_SOURCE_SLUGS: { mid: "holiday-gifts-mid", premium: "holiday-gifts-premium", swag: "holiday-gifts-swag" } }));
+vi.mock("./giftPagesSheet", () => ({ campaignGiftPages: async () => ({ pages: h.state.pages, formIds: [7] }), addShipStatus: async () => h.state.teamDates, GIFT_SOURCE_SLUGS: { mid: "holiday-gifts-mid", premium: "holiday-gifts-premium", swag: "holiday-gifts-swag" } }));
 vi.mock("./sales/rep-directory", async () => ({
   loadRepDirectory: async () => new Map([["rep@dandy.test", { name: "Sam Rep", email: "rep@dandy.test", phone: "" }], ["other@dandy.test", { name: "Other Rep", email: "other@dandy.test", phone: "" }]]),
   sanitizeGiftProps: (await vi.importActual<typeof import("./sales/rep-directory-match")>("./sales/rep-directory-match")).sanitizeGiftProps,
@@ -94,6 +96,10 @@ vi.mock("./giftMarketoTracking", async () => ({
   loadTrackPages: async (_t: number, pages: Array<{ id?: number; recipientEmail: string; url: string; redeemedAt?: Date | null; giftChosen?: string; shipDate?: string; deliveredDate?: string }>) =>
     pages.map((p, i) => ({ id: p.id ?? i + 1, email: p.recipientEmail, firstName: "", lastName: "", company: "", link: p.url, claimed: !!p.redeemedAt, gift: p.giftChosen ?? "", claimedOn: p.redeemedAt ? p.redeemedAt.toISOString().slice(0, 10) : "", shipped: !!p.shipDate, shippedOn: p.shipDate ?? "", delivered: !!p.deliveredDate, deliveredOn: p.deliveredDate ?? "", detailed: h.state.marks.has(`detail:${p.recipientEmail}`), listed: Object.fromEntries(["page", "claimed", "shipped", "delivered"].map((k) => [k, h.state.marks.has(`${k}:${p.recipientEmail}`)])) })),
   trackingExtra: (await vi.importActual<typeof import("./giftMarketoTracking")>("./giftMarketoTracking")).trackingExtra,
+  teamClaimBatch: (await vi.importActual<typeof import("./giftMarketoTracking")>("./giftMarketoTracking")).teamClaimBatch,
+  withTeamDates: (await vi.importActual<typeof import("./giftMarketoTracking")>("./giftMarketoTracking")).withTeamDates,
+  loadTeamClaims: async () => h.state.teamClaims.map((c) => ({ ...c, listed: Object.fromEntries(["claimed", "shipped", "delivered"].map((k) => [k, h.state.marks.has(`team-${k}:${c.email}`)])) })),
+  markTeamClaims: async (_t: number, kind: string, byPage: Map<number, string[]>) => { for (const emails of byPage.values()) for (const e of emails) h.state.marks.add(`team-${kind}:${e}`); },
   markTracked: async (_t: number, kind: string, ids: number[], withDetails = false) => { for (const id of ids) { const p = h.state.pages.find((x, i) => ((x as { id?: number }).id ?? i + 1) === id); if (p) { h.state.marks.add(`${kind}:${p.recipientEmail}`); if (withDetails && kind === "claimed") h.state.marks.add(`detail:${p.recipientEmail}`); } } },
 }));
 vi.mock("./logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
@@ -119,7 +125,7 @@ const setup = (config: Record<string, unknown> = {}) => {
 };
 
 beforeEach(() => {
-  Object.assign(h.state, { tabs: {}, integrations: {}, pages: [], locked: true, writeFails: null, emails: [], marketo: [], created: [], seq: 0 });
+  Object.assign(h.state, { tabs: {}, integrations: {}, pages: [], locked: true, writeFails: null, emails: [], marketo: [], teamClaims: [], teamDates: new Map(), created: [], seq: 0 });
   h.state.marketoRejects.clear(); h.state.blocked.clear(); h.state.marks.clear();
   setup();
 });
@@ -407,6 +413,36 @@ describe("campaigns", () => {
     ]);
     expect([run?.trackedClaims, run?.trackedShipped, run?.trackedDelivered, run?.problems]).toEqual([1, 1, undefined, []]);
     h.state.marketo.length = 0;
+    await runGiftRequests(1);
+    expect(h.state.marketo).toEqual([]);
+  });
+  it("team pages: each person who claimed goes to the claimed list under the email they typed, once, with no gift link", async () => {
+    h.state.integrations.marketo = { enabled: true, config: {} };
+    h.state.tabs[PICK] = [HEADER];
+    h.state.teamClaims = [{ pageId: 90, email: "jo@mb2.com", firstName: "Jo", lastName: "Lee", company: "MB2", gift: "Yeti Mug", claimedOn: "2026-12-13" }];
+    setup({ marketo: { claimedListId: "701", linkField: "giftLink", giftField: "giftChosen", claimedDateField: "giftClaimed" } });
+    const run = await runGiftRequests(1);
+    expect(h.state.marketo).toHaveLength(1);
+    expect(h.state.marketo[0]).toMatchObject({ listId: "701", linkFieldName: "" });
+    expect(h.state.marketo[0].rows).toEqual([{ email: "jo@mb2.com", firstName: "Jo", lastName: "Lee", company: "MB2", link: "", extra: { giftChosen: "Yeti Mug", giftClaimed: "2026-12-13" } }]);
+    expect([run?.trackedClaims, run?.problems]).toEqual([1, []]);
+    h.state.marketo.length = 0;
+    await runGiftRequests(1);
+    expect(h.state.marketo).toEqual([]);
+    // Their own gift ships: they go to the shipped list with their ship date, once.
+    h.state.pages = [{ id: 90, slug: "mb2-gift", recipientEmail: "", url: "https://gifts.test/mb2-gift" }];
+    h.state.teamDates = new Map([["mb2-gift|jo@mb2.com", { shipDate: "12/15/2026", deliveredDate: "" }]]);
+    setup({ marketo: { claimedListId: "701", shippedListId: "702", deliveredListId: "703", shipDateField: "giftShipped" } });
+    const shipRun = await runGiftRequests(1);
+    expect(h.state.marketo.map((x) => [x.listId, x.rows.map((r) => [r.email, r.extra])])).toEqual([["702", [["jo@mb2.com", { giftShipped: "2026-12-15" }]]]]);
+    expect([shipRun?.trackedShipped, shipRun?.trackedDelivered]).toEqual([1, undefined]);
+    h.state.marketo.length = 0;
+    await runGiftRequests(1);
+    expect(h.state.marketo).toEqual([]);
+    h.state.pages = [];
+    // Only the claimed list: with just a "page made" list, team claimers go nowhere.
+    h.state.marks.clear();
+    setup({ marketo: { claimedListId: "", shippedListId: "", deliveredListId: "", pageListId: "700" } });
     await runGiftRequests(1);
     expect(h.state.marketo).toEqual([]);
   });
