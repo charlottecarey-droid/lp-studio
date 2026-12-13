@@ -82,18 +82,30 @@ export function composeGiftEmail(cell: string, templates: EmailTemplate[], v: Em
 
 const esc = (s: string): string => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** The body as HTML: the same words, the gift link clickable, nothing else. */
-export function giftEmailHtml(body: string, link: string): string {
+/** The gift page's preview picture, shown under the email as a card that opens the page. */
+export interface GiftEmailCard { imageUrl: string; linkLabel: string }
+const DEFAULT_CARD_LABEL = "Choose your gift";
+const isHttpUrl = (v: string): boolean => /^https?:\/\/[^\s"<>]+$/i.test(v);
+
+/** The body as HTML: the same words, the gift link clickable, and the page's preview card underneath when there is one. */
+export function giftEmailHtml(body: string, link: string, card?: GiftEmailCard | null): string {
   const anchor = `<a href="${esc(link)}" target="_blank">${esc(link)}</a>`;
   const html = esc(body).split(esc(link)).join(anchor).replace(/\n/g, "<br>");
-  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#111;">${html}</div>`;
+  let preview = "";
+  if (card && isHttpUrl(card.imageUrl)) {
+    const label = esc(card.linkLabel.trim() || DEFAULT_CARD_LABEL);
+    preview =
+      `<p style="margin:16px 0 0;"><a href="${esc(link)}" target="_blank" style="text-decoration:none;"><img src="${esc(card.imageUrl)}" alt="${label}" width="480" style="display:block;width:480px;max-width:100%;border:1px solid #e4e7ec;border-radius:12px;" /></a></p>` +
+      `<p style="margin:10px 0 0;"><a href="${esc(link)}" target="_blank" style="color:#2563eb;font-weight:bold;">${label} &rarr;</a></p>`;
+  }
+  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#111;">${html}${preview}</div>`;
 }
 
 const b64Lines = (s: string): string => Buffer.from(s, "utf8").toString("base64").replace(/(.{76})/g, "$1\r\n");
 const encodeHeader = (s: string): string => `=?UTF-8?B?${Buffer.from(s.replace(/[\r\n]+/g, " ").trim(), "utf8").toString("base64")}?=`;
 
 /** The whole message as Gmail wants it. No From header: Gmail fills in the connected account. */
-export function giftEmailMime(e: { to: string; subject: string; body: string; link: string }, boundary = `lp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}`): string {
+export function giftEmailMime(e: { to: string; subject: string; body: string; link: string; card?: GiftEmailCard | null }, boundary = `lp_${Date.now().toString(36)}_${Math.random().toString(36).slice(2)}`): string {
   return [
     // One address, on one line: a line break here would let a cell add headers of its own.
     `To: ${e.to.replace(/[\r\n]+/g, " ").trim()}`,
@@ -110,7 +122,7 @@ export function giftEmailMime(e: { to: string; subject: string; body: string; li
     "Content-Type: text/html; charset=UTF-8",
     "Content-Transfer-Encoding: base64",
     "",
-    b64Lines(giftEmailHtml(e.body, e.link)),
+    b64Lines(giftEmailHtml(e.body, e.link, e.card)),
     `--${boundary}--`,
     "",
   ].join("\r\n");

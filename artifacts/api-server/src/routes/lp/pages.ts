@@ -1499,6 +1499,44 @@ async function captureOgScreenshotToStorage(args: {
  * embed is a system surface; it gets the system card, deterministically.
  * Bumping CURRENT_OG_CARD_VERSION lazily regenerates every card on next copy.
  */
+export async function resolvePageEmailPreview(args: { tenantId: number; pageId: number; requestHost: string | null }): Promise<{ imageUrl: string; linkLabel: string | null } | null> {
+  const [page] = await db
+    .select({
+      id: lpPagesTable.id,
+      slug: lpPagesTable.slug,
+      ogImage: lpPagesTable.ogImage,
+      ogCardImage: lpPagesTable.ogCardImage,
+      ogCardVersion: lpPagesTable.ogCardVersion,
+      ogCardLinkLabel: lpPagesTable.ogCardLinkLabel,
+      emailEmbedSource: lpPagesTable.emailEmbedSource,
+    })
+    .from(lpPagesTable)
+    .where(and(eq(lpPagesTable.tenantId, args.tenantId), eq(lpPagesTable.id, args.pageId)));
+  const slug = (page?.slug ?? "").trim();
+  if (!page || !slug) return null;
+  // linkLabel is the caption on the link under the pasted image. Null lets
+  // the caller apply its built-in default rather than the page title, which
+  // reads like a filename in an email.
+  const linkLabel = (page.ogCardLinkLabel ?? "").trim() || null;
+
+  // Page-level opt-out of the designed card: emailEmbedSource='og' pins the
+  // embed to the explicit og_image (falling through to the card only when
+  // that field is empty or a known-bad legacy thum.io URL).
+  if (page.emailEmbedSource === "og") {
+    const explicit = (page.ogImage ?? "").trim();
+    if (explicit && !isLegacyThumioUrl(explicit)) return { imageUrl: explicit, linkLabel };
+  }
+
+  const card = (page.ogCardImage ?? "").trim();
+  if (card && page.ogCardVersion === CURRENT_OG_CARD_VERSION) return { imageUrl: card, linkLabel };
+  const imageUrl = await captureOgScreenshotToStorage({ pageId: page.id, slug, tenantId: args.tenantId, requestHost: args.requestHost });
+  await db
+    .update(lpPagesTable)
+    .set({ ogCardImage: imageUrl, ogCardVersion: CURRENT_OG_CARD_VERSION })
+    .where(eq(lpPagesTable.id, page.id));
+  return { imageUrl, linkLabel };
+}
+
 router.post("/lp/pages/:pageId/email-preview", async (req, res): Promise<void> => {
   const tenantId = getTenantId(req, res); if (tenantId === null) return;
   const id = parseInt(req.params.pageId, 10);
@@ -1507,55 +1545,12 @@ router.post("/lp/pages/:pageId/email-preview", async (req, res): Promise<void> =
     return;
   }
   try {
-    const [page] = await db
-      .select({
-        id: lpPagesTable.id,
-        slug: lpPagesTable.slug,
-        ogImage: lpPagesTable.ogImage,
-        ogCardImage: lpPagesTable.ogCardImage,
-        ogCardVersion: lpPagesTable.ogCardVersion,
-        ogCardLinkLabel: lpPagesTable.ogCardLinkLabel,
-        emailEmbedSource: lpPagesTable.emailEmbedSource,
-      })
-      .from(lpPagesTable)
-      .where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.id, id)));
-    const slug = (page?.slug ?? "").trim();
-    if (!page || !slug) {
+    const preview = await resolvePageEmailPreview({ tenantId, pageId: id, requestHost: getRequestHost(req) });
+    if (!preview) {
       res.status(404).json({ error: "Page not found" });
       return;
     }
-
-    // Page-level opt-out of the designed card: emailEmbedSource='og' pins the
-    // embed to the explicit og_image (falling through to the card only when
-    // that field is empty or a known-bad legacy thum.io URL).
-    if (page.emailEmbedSource === "og") {
-      const explicit = (page.ogImage ?? "").trim();
-      if (explicit && !isLegacyThumioUrl(explicit)) {
-        res.json({ imageUrl: explicit, linkLabel: (page.ogCardLinkLabel ?? "").trim() || null });
-        return;
-      }
-    }
-
-    const card = (page.ogCardImage ?? "").trim();
-    let imageUrl = "";
-    if (card && page.ogCardVersion === CURRENT_OG_CARD_VERSION) {
-      imageUrl = card;
-    } else {
-      imageUrl = await captureOgScreenshotToStorage({
-        pageId: page.id,
-        slug,
-        tenantId,
-        requestHost: getRequestHost(req),
-      });
-      await db
-        .update(lpPagesTable)
-        .set({ ogCardImage: imageUrl, ogCardVersion: CURRENT_OG_CARD_VERSION })
-        .where(eq(lpPagesTable.id, page.id));
-    }
-    // linkLabel is the caption on the link under the pasted image. Null lets
-    // the client apply its built-in default rather than the page title, which
-    // reads like a filename in an email.
-    res.json({ imageUrl, linkLabel: (page.ogCardLinkLabel ?? "").trim() || null });
+    res.json(preview);
   } catch (err) {
     console.error("email-preview error:", err);
     res.status(500).json({ error: "Failed to resolve a preview image for this page" });

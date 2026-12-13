@@ -70,4 +70,21 @@ describe("gift email", () => {
       expect(e.ok && e.body.includes("https://x.test/p/abc")).toBe(true);
     }
   });
+  it("puts the page's preview card under the words, linked to the gift, when there is one", () => {
+    const html = giftEmailHtml("Hi Jo,\nGift: https://x.test/p/abc", "https://x.test/p/abc", { imageUrl: "https://x.test/api/storage/card.png", linkLabel: "" });
+    expect(html).toContain('<a href="https://x.test/p/abc" target="_blank" style="text-decoration:none;"><img src="https://x.test/api/storage/card.png" alt="Choose your gift" width="480"');
+    expect(html).toContain("Choose your gift &rarr;</a>");
+    expect(html.indexOf("Hi Jo")).toBeLessThan(html.indexOf("<img"));
+    expect(giftEmailHtml("Hi", "https://x.test/p/abc", { imageUrl: "https://x.test/c.png", linkLabel: "Open <your> gift" })).toContain("Open &lt;your&gt; gift &rarr;");
+  });
+  it("sends the plain email when there is no picture, or its address isn't a web address", () => {
+    const plain = giftEmailHtml("Hi", "https://x.test/p/abc");
+    expect(plain).not.toContain("<img");
+    for (const bad of ["", "/api/storage/card.png", "javascript:alert(1)", 'https://x.test/a.png" onerror="x']) expect(giftEmailHtml("Hi", "https://x.test/p/abc", { imageUrl: bad, linkLabel: "" })).toBe(plain);
+  });
+  it("carries the card into the message Gmail sends", () => {
+    const mime = giftEmailMime({ to: "jo@acme.com", subject: "Hi", body: "Hi", link: "https://x.test/p/abc", card: { imageUrl: "https://x.test/c.png", linkLabel: "" } }, "b");
+    const htmlPart = Buffer.from(mime.split("Content-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n")[1].split("\r\n--b--")[0].replace(/\r\n/g, ""), "base64").toString("utf8");
+    expect(htmlPart).toContain('<img src="https://x.test/c.png"');
+  });
 });

@@ -16,7 +16,8 @@ import { resolveTenantSender } from "./tenantSender";
 import { sfdcService } from "./sfdc-service";
 import { broadcastSignal } from "../routes/sales/signals";
 import type { RepDirectory } from "./sales/rep-directory";
-import { composeGiftEmail, giftEmailHtml, giftEmailMime, type EmailTemplate } from "./giftRequestEmail";
+import { composeGiftEmail, giftEmailHtml, giftEmailMime, type EmailTemplate, type GiftEmailCard } from "./giftRequestEmail";
+import { resolvePageEmailPreview } from "../routes/lp/pages";
 import { isEmail, type SendRequest } from "./giftRequestRows";
 
 const CLAIM = "gift_email_claimed_at";
@@ -31,7 +32,7 @@ export async function sheetEmailsInLastDay(tenantId: number): Promise<Map<string
   return new Map(rows.map((r) => [r.rep, r.n]));
 }
 
-async function sendFromDomain(tenantId: number, e: { to: string; subject: string; body: string; link: string; repName: string; repEmail: string }): Promise<{ ok: true; id: string | null } | { ok: false; error: string }> {
+async function sendFromDomain(tenantId: number, e: { to: string; subject: string; body: string; link: string; card: GiftEmailCard | null; repName: string; repEmail: string }): Promise<{ ok: true; id: string | null } | { ok: false; error: string }> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) return { ok: false, error: "the sending domain isn't set up" };
   const sender = await resolveTenantSender(tenantId, "sales", { overrides: { senderName: e.repName, replyTo: e.repEmail } });
@@ -39,13 +40,30 @@ async function sendFromDomain(tenantId: number, e: { to: string; subject: string
     const resp = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({ from: sender.from, reply_to: e.repEmail, to: [e.to], subject: e.subject, html: giftEmailHtml(e.body, e.link), text: e.body }),
+      body: JSON.stringify({ from: sender.from, reply_to: e.repEmail, to: [e.to], subject: e.subject, html: giftEmailHtml(e.body, e.link, e.card), text: e.body }),
     });
     if (!resp.ok) return { ok: false, error: (await resp.text()).slice(0, 200) };
     const parsed = (await resp.json().catch(() => ({}))) as { id?: string };
     return { ok: true, id: parsed.id ?? null };
   } catch (err) {
     return { ok: false, error: String(err).slice(0, 200) };
+  }
+}
+
+/**
+ * The page's preview picture for the email, as an address a mail client can
+ * load. Made once per page and reused. An email still goes without one: a
+ * picture that can't be made must never hold up the gift.
+ */
+async function giftEmailCard(tenantId: number, pageId: number, link: string): Promise<GiftEmailCard | null> {
+  try {
+    const site = new URL(link);
+    const preview = await resolvePageEmailPreview({ tenantId, pageId, requestHost: site.host });
+    if (!preview?.imageUrl) return null;
+    return { imageUrl: new URL(preview.imageUrl, site.origin).toString(), linkLabel: preview.linkLabel ?? "" };
+  } catch (err) {
+    logger.warn({ err, tenantId, pageId }, "gift requests: couldn't make the email's preview picture; sending without it");
+    return null;
   }
 }
 
@@ -104,6 +122,8 @@ export async function sendGiftRequestEmail(tenantId: number, r: SendRequest, ctx
   const email = composeGiftEmail(r.template, ctx.templates, { firstName: r.first_name || String(vars.first_name ?? ""), company: r.company, link: r.link, repName: rep.name, repPhone: rep.phone });
   if (!email.ok) return no(email.why);
 
+  const card = await giftEmailCard(tenantId, page.id, r.link);
+
   // Claim the page before sending: a second run (or app instance) can't email it too.
   const claimed = await db.update(lpPagesTable)
     .set({ pageVariables: sql`coalesce(${lpPagesTable.pageVariables}, '{}'::jsonb) || jsonb_build_object(${CLAIM}::text, ${new Date().toISOString()}::text)` })
@@ -120,12 +140,12 @@ export async function sendGiftRequestEmail(tenantId: number, r: SendRequest, ctx
       .where(and(eq(lpGoogleConnectionsTable.tenantId, tenantId), sql`lower(${lpGoogleConnectionsTable.googleEmail}) = ${r.rep_email}`));
     const conn = conns.find((c) => canSendMail(c));
     if (conn) {
-      const g = await sendGmail(conn.id, giftEmailMime({ to: r.email, subject: email.subject, body: email.body, link: r.link }));
+      const g = await sendGmail(conn.id, giftEmailMime({ to: r.email, subject: email.subject, body: email.body, link: r.link, card }));
       if (g.ok) { via = "gmail"; providerId = g.messageId; }
       else logger.warn({ tenantId, connectionId: conn.id, reason: g.reason }, "gift requests: rep's Gmail wouldn't send; using the sending domain");
     }
     if (!via) {
-      const d = await sendFromDomain(tenantId, { to: r.email, subject: email.subject, body: email.body, link: r.link, repName: rep.name, repEmail: r.rep_email });
+      const d = await sendFromDomain(tenantId, { to: r.email, subject: email.subject, body: email.body, link: r.link, card, repName: rep.name, repEmail: r.rep_email });
       if (d.ok) { via = "domain"; providerId = d.id; } else failure = d.error;
     }
   } catch (err) {
