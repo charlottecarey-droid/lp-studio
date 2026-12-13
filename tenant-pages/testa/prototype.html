@@ -155,7 +155,7 @@
   .cards .dek { font-size: 15px; line-height: 1.45; margin-bottom: 8px; }
 
   /* ── sponsor content ─────────────────────────────────────── */
-  .sponsor { margin-top: 56px; background: var(--tint); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 0; }
+  .sponsor { margin-top: 44px; background: var(--tint); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 0; }
   .sponsor .label { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--rule); font-family: var(--sans); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
   .sponsor .label b { color: var(--ink); font-weight: 700; }
   .sponsor .label svg { height: 20px; width: auto; color: var(--ink); }
@@ -213,6 +213,9 @@
   .tiers .who { font-family: var(--sans); font-size: 10.5px; letter-spacing: .13em; text-transform: uppercase; color: var(--muted); }
   .tiers h4 { font-size: 21px; font-weight: 600; line-height: 1.15; margin: 8px 0 8px; }
   .tiers p { font-size: 15px; line-height: 1.45; color: var(--soft); }
+  .pod .pod-desc { font-size: 15px; line-height: 1.45; color: var(--soft); margin: 4px 0 10px; }
+  .pod ol { margin-bottom: 14px; }
+  .pod .btn { display: block; text-align: center; }
   .founding { display: flex; align-items: center; gap: 12px; margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--rule); font-family: var(--sans); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
   .founding svg { height: 19px; width: auto; color: var(--ink); }
   .tiers .slot { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; font-family: var(--sans); font-size: 11.5px; font-weight: 600; color: var(--ink); }
@@ -324,9 +327,9 @@
 <header class="wrap" id="top">
   <div class="util">
     <div class="date"><span id="today">DSO Now</span><small>Today's edition</small></div>
-    <a class="presented" href="https://www.meetdandy.com/solutions/dso/" target="_blank" rel="noopener" aria-label="In partnership with Dandy">In partnership with <svg role="img" aria-label="Dandy" viewBox="0 0 103 37" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13.9918 1.44019V7.70147C12.9219 7.09911 11.636 6.79355 10.1636 6.79355C7.31926 6.79355 4.74754 7.88547 2.924 9.86779C1.01102 11.9476 0 14.8521 0 18.2691C0 23.3092 2.7146 28.3953 8.77963 28.3953C10.7919 28.3953 12.7823 27.3702 13.9918 25.7471V27.8401H19.7907V0H18.4383L13.9918 1.44019ZM6.01813 16.8004C6.01813 12.3408 7.6999 9.34428 10.2018 9.34428C12.7037 9.34428 13.9907 11.3726 13.9907 15.3712V23.7506C13.0091 24.5994 12.0504 24.9312 10.5966 24.9312C9.14281 24.9312 7.92566 24.0978 7.11204 22.4528C6.4064 21.0257 6.01704 19.0182 6.01704 16.8004H6.01813Z" fill="currentColor"/><path d="M76.4111 1.44019V7.70147C75.3319 7.09911 74.0349 6.79355 72.5497 6.79355C69.6806 6.79355 67.0865 7.88547 65.2471 9.86779C63.3175 11.9476 62.2977 14.8521 62.2977 18.2691C62.2977 23.3092 65.0359 28.3953 71.1536 28.3953C73.1834 28.3953 75.1911 27.3702 76.4111 25.7471V27.8401H82.2605V0H80.8963L76.4111 1.44019ZM68.3692 16.8004C68.3692 12.3408 70.0656 9.34428 72.5893 9.34428C75.113 9.34428 76.4111 11.3726 76.4111 15.3712V23.7506C75.421 24.5994 74.454 24.9312 72.9875 24.9312C71.5211 24.9312 70.2933 24.0978 69.4727 22.4528C68.7609 21.0257 68.3681 19.0182 68.3681 16.8004H68.3692Z" fill="currentColor"/><path d="M54.1175 6.88379C51.8661 6.88379 49.871 7.89657 47.8649 10.0642V6.88379H46.4791L41.9907 8.32048V27.8791H47.8385L47.866 12.8567C49.2364 11.5096 50.5133 10.8541 51.7671 10.8541C54.1999 10.8541 54.7103 12.7671 54.7103 14.3721V27.8791H60.5768L60.5405 13.8181C60.5405 9.41193 58.1989 6.88379 54.1175 6.88379Z" fill="currentColor"/><path d="M101.363 6.88488L96.9346 8.32107L96.951 21.1878C95.5794 22.5792 94.3357 23.2279 93.0384 23.2279C90.623 23.2279 90.1152 21.3156 90.1152 19.7112L90.1556 6.88379H88.7775L84.3256 8.31998V20.2649C84.3256 24.6707 86.6504 27.1968 90.7027 27.1968C92.9216 27.1968 94.9013 26.1866 96.9062 24.0241V29.1933C96.9062 32.5342 95.5412 34.6923 93.4272 34.6923C91.6505 34.6923 90.5029 33.5751 90.5029 31.8462C90.5029 31.1297 90.7081 30.4111 91.1144 29.711L91.2159 29.5363L86.1852 27.8871L86.1197 28.004C85.5988 28.9246 85.3466 29.7929 85.3466 30.659C85.3466 32.3791 86.2584 33.977 87.9149 35.1576C89.5812 36.3459 91.8624 37.0001 94.34 37.0001C99.599 37.0001 102.74 34.0818 102.74 29.1933V6.88488H101.365H101.363Z" fill="currentColor"/><path d="M39.5814 14.6757C39.5814 9.79648 36.4396 6.88379 31.1754 6.88379C28.6958 6.88379 26.4129 7.53675 24.7453 8.72275C23.0874 9.90113 22.1749 11.4959 22.1749 13.2128C22.1749 14.0761 22.4285 14.9427 22.9487 15.8628L23.0142 15.9794L28.0489 14.3334L27.9472 14.159C27.5407 13.4591 27.3352 12.7419 27.3352 12.0279C27.3352 10.3023 28.4838 9.18713 30.2618 9.18713C32.3764 9.18713 33.7436 11.3411 33.7436 14.6757V15.2556L31.7317 15.7014C29.4575 16.2138 26.8708 16.8504 24.9704 17.9274C22.8754 19.1145 21.8558 20.6886 21.8558 22.7379C21.8558 26.0692 24.2207 28.3954 27.6063 28.3954C30.3602 28.3954 32.2245 27.4514 33.7425 25.2614V27.8231H39.5792V14.6746L39.5814 14.6757ZM27.8915 22.1852C27.8915 19.9222 29.2171 18.6218 32.3229 17.838L33.7447 17.4924V22.6998C32.9993 24.1648 31.8683 24.9072 30.382 24.9072C28.9854 24.9072 27.8915 23.7113 27.8915 22.1852Z" fill="currentColor"/></svg></a>
+    <a class="presented" href="https://www.meetdandy.com/solutions/dso/" target="_blank" rel="noopener" aria-label="Published by Dandy">Published by <svg role="img" aria-label="Dandy" viewBox="0 0 103 37" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13.9918 1.44019V7.70147C12.9219 7.09911 11.636 6.79355 10.1636 6.79355C7.31926 6.79355 4.74754 7.88547 2.924 9.86779C1.01102 11.9476 0 14.8521 0 18.2691C0 23.3092 2.7146 28.3953 8.77963 28.3953C10.7919 28.3953 12.7823 27.3702 13.9918 25.7471V27.8401H19.7907V0H18.4383L13.9918 1.44019ZM6.01813 16.8004C6.01813 12.3408 7.6999 9.34428 10.2018 9.34428C12.7037 9.34428 13.9907 11.3726 13.9907 15.3712V23.7506C13.0091 24.5994 12.0504 24.9312 10.5966 24.9312C9.14281 24.9312 7.92566 24.0978 7.11204 22.4528C6.4064 21.0257 6.01704 19.0182 6.01704 16.8004H6.01813Z" fill="currentColor"/><path d="M76.4111 1.44019V7.70147C75.3319 7.09911 74.0349 6.79355 72.5497 6.79355C69.6806 6.79355 67.0865 7.88547 65.2471 9.86779C63.3175 11.9476 62.2977 14.8521 62.2977 18.2691C62.2977 23.3092 65.0359 28.3953 71.1536 28.3953C73.1834 28.3953 75.1911 27.3702 76.4111 25.7471V27.8401H82.2605V0H80.8963L76.4111 1.44019ZM68.3692 16.8004C68.3692 12.3408 70.0656 9.34428 72.5893 9.34428C75.113 9.34428 76.4111 11.3726 76.4111 15.3712V23.7506C75.421 24.5994 74.454 24.9312 72.9875 24.9312C71.5211 24.9312 70.2933 24.0978 69.4727 22.4528C68.7609 21.0257 68.3681 19.0182 68.3681 16.8004H68.3692Z" fill="currentColor"/><path d="M54.1175 6.88379C51.8661 6.88379 49.871 7.89657 47.8649 10.0642V6.88379H46.4791L41.9907 8.32048V27.8791H47.8385L47.866 12.8567C49.2364 11.5096 50.5133 10.8541 51.7671 10.8541C54.1999 10.8541 54.7103 12.7671 54.7103 14.3721V27.8791H60.5768L60.5405 13.8181C60.5405 9.41193 58.1989 6.88379 54.1175 6.88379Z" fill="currentColor"/><path d="M101.363 6.88488L96.9346 8.32107L96.951 21.1878C95.5794 22.5792 94.3357 23.2279 93.0384 23.2279C90.623 23.2279 90.1152 21.3156 90.1152 19.7112L90.1556 6.88379H88.7775L84.3256 8.31998V20.2649C84.3256 24.6707 86.6504 27.1968 90.7027 27.1968C92.9216 27.1968 94.9013 26.1866 96.9062 24.0241V29.1933C96.9062 32.5342 95.5412 34.6923 93.4272 34.6923C91.6505 34.6923 90.5029 33.5751 90.5029 31.8462C90.5029 31.1297 90.7081 30.4111 91.1144 29.711L91.2159 29.5363L86.1852 27.8871L86.1197 28.004C85.5988 28.9246 85.3466 29.7929 85.3466 30.659C85.3466 32.3791 86.2584 33.977 87.9149 35.1576C89.5812 36.3459 91.8624 37.0001 94.34 37.0001C99.599 37.0001 102.74 34.0818 102.74 29.1933V6.88488H101.365H101.363Z" fill="currentColor"/><path d="M39.5814 14.6757C39.5814 9.79648 36.4396 6.88379 31.1754 6.88379C28.6958 6.88379 26.4129 7.53675 24.7453 8.72275C23.0874 9.90113 22.1749 11.4959 22.1749 13.2128C22.1749 14.0761 22.4285 14.9427 22.9487 15.8628L23.0142 15.9794L28.0489 14.3334L27.9472 14.159C27.5407 13.4591 27.3352 12.7419 27.3352 12.0279C27.3352 10.3023 28.4838 9.18713 30.2618 9.18713C32.3764 9.18713 33.7436 11.3411 33.7436 14.6757V15.2556L31.7317 15.7014C29.4575 16.2138 26.8708 16.8504 24.9704 17.9274C22.8754 19.1145 21.8558 20.6886 21.8558 22.7379C21.8558 26.0692 24.2207 28.3954 27.6063 28.3954C30.3602 28.3954 32.2245 27.4514 33.7425 25.2614V27.8231H39.5792V14.6746L39.5814 14.6757ZM27.8915 22.1852C27.8915 19.9222 29.2171 18.6218 32.3229 17.838L33.7447 17.4924V22.6998C32.9993 24.1648 31.8683 24.9072 30.382 24.9072C28.9854 24.9072 27.8915 23.7113 27.8915 22.1852Z" fill="currentColor"/></svg></a>
     <div class="actions">
-      <a class="link" href="mailto:contact@dsonow.com?subject=Tip%20for%20DSO%20Now">Send a tip</a>
+      <a class="link" href="#voices">Contribute</a>
       <a class="btn" href="#newsletter">Subscribe</a>
     </div>
   </div>
@@ -336,14 +339,12 @@
   </div>
   <nav class="sections" aria-label="Sections">
     <ul>
-      <li><a href="#top">Economics</a></li>
-      <li><a href="#desks">Deals</a></li>
-      <li><a href="#desks">Operations</a></li>
-      <li><a href="#desks">Clinical</a></li>
-      <li><a href="#ideas">Technology</a></li>
-      <li><a href="#ideas">Workforce</a></li>
-      <li><a href="#index">The Growth Index</a></li>
-      <li><a href="#standards">Standards</a></li>
+      <li><a href="#index">Research</a></li>
+      <li><a href="#conversations">Conversations</a></li>
+      <li><a href="#ideas">Playbooks</a></li>
+      <li><a href="#voices">Voices</a></li>
+      <li><a href="#conversations">The Margin Line</a></li>
+      <li><a href="#standards">About</a></li>
     </ul>
   </nav>
 </header>
@@ -357,25 +358,25 @@
           <span class="kicker">Analysis</span>
           <h3><a href="#" data-story="pricing-pressure">Quarter-end pricing pressure across hygiene and endo</a></h3>
           <p class="dek">What claims data, payer-mix shifts and chair-time models say about protecting margin this quarter.</p>
-          <span class="meta"><b>Economics Desk</b> · <span data-rt="pricing-pressure"></span></span>
+          <span class="meta"><b>DSO Now Editors</b> · <span data-rt="pricing-pressure"></span></span>
         </article>
         <article class="story">
           <span class="kicker">Deals</span>
           <h3><a href="#" data-story="selling-to-a-dso">Selling to a DSO: what buyers discount first</a></h3>
           <p class="dek">Add-backs, provider-compensation normalization and the lease risks that quietly drag on value.</p>
-          <span class="meta"><b>Deals Desk</b> · <span data-rt="selling-to-a-dso"></span></span>
+          <span class="meta"><b>DSO Now Editors</b> · <span data-rt="selling-to-a-dso"></span></span>
         </article>
         <article class="story">
           <span class="kicker">Strategy</span>
           <h3><a href="#" data-story="de-novo-vs-acquisition">De novos vs. acquisitions: a 24-month P&amp;L view</a></h3>
           <p class="dek">Startup costs, ramp curves, integration burden — and where underwriters haircut the plan first.</p>
-          <span class="meta"><b>Economics Desk</b> · <span data-rt="de-novo-vs-acquisition"></span></span>
+          <span class="meta"><b>DSO Now Editors</b> · <span data-rt="de-novo-vs-acquisition"></span></span>
         </article>
         <article class="story">
           <span class="kicker">Operations</span>
           <h3><a href="#" data-story="late-close">The late-close problem: why operating data arrives too late to use</a></h3>
           <p class="dek">When the month's numbers land weeks after the month ends, leaders manage by memory. How finance teams are shortening the lag.</p>
-          <span class="meta"><b>Operations Desk</b> · <span data-rt="late-close"></span></span>
+          <span class="meta"><b>DSO Now Editors</b> · <span data-rt="late-close"></span></span>
         </article>
       </div>
 
@@ -424,16 +425,16 @@
       </div>
 
       <div class="side">
-        <div class="briefing">
-          <h2>The Briefing</h2>
-          <p class="sub">Five things operators are reading now</p>
+        <div class="briefing pod">
+          <h2>The Margin Line</h2>
+          <p class="sub">The DSO Now podcast, hosted by Joe Lynch</p>
+          <p class="pod-desc">How America’s most successful dental organizations scale, from single practices to multi-state groups.</p>
           <ol>
-            <li><div><h3><a href="#" data-story="monday-report">The one report your chief clinical officer needs every Monday</a></h3><span class="meta">Clinical</span></div></li>
-            <li><div><h3><a href="#" data-story="lab-consolidation">Lab consolidation without a mandate</a></h3><span class="meta">Operations</span></div></li>
-            <li><div><h3><a href="#" data-story="associate-comp">Associate compensation models that survive diligence</a></h3><span class="meta">Workforce</span></div></li>
-            <li><div><h3><a href="#" data-story="payer-mix">Reading payer-mix drift before it reaches the P&amp;L</a></h3><span class="meta">Economics</span></div></li>
-            <li><div><h3><a href="#" data-story="recall-levers">EBITDA expansion levers hidden in recall</a></h3><span class="meta">Operations</span></div></li>
+            <li><div><h3><a href="https://podcasts.apple.com/us/podcast/the-margin-line/id1853120971" target="_blank" rel="noopener">Mary Ladd and Dalton Albertin, LADD Dental Group</a></h3><span class="meta">Conversation</span></div></li>
+            <li><div><h3><a href="https://podcasts.apple.com/us/podcast/the-margin-line/id1853120971" target="_blank" rel="noopener">Dr. Layla Lohmann and David Lohmann, Apex Dental Partners</a></h3><span class="meta">Conversation</span></div></li>
+            <li><div><h3><a href="https://podcasts.apple.com/us/podcast/the-margin-line/id1853120971" target="_blank" rel="noopener">Enable Dental</a></h3><span class="meta">Conversation</span></div></li>
           </ol>
+          <a class="btn ghost" href="https://podcasts.apple.com/us/podcast/the-margin-line/id1853120971" target="_blank" rel="noopener">Listen on Apple Podcasts</a>
         </div>
         <div class="signup">
           <span class="kicker">Newsletter</span>
@@ -452,10 +453,10 @@
   <!-- ══ GROWTH INDEX ══ -->
   <section id="index" class="home-only">
     <div class="wrap">
-      <div class="sec-head"><h2>The Growth Index</h2><span>Our quarterly map of DSO unit economics</span></div>
+      <div class="sec-head"><h2>Research</h2><span>Original data and benchmarks</span></div>
       <div class="index-grid">
         <div>
-          <span class="kicker">Featured analysis</span>
+          <span class="kicker">The Growth Index</span>
           <h3>Where the chair-hours went: productivity by region, quarter by quarter</h3>
           <p class="dek">Visit volume, payer-mix drift and chair-hour productivity across hygiene, endodontics and oral surgery — tracked every quarter and broken out by region.</p>
           <div class="figures">
@@ -487,55 +488,37 @@
     </div>
   </section>
 
-  <!-- ══ IDEAS ══ -->
-  <section id="ideas" class="home-only">
+  <!-- ══ CONVERSATIONS ══ -->
+  <section id="conversations" class="home-only">
     <div class="wrap">
-      <div class="sec-head"><h2>Ideas &amp; Analysis</h2><span>For the people who run multi-site groups</span></div>
-      <div class="cards">
+      <div class="sec-head"><h2>Conversations</h2><span>Interviews and The Margin Line</span></div>
+      <div class="more-grid">
         <article class="story">
-          <a href="#" data-story="integration-costs">
-            <div class="art"><svg viewBox="0 0 400 260" role="img" aria-label="Illustration: two overlapping circles"><rect width="400" height="260" fill="#f0ebde"/><circle cx="155" cy="130" r="92" fill="#101c30"/><circle cx="245" cy="130" r="92" fill="#b3261e" style="mix-blend-mode:multiply"/><line x1="0" y1="222" x2="400" y2="222" stroke="#101c30" stroke-width="1"/></svg></div>
-            <span class="kicker">Deals</span>
-            <h3>What integration really costs in the first 18 months</h3>
-          </a>
-          <p class="dek">The line items that never make the model — and how disciplined acquirers budget for them.</p>
-          <span class="meta"><b>Deals Desk</b> · <span data-rt="integration-costs"></span></span>
+          <span class="kicker">The Margin Line</span>
+          <h3><a href="https://podcasts.apple.com/us/podcast/the-margin-line/id1853120971" target="_blank" rel="noopener">Mary Ladd and Dalton Albertin, LADD Dental Group</a></h3>
+          <p class="dek">The CEO and the director of marketing and business development on how a practice founded in Kokomo, Indiana, in 1978 grew into a group.</p>
+          <span class="meta"><b>Podcast</b> · Hosted by Joe Lynch</span>
         </article>
         <article class="story">
-          <a href="#" data-story="clinical-consistency">
-            <div class="art"><svg viewBox="0 0 400 260" role="img" aria-label="Illustration: concentric arcs"><rect width="400" height="260" fill="#101c30"/><g fill="none" stroke="#f0ebde" stroke-width="14"><path d="M60 260a140 140 0 0 1 280 0"/><path d="M100 260a100 100 0 0 1 200 0" opacity=".7"/><path d="M140 260a60 60 0 0 1 120 0" opacity=".45"/></g><circle cx="200" cy="72" r="14" fill="#b3261e"/></svg></div>
-            <span class="kicker">Clinical</span>
-            <h3>Consistency without mandates: how clinical standards actually spread</h3>
-          </a>
-          <p class="dek">Peer review velocity, calibration and the case for letting providers pull change through.</p>
-          <span class="meta"><b>Clinical Desk</b> · <span data-rt="clinical-consistency"></span></span>
+          <span class="kicker">The Margin Line</span>
+          <h3><a href="https://podcasts.apple.com/us/podcast/the-margin-line/id1853120971" target="_blank" rel="noopener">Dr. Layla Lohmann and David Lohmann, Apex Dental Partners</a></h3>
+          <p class="dek">The founders on why they built Apex Dental Partners, and what they set out to prove.</p>
+          <span class="meta"><b>Podcast</b> · Hosted by Joe Lynch</span>
         </article>
         <article class="story">
-          <a href="#" data-story="ai-audit">
-            <div class="art"><svg viewBox="0 0 400 260" role="img" aria-label="Illustration: a grid of squares"><rect width="400" height="260" fill="#b3261e"/><g fill="#f0ebde"><rect x="56" y="38" width="40" height="40"/><rect x="118" y="38" width="40" height="40" opacity=".35"/><rect x="180" y="38" width="40" height="40"/><rect x="242" y="38" width="40" height="40" opacity=".35"/><rect x="304" y="38" width="40" height="40" opacity=".35"/><rect x="56" y="110" width="40" height="40" opacity=".35"/><rect x="118" y="110" width="40" height="40"/><rect x="242" y="110" width="40" height="40"/><rect x="304" y="110" width="40" height="40" opacity=".35"/><rect x="56" y="182" width="40" height="40"/><rect x="118" y="182" width="40" height="40" opacity=".35"/><rect x="180" y="182" width="40" height="40" opacity=".35"/><rect x="242" y="182" width="40" height="40"/><rect x="304" y="182" width="40" height="40"/></g><rect x="180" y="110" width="40" height="40" fill="#101c30"/></svg></div>
-            <span class="kicker">Technology</span>
-            <h3>The AI audit: which pilots earn a second budget cycle</h3>
-          </a>
-          <p class="dek">A framework for separating measurable lift from demo theatre before the renewal conversation.</p>
-          <span class="meta"><b>Technology Desk</b> · <span data-rt="ai-audit"></span></span>
-        </article>
-        <article class="story">
-          <a href="#" data-story="hygienist-retention">
-            <div class="art"><svg viewBox="0 0 400 260" role="img" aria-label="Illustration: a row of abstract figures"><rect width="400" height="260" fill="#e4dfd0"/><g fill="#101c30"><circle cx="80" cy="104" r="26"/><path d="M40 260v-70a40 40 0 0 1 80 0v70z"/><circle cx="320" cy="104" r="26"/><path d="M280 260v-70a40 40 0 0 1 80 0v70z"/></g><g fill="#b3261e"><circle cx="200" cy="84" r="30"/><path d="M152 260v-84a48 48 0 0 1 96 0v84z"/></g></svg></div>
-            <span class="kicker">Workforce</span>
-            <h3>Why hygienists leave — and what the retention math says</h3>
-          </a>
-          <p class="dek">Schedule control, compensation design and the true cost of an empty operatory.</p>
-          <span class="meta"><b>Workforce Desk</b> · <span data-rt="hygienist-retention"></span></span>
+          <span class="kicker">The Margin Line</span>
+          <h3><a href="https://podcasts.apple.com/us/podcast/the-margin-line/id1853120971" target="_blank" rel="noopener">Enable Dental</a></h3>
+          <p class="dek">A company built around patients a traditional dental chair will never reach.</p>
+          <span class="meta"><b>Podcast</b> · Hosted by Joe Lynch</span>
         </article>
       </div>
     </div>
   </section>
 
-  <!-- ══ PARTNER ARTICLE ══ -->
-  <aside class="sponsor home-only" id="sponsor" aria-label="Partner article from Dandy">
+  <!-- ══ CUSTOMER STORY ══ -->
+  <aside class="sponsor home-only" id="customer-story" aria-label="Customer story from Dandy">
     <div class="wrap">
-      <div class="label"><span><b>From our partners</b> &nbsp;·&nbsp; Selected on merit by DSO Now editors</span><svg role="img" aria-label="Dandy" viewBox="0 0 103 37" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13.9918 1.44019V7.70147C12.9219 7.09911 11.636 6.79355 10.1636 6.79355C7.31926 6.79355 4.74754 7.88547 2.924 9.86779C1.01102 11.9476 0 14.8521 0 18.2691C0 23.3092 2.7146 28.3953 8.77963 28.3953C10.7919 28.3953 12.7823 27.3702 13.9918 25.7471V27.8401H19.7907V0H18.4383L13.9918 1.44019ZM6.01813 16.8004C6.01813 12.3408 7.6999 9.34428 10.2018 9.34428C12.7037 9.34428 13.9907 11.3726 13.9907 15.3712V23.7506C13.0091 24.5994 12.0504 24.9312 10.5966 24.9312C9.14281 24.9312 7.92566 24.0978 7.11204 22.4528C6.4064 21.0257 6.01704 19.0182 6.01704 16.8004H6.01813Z" fill="currentColor"/><path d="M76.4111 1.44019V7.70147C75.3319 7.09911 74.0349 6.79355 72.5497 6.79355C69.6806 6.79355 67.0865 7.88547 65.2471 9.86779C63.3175 11.9476 62.2977 14.8521 62.2977 18.2691C62.2977 23.3092 65.0359 28.3953 71.1536 28.3953C73.1834 28.3953 75.1911 27.3702 76.4111 25.7471V27.8401H82.2605V0H80.8963L76.4111 1.44019ZM68.3692 16.8004C68.3692 12.3408 70.0656 9.34428 72.5893 9.34428C75.113 9.34428 76.4111 11.3726 76.4111 15.3712V23.7506C75.421 24.5994 74.454 24.9312 72.9875 24.9312C71.5211 24.9312 70.2933 24.0978 69.4727 22.4528C68.7609 21.0257 68.3681 19.0182 68.3681 16.8004H68.3692Z" fill="currentColor"/><path d="M54.1175 6.88379C51.8661 6.88379 49.871 7.89657 47.8649 10.0642V6.88379H46.4791L41.9907 8.32048V27.8791H47.8385L47.866 12.8567C49.2364 11.5096 50.5133 10.8541 51.7671 10.8541C54.1999 10.8541 54.7103 12.7671 54.7103 14.3721V27.8791H60.5768L60.5405 13.8181C60.5405 9.41193 58.1989 6.88379 54.1175 6.88379Z" fill="currentColor"/><path d="M101.363 6.88488L96.9346 8.32107L96.951 21.1878C95.5794 22.5792 94.3357 23.2279 93.0384 23.2279C90.623 23.2279 90.1152 21.3156 90.1152 19.7112L90.1556 6.88379H88.7775L84.3256 8.31998V20.2649C84.3256 24.6707 86.6504 27.1968 90.7027 27.1968C92.9216 27.1968 94.9013 26.1866 96.9062 24.0241V29.1933C96.9062 32.5342 95.5412 34.6923 93.4272 34.6923C91.6505 34.6923 90.5029 33.5751 90.5029 31.8462C90.5029 31.1297 90.7081 30.4111 91.1144 29.711L91.2159 29.5363L86.1852 27.8871L86.1197 28.004C85.5988 28.9246 85.3466 29.7929 85.3466 30.659C85.3466 32.3791 86.2584 33.977 87.9149 35.1576C89.5812 36.3459 91.8624 37.0001 94.34 37.0001C99.599 37.0001 102.74 34.0818 102.74 29.1933V6.88488H101.365H101.363Z" fill="currentColor"/><path d="M39.5814 14.6757C39.5814 9.79648 36.4396 6.88379 31.1754 6.88379C28.6958 6.88379 26.4129 7.53675 24.7453 8.72275C23.0874 9.90113 22.1749 11.4959 22.1749 13.2128C22.1749 14.0761 22.4285 14.9427 22.9487 15.8628L23.0142 15.9794L28.0489 14.3334L27.9472 14.159C27.5407 13.4591 27.3352 12.7419 27.3352 12.0279C27.3352 10.3023 28.4838 9.18713 30.2618 9.18713C32.3764 9.18713 33.7436 11.3411 33.7436 14.6757V15.2556L31.7317 15.7014C29.4575 16.2138 26.8708 16.8504 24.9704 17.9274C22.8754 19.1145 21.8558 20.6886 21.8558 22.7379C21.8558 26.0692 24.2207 28.3954 27.6063 28.3954C30.3602 28.3954 32.2245 27.4514 33.7425 25.2614V27.8231H39.5792V14.6746L39.5814 14.6757ZM27.8915 22.1852C27.8915 19.9222 29.2171 18.6218 32.3229 17.838L33.7447 17.4924V22.6998C32.9993 24.1648 31.8683 24.9072 30.382 24.9072C28.9854 24.9072 27.8915 23.7113 27.8915 22.1852Z" fill="currentColor"/></svg></div>
+      <div class="label"><span><b>Customer story</b> &nbsp;·&nbsp; From Dandy</span><svg role="img" aria-label="Dandy" viewBox="0 0 103 37" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13.9918 1.44019V7.70147C12.9219 7.09911 11.636 6.79355 10.1636 6.79355C7.31926 6.79355 4.74754 7.88547 2.924 9.86779C1.01102 11.9476 0 14.8521 0 18.2691C0 23.3092 2.7146 28.3953 8.77963 28.3953C10.7919 28.3953 12.7823 27.3702 13.9918 25.7471V27.8401H19.7907V0H18.4383L13.9918 1.44019ZM6.01813 16.8004C6.01813 12.3408 7.6999 9.34428 10.2018 9.34428C12.7037 9.34428 13.9907 11.3726 13.9907 15.3712V23.7506C13.0091 24.5994 12.0504 24.9312 10.5966 24.9312C9.14281 24.9312 7.92566 24.0978 7.11204 22.4528C6.4064 21.0257 6.01704 19.0182 6.01704 16.8004H6.01813Z" fill="currentColor"/><path d="M76.4111 1.44019V7.70147C75.3319 7.09911 74.0349 6.79355 72.5497 6.79355C69.6806 6.79355 67.0865 7.88547 65.2471 9.86779C63.3175 11.9476 62.2977 14.8521 62.2977 18.2691C62.2977 23.3092 65.0359 28.3953 71.1536 28.3953C73.1834 28.3953 75.1911 27.3702 76.4111 25.7471V27.8401H82.2605V0H80.8963L76.4111 1.44019ZM68.3692 16.8004C68.3692 12.3408 70.0656 9.34428 72.5893 9.34428C75.113 9.34428 76.4111 11.3726 76.4111 15.3712V23.7506C75.421 24.5994 74.454 24.9312 72.9875 24.9312C71.5211 24.9312 70.2933 24.0978 69.4727 22.4528C68.7609 21.0257 68.3681 19.0182 68.3681 16.8004H68.3692Z" fill="currentColor"/><path d="M54.1175 6.88379C51.8661 6.88379 49.871 7.89657 47.8649 10.0642V6.88379H46.4791L41.9907 8.32048V27.8791H47.8385L47.866 12.8567C49.2364 11.5096 50.5133 10.8541 51.7671 10.8541C54.1999 10.8541 54.7103 12.7671 54.7103 14.3721V27.8791H60.5768L60.5405 13.8181C60.5405 9.41193 58.1989 6.88379 54.1175 6.88379Z" fill="currentColor"/><path d="M101.363 6.88488L96.9346 8.32107L96.951 21.1878C95.5794 22.5792 94.3357 23.2279 93.0384 23.2279C90.623 23.2279 90.1152 21.3156 90.1152 19.7112L90.1556 6.88379H88.7775L84.3256 8.31998V20.2649C84.3256 24.6707 86.6504 27.1968 90.7027 27.1968C92.9216 27.1968 94.9013 26.1866 96.9062 24.0241V29.1933C96.9062 32.5342 95.5412 34.6923 93.4272 34.6923C91.6505 34.6923 90.5029 33.5751 90.5029 31.8462C90.5029 31.1297 90.7081 30.4111 91.1144 29.711L91.2159 29.5363L86.1852 27.8871L86.1197 28.004C85.5988 28.9246 85.3466 29.7929 85.3466 30.659C85.3466 32.3791 86.2584 33.977 87.9149 35.1576C89.5812 36.3459 91.8624 37.0001 94.34 37.0001C99.599 37.0001 102.74 34.0818 102.74 29.1933V6.88488H101.365H101.363Z" fill="currentColor"/><path d="M39.5814 14.6757C39.5814 9.79648 36.4396 6.88379 31.1754 6.88379C28.6958 6.88379 26.4129 7.53675 24.7453 8.72275C23.0874 9.90113 22.1749 11.4959 22.1749 13.2128C22.1749 14.0761 22.4285 14.9427 22.9487 15.8628L23.0142 15.9794L28.0489 14.3334L27.9472 14.159C27.5407 13.4591 27.3352 12.7419 27.3352 12.0279C27.3352 10.3023 28.4838 9.18713 30.2618 9.18713C32.3764 9.18713 33.7436 11.3411 33.7436 14.6757V15.2556L31.7317 15.7014C29.4575 16.2138 26.8708 16.8504 24.9704 17.9274C22.8754 19.1145 21.8558 20.6886 21.8558 22.7379C21.8558 26.0692 24.2207 28.3954 27.6063 28.3954C30.3602 28.3954 32.2245 27.4514 33.7425 25.2614V27.8231H39.5792V14.6746L39.5814 14.6757ZM27.8915 22.1852C27.8915 19.9222 29.2171 18.6218 32.3229 17.838L33.7447 17.4924V22.6998C32.9993 24.1648 31.8683 24.9072 30.382 24.9072C28.9854 24.9072 27.8915 23.7113 27.8915 22.1852Z" fill="currentColor"/></svg></div>
       <div class="body">
         <div>
           <h3>How Dental Care Alliance consolidated 400+ labs — without a mandate</h3>
@@ -550,33 +533,115 @@
             <div><b>24%</b><span>average cost savings with digital impressions</span></div>
             <div><b>6,550</b><span>appointments saved on dentures</span></div>
           </div>
-          <p class="stats-src">Figures reported by Dandy and Dental Care Alliance. This article was contributed by a partner and chosen by our editors on merit. Partners do not pay to be published.</p>
+          <p class="stats-src">Figures reported by Dandy and Dental Care Alliance.</p>
         </div>
       </div>
     </div>
   </aside>
+
+  <!-- ══ IDEAS ══ -->
+  <section id="ideas" class="home-only">
+    <div class="wrap">
+      <div class="sec-head"><h2>Playbooks</h2><span>Practical guides for the people who run dental groups</span></div>
+      <div class="cards">
+        <article class="story">
+          <a href="#" data-story="integration-costs">
+            <div class="art"><svg viewBox="0 0 400 260" role="img" aria-label="Illustration: two overlapping circles"><rect width="400" height="260" fill="#f0ebde"/><circle cx="155" cy="130" r="92" fill="#101c30"/><circle cx="245" cy="130" r="92" fill="#b3261e" style="mix-blend-mode:multiply"/><line x1="0" y1="222" x2="400" y2="222" stroke="#101c30" stroke-width="1"/></svg></div>
+            <span class="kicker">Deals</span>
+            <h3>What integration really costs in the first 18 months</h3>
+          </a>
+          <p class="dek">The line items that never make the model — and how disciplined acquirers budget for them.</p>
+          <span class="meta"><b>DSO Now Editors</b> · <span data-rt="integration-costs"></span></span>
+        </article>
+        <article class="story">
+          <a href="#" data-story="clinical-consistency">
+            <div class="art"><svg viewBox="0 0 400 260" role="img" aria-label="Illustration: concentric arcs"><rect width="400" height="260" fill="#101c30"/><g fill="none" stroke="#f0ebde" stroke-width="14"><path d="M60 260a140 140 0 0 1 280 0"/><path d="M100 260a100 100 0 0 1 200 0" opacity=".7"/><path d="M140 260a60 60 0 0 1 120 0" opacity=".45"/></g><circle cx="200" cy="72" r="14" fill="#b3261e"/></svg></div>
+            <span class="kicker">Clinical</span>
+            <h3>Consistency without mandates: how clinical standards actually spread</h3>
+          </a>
+          <p class="dek">Peer review velocity, calibration and the case for letting providers pull change through.</p>
+          <span class="meta"><b>DSO Now Editors</b> · <span data-rt="clinical-consistency"></span></span>
+        </article>
+        <article class="story">
+          <a href="#" data-story="ai-audit">
+            <div class="art"><svg viewBox="0 0 400 260" role="img" aria-label="Illustration: a grid of squares"><rect width="400" height="260" fill="#b3261e"/><g fill="#f0ebde"><rect x="56" y="38" width="40" height="40"/><rect x="118" y="38" width="40" height="40" opacity=".35"/><rect x="180" y="38" width="40" height="40"/><rect x="242" y="38" width="40" height="40" opacity=".35"/><rect x="304" y="38" width="40" height="40" opacity=".35"/><rect x="56" y="110" width="40" height="40" opacity=".35"/><rect x="118" y="110" width="40" height="40"/><rect x="242" y="110" width="40" height="40"/><rect x="304" y="110" width="40" height="40" opacity=".35"/><rect x="56" y="182" width="40" height="40"/><rect x="118" y="182" width="40" height="40" opacity=".35"/><rect x="180" y="182" width="40" height="40" opacity=".35"/><rect x="242" y="182" width="40" height="40"/><rect x="304" y="182" width="40" height="40"/></g><rect x="180" y="110" width="40" height="40" fill="#101c30"/></svg></div>
+            <span class="kicker">Technology</span>
+            <h3>The AI audit: which pilots earn a second budget cycle</h3>
+          </a>
+          <p class="dek">A framework for separating measurable lift from demo theatre before the renewal conversation.</p>
+          <span class="meta"><b>DSO Now Editors</b> · <span data-rt="ai-audit"></span></span>
+        </article>
+        <article class="story">
+          <a href="#" data-story="hygienist-retention">
+            <div class="art"><svg viewBox="0 0 400 260" role="img" aria-label="Illustration: a row of abstract figures"><rect width="400" height="260" fill="#e4dfd0"/><g fill="#101c30"><circle cx="80" cy="104" r="26"/><path d="M40 260v-70a40 40 0 0 1 80 0v70z"/><circle cx="320" cy="104" r="26"/><path d="M280 260v-70a40 40 0 0 1 80 0v70z"/></g><g fill="#b3261e"><circle cx="200" cy="84" r="30"/><path d="M152 260v-84a48 48 0 0 1 96 0v84z"/></g></svg></div>
+            <span class="kicker">Workforce</span>
+            <h3>Why hygienists leave — and what the retention math says</h3>
+          </a>
+          <p class="dek">Schedule control, compensation design and the true cost of an empty operatory.</p>
+          <span class="meta"><b>DSO Now Editors</b> · <span data-rt="hygienist-retention"></span></span>
+        </article>
+      </div>
+    </div>
+  </section>
 
   <!-- ══ DESKS ══ -->
   <section id="desks" class="home-only">
     <div class="wrap">
       <div class="desks">
         <div class="desk">
-          <h2>Deals &amp; Markets</h2>
+          <h2>Economics &amp; Deals</h2>
           <article class="story"><h3><a href="#" data-story="quality-of-earnings">Quality of earnings: the five traps sellers walk into</a></h3><p class="dek">What a diligence team looks for first, and how to get ahead of it.</p><span class="meta"><span data-rt="quality-of-earnings"></span></span></article>
           <article class="story"><h3><a href="#" data-story="landlord-clauses">Landlord clauses that lower headline value</a></h3><p class="dek">Assignment, relocation and renewal terms worth fixing before a process.</p><span class="meta"><span data-rt="landlord-clauses"></span></span></article>
           <article class="story"><h3><a href="#" data-story="recapitalization">Recapitalization, explained for operators</a></h3><p class="dek">How a second bite works, and what it asks of the management team.</p><span class="meta"><span data-rt="recapitalization"></span></span></article>
+          <article class="story"><h3><a href="#" data-story="associate-comp">Associate compensation models that survive diligence</a></h3><p class="dek">A recruiting tool, an incentive system and a line buyers read closely.</p><span class="meta"><span data-rt="associate-comp"></span></span></article>
+          <article class="story"><h3><a href="#" data-story="payer-mix">Reading payer-mix drift before it reaches the P&amp;L</a></h3><p class="dek">Where to look for early signs.</p><span class="meta"><span data-rt="payer-mix"></span></span></article>
         </div>
         <div class="desk">
           <h2>Operations</h2>
           <article class="story"><h3><a href="#" data-story="ai-scheduling">AI scheduling pilots: what separates the ones that cut no-shows</a></h3><p class="dek">Results vary, for reasons that have little to do with the software.</p><span class="meta"><span data-rt="ai-scheduling"></span></span></article>
           <article class="story"><h3><a href="#" data-story="revenue-cycle">The revenue-cycle handoffs where collections leak</a></h3><p class="dek">Most lost revenue disappears in the gaps between one person and the next.</p><span class="meta"><span data-rt="revenue-cycle"></span></span></article>
           <article class="story"><h3><a href="#" data-story="procurement">Procurement at scale: where standardization pays first</a></h3><p class="dek">Supplies, lab and equipment — ranked by speed to savings.</p><span class="meta"><span data-rt="procurement"></span></span></article>
+          <article class="story"><h3><a href="#" data-story="lab-consolidation">Lab consolidation without a mandate</a></h3><p class="dek">Why persuasion outperforms policy.</p><span class="meta"><span data-rt="lab-consolidation"></span></span></article>
         </div>
         <div class="desk">
           <h2>Clinical</h2>
           <article class="story"><h3><a href="#" data-story="credentialing">Credentialing cadence for groups that are still growing</a></h3><p class="dek">Keeping pace with hiring without creating a compliance backlog.</p><span class="meta"><span data-rt="credentialing"></span></span></article>
           <article class="story"><h3><a href="#" data-story="remakes">Remakes as a leading indicator</a></h3><p class="dek">What first-time fit tells you about training, materials and workflow.</p><span class="meta"><span data-rt="remakes"></span></span></article>
           <article class="story"><h3><a href="#" data-story="service-lines">Expanding service lines without adding chairs</a></h3><p class="dek">Dentures, aligners and implants — the capacity questions to ask first.</p><span class="meta"><span data-rt="service-lines"></span></span></article>
+          <article class="story"><h3><a href="#" data-story="monday-report">The one report your chief clinical officer needs every Monday</a></h3><p class="dek">A single page that shows where clinical attention is needed this week.</p><span class="meta"><span data-rt="monday-report"></span></span></article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+<!-- ══ VOICES ══ -->
+  <section id="voices" class="home-only">
+    <div class="wrap">
+      <div class="sec-head"><h2>Voices</h2><span>Columns and guest contributors</span></div>
+      <div class="partners">
+        <div>
+          <span class="kicker">Contribute</span>
+          <h3>Written by the people doing the work</h3>
+          <p class="dek">DSO Now publishes operators, clinical leaders, partners and independent voices from across the industry. If you have something to teach people who run dental groups, we’d like to read it.</p>
+          <a class="btn" href="mailto:contact@dsonow.com?subject=Pitch%20for%20DSO%20Now">Pitch an article</a>
+          <a class="btn ghost" href="mailto:contact@dsonow.com?subject=Guest%20for%20The%20Margin%20Line" style="margin-left:8px">Suggest a guest</a>
+        </div>
+        <div class="tiers">
+          <div>
+            <span class="who">Columns</span>
+            <h4>Operators and clinical leaders</h4>
+            <p>Regular columns from people running groups, on what they are learning as they do it.</p>
+          </div>
+          <div>
+            <span class="who">Perspectives</span>
+            <h4>Partners</h4>
+            <p>Articles, data and case studies from the companies that work with dental groups every day.</p>
+          </div>
+          <div>
+            <span class="who">Guest essays</span>
+            <h4>Independent voices</h4>
+            <p>Advisers, educators and creators with a point of view worth arguing with.</p>
+          </div>
         </div>
       </div>
     </div>
@@ -585,14 +650,14 @@
   <!-- ══ STANDARDS ══ -->
   <section id="standards" class="home-only">
     <div class="wrap">
-      <div class="sec-head"><h2>How we report</h2><span>Our standards</span></div>
+      <div class="sec-head"><h2>About DSO Now</h2><span>Published by Dandy. Written by the industry.</span></div>
       <div class="standards">
         <p class="pull">No hype. Just numbers, names and next steps.</p>
         <dl>
-          <div><dt>Sourcing</dt><dd>We cite filings, anonymized provider data and on-record interviews. Every chart lists its source and period so your finance team can reconcile assumptions.</dd></div>
-          <div><dt>Independence</dt><dd>DSO Now does not sell advertising or sponsored placement. We work with partners, and our editors publish their articles on merit alone. Partner articles are always labeled.</dd></div>
-          <div><dt>Cadence</dt><dd>We review weekly deltas and publish a monthly roll-up. The quarterly Growth Index aggregates the prior 90 days with region-level breakouts.</dd></div>
-          <div><dt>Tips</dt><dd>Send context and supporting detail to <a href="mailto:contact@dsonow.com?subject=Tip%20for%20DSO%20Now" style="border-bottom:1px solid var(--ink)">contact@dsonow.com</a>. We protect sources and confirm material facts before anything is published.</dd></div>
+          <div><dt>Who publishes it</dt><dd>DSO Now is published by Dandy for the clinical and business leaders who run dental groups. Operators, partners, researchers and Dandy’s own team all write for it.</dd></div>
+          <div><dt>What we publish</dt><dd>Research and benchmarks, conversations with the people building dental groups, practical playbooks, and guest columns. We don’t cover news.</dd></div>
+          <div><dt>How pieces are chosen</dt><dd>Our editors pick pieces for what they teach our readers. Every byline shows who the author works for.</dd></div>
+          <div><dt>Our data</dt><dd>Every chart lists its source, sample and period, so your finance team can reconcile the assumptions behind it.</dd></div>
         </dl>
       </div>
     </div>
@@ -622,38 +687,6 @@
     </div>
   </div>
 
-  <!-- ══ PARTNERS ══ -->
-  <section id="partners" class="home-only">
-    <div class="wrap">
-      <div class="sec-head"><h2>Our partners</h2><span>Published on merit</span></div>
-      <div class="partners">
-        <div>
-          <span class="kicker">How we work</span>
-          <h3>We work with partners, not advertisers</h3>
-          <p class="dek">DSO Now is not an advertising business. We work with a small number of partners who know this industry from the inside, and we publish their articles when the work earns it.</p>
-          <a class="btn" href="mailto:contact@dsonow.com?subject=Partnering%20with%20DSO%20Now">Talk to us about partnering</a>
-          <div class="founding"><span>Founding partner</span><svg role="img" aria-label="Dandy" viewBox="0 0 103 37" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13.9918 1.44019V7.70147C12.9219 7.09911 11.636 6.79355 10.1636 6.79355C7.31926 6.79355 4.74754 7.88547 2.924 9.86779C1.01102 11.9476 0 14.8521 0 18.2691C0 23.3092 2.7146 28.3953 8.77963 28.3953C10.7919 28.3953 12.7823 27.3702 13.9918 25.7471V27.8401H19.7907V0H18.4383L13.9918 1.44019ZM6.01813 16.8004C6.01813 12.3408 7.6999 9.34428 10.2018 9.34428C12.7037 9.34428 13.9907 11.3726 13.9907 15.3712V23.7506C13.0091 24.5994 12.0504 24.9312 10.5966 24.9312C9.14281 24.9312 7.92566 24.0978 7.11204 22.4528C6.4064 21.0257 6.01704 19.0182 6.01704 16.8004H6.01813Z" fill="currentColor"/><path d="M76.4111 1.44019V7.70147C75.3319 7.09911 74.0349 6.79355 72.5497 6.79355C69.6806 6.79355 67.0865 7.88547 65.2471 9.86779C63.3175 11.9476 62.2977 14.8521 62.2977 18.2691C62.2977 23.3092 65.0359 28.3953 71.1536 28.3953C73.1834 28.3953 75.1911 27.3702 76.4111 25.7471V27.8401H82.2605V0H80.8963L76.4111 1.44019ZM68.3692 16.8004C68.3692 12.3408 70.0656 9.34428 72.5893 9.34428C75.113 9.34428 76.4111 11.3726 76.4111 15.3712V23.7506C75.421 24.5994 74.454 24.9312 72.9875 24.9312C71.5211 24.9312 70.2933 24.0978 69.4727 22.4528C68.7609 21.0257 68.3681 19.0182 68.3681 16.8004H68.3692Z" fill="currentColor"/><path d="M54.1175 6.88379C51.8661 6.88379 49.871 7.89657 47.8649 10.0642V6.88379H46.4791L41.9907 8.32048V27.8791H47.8385L47.866 12.8567C49.2364 11.5096 50.5133 10.8541 51.7671 10.8541C54.1999 10.8541 54.7103 12.7671 54.7103 14.3721V27.8791H60.5768L60.5405 13.8181C60.5405 9.41193 58.1989 6.88379 54.1175 6.88379Z" fill="currentColor"/><path d="M101.363 6.88488L96.9346 8.32107L96.951 21.1878C95.5794 22.5792 94.3357 23.2279 93.0384 23.2279C90.623 23.2279 90.1152 21.3156 90.1152 19.7112L90.1556 6.88379H88.7775L84.3256 8.31998V20.2649C84.3256 24.6707 86.6504 27.1968 90.7027 27.1968C92.9216 27.1968 94.9013 26.1866 96.9062 24.0241V29.1933C96.9062 32.5342 95.5412 34.6923 93.4272 34.6923C91.6505 34.6923 90.5029 33.5751 90.5029 31.8462C90.5029 31.1297 90.7081 30.4111 91.1144 29.711L91.2159 29.5363L86.1852 27.8871L86.1197 28.004C85.5988 28.9246 85.3466 29.7929 85.3466 30.659C85.3466 32.3791 86.2584 33.977 87.9149 35.1576C89.5812 36.3459 91.8624 37.0001 94.34 37.0001C99.599 37.0001 102.74 34.0818 102.74 29.1933V6.88488H101.365H101.363Z" fill="currentColor"/><path d="M39.5814 14.6757C39.5814 9.79648 36.4396 6.88379 31.1754 6.88379C28.6958 6.88379 26.4129 7.53675 24.7453 8.72275C23.0874 9.90113 22.1749 11.4959 22.1749 13.2128C22.1749 14.0761 22.4285 14.9427 22.9487 15.8628L23.0142 15.9794L28.0489 14.3334L27.9472 14.159C27.5407 13.4591 27.3352 12.7419 27.3352 12.0279C27.3352 10.3023 28.4838 9.18713 30.2618 9.18713C32.3764 9.18713 33.7436 11.3411 33.7436 14.6757V15.2556L31.7317 15.7014C29.4575 16.2138 26.8708 16.8504 24.9704 17.9274C22.8754 19.1145 21.8558 20.6886 21.8558 22.7379C21.8558 26.0692 24.2207 28.3954 27.6063 28.3954C30.3602 28.3954 32.2245 27.4514 33.7425 25.2614V27.8231H39.5792V14.6746L39.5814 14.6757ZM27.8915 22.1852C27.8915 19.9222 29.2171 18.6218 32.3229 17.838L33.7447 17.4924V22.6998C32.9993 24.1648 31.8683 24.9072 30.382 24.9072C28.9854 24.9072 27.8915 23.7113 27.8915 22.1852Z" fill="currentColor"/></svg></div>
-        </div>
-        <div class="tiers">
-          <div>
-            <span class="who">One</span>
-            <h4>Partners bring expertise</h4>
-            <p>Articles, data and case studies from the companies and operators doing the work.</p>
-          </div>
-          <div>
-            <span class="who">Two</span>
-            <h4>Editors decide on merit</h4>
-            <p>Every submission is judged on what it teaches our readers. Nothing runs because it was paid for.</p>
-          </div>
-          <div>
-            <span class="who">Three</span>
-            <h4>Readers always know</h4>
-            <p>Partner articles are labeled, with the author’s interest disclosed alongside.</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
 </main>
 
 <footer>
@@ -661,24 +694,24 @@
     <div class="foot">
       <div>
         <a class="wordmark" href="#top" aria-label="DSO Now">DSO<i>Now</i></a>
-        <p class="about">Reporting and analysis for the clinical and business leaders running multi-site dental groups.</p>
+        <p class="about">Research, conversations and playbooks for the clinical and business leaders running dental groups. Published by Dandy.</p>
       </div>
       <div>
         <h5>Sections</h5>
-        <ul><li><a href="#top">Economics</a></li><li><a href="#desks">Deals &amp; Markets</a></li><li><a href="#desks">Operations</a></li><li><a href="#desks">Clinical</a></li><li><a href="#index">The Growth Index</a></li></ul>
+        <ul><li><a href="#index">Research</a></li><li><a href="#conversations">Conversations</a></li><li><a href="#ideas">Playbooks</a></li><li><a href="#voices">Voices</a></li><li><a href="#conversations">The Margin Line</a></li></ul>
       </div>
       <div>
         <h5>DSO Now</h5>
-        <ul><li><a href="#standards">How we report</a></li><li><a href="#newsletter">Newsletter</a></li><li><a href="#partners">Partners</a></li><li><a href="mailto:contact@dsonow.com">Contact</a></li></ul>
+        <ul><li><a href="#standards">About</a></li><li><a href="#newsletter">Newsletter</a></li><li><a href="mailto:contact@dsonow.com">Contact</a></li></ul>
       </div>
       <div>
         <h5>Contribute</h5>
-        <ul><li><a href="mailto:contact@dsonow.com?subject=Tip%20for%20DSO%20Now">Send a tip</a></li><li><a href="mailto:contact@dsonow.com?subject=Pitch%20for%20DSO%20Now">Pitch an article</a></li></ul>
+        <ul><li><a href="mailto:contact@dsonow.com?subject=Pitch%20for%20DSO%20Now">Pitch an article</a></li><li><a href="mailto:contact@dsonow.com?subject=Guest%20for%20The%20Margin%20Line">Suggest a guest</a></li></ul>
       </div>
     </div>
     <div class="legal">
       <span>© <span id="year">2026</span> DSO Now. All rights reserved.</span>
-      <a class="presented" href="https://www.meetdandy.com/solutions/dso/" target="_blank" rel="noopener">In partnership with <svg role="img" aria-label="Dandy" viewBox="0 0 103 37" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13.9918 1.44019V7.70147C12.9219 7.09911 11.636 6.79355 10.1636 6.79355C7.31926 6.79355 4.74754 7.88547 2.924 9.86779C1.01102 11.9476 0 14.8521 0 18.2691C0 23.3092 2.7146 28.3953 8.77963 28.3953C10.7919 28.3953 12.7823 27.3702 13.9918 25.7471V27.8401H19.7907V0H18.4383L13.9918 1.44019ZM6.01813 16.8004C6.01813 12.3408 7.6999 9.34428 10.2018 9.34428C12.7037 9.34428 13.9907 11.3726 13.9907 15.3712V23.7506C13.0091 24.5994 12.0504 24.9312 10.5966 24.9312C9.14281 24.9312 7.92566 24.0978 7.11204 22.4528C6.4064 21.0257 6.01704 19.0182 6.01704 16.8004H6.01813Z" fill="currentColor"/><path d="M76.4111 1.44019V7.70147C75.3319 7.09911 74.0349 6.79355 72.5497 6.79355C69.6806 6.79355 67.0865 7.88547 65.2471 9.86779C63.3175 11.9476 62.2977 14.8521 62.2977 18.2691C62.2977 23.3092 65.0359 28.3953 71.1536 28.3953C73.1834 28.3953 75.1911 27.3702 76.4111 25.7471V27.8401H82.2605V0H80.8963L76.4111 1.44019ZM68.3692 16.8004C68.3692 12.3408 70.0656 9.34428 72.5893 9.34428C75.113 9.34428 76.4111 11.3726 76.4111 15.3712V23.7506C75.421 24.5994 74.454 24.9312 72.9875 24.9312C71.5211 24.9312 70.2933 24.0978 69.4727 22.4528C68.7609 21.0257 68.3681 19.0182 68.3681 16.8004H68.3692Z" fill="currentColor"/><path d="M54.1175 6.88379C51.8661 6.88379 49.871 7.89657 47.8649 10.0642V6.88379H46.4791L41.9907 8.32048V27.8791H47.8385L47.866 12.8567C49.2364 11.5096 50.5133 10.8541 51.7671 10.8541C54.1999 10.8541 54.7103 12.7671 54.7103 14.3721V27.8791H60.5768L60.5405 13.8181C60.5405 9.41193 58.1989 6.88379 54.1175 6.88379Z" fill="currentColor"/><path d="M101.363 6.88488L96.9346 8.32107L96.951 21.1878C95.5794 22.5792 94.3357 23.2279 93.0384 23.2279C90.623 23.2279 90.1152 21.3156 90.1152 19.7112L90.1556 6.88379H88.7775L84.3256 8.31998V20.2649C84.3256 24.6707 86.6504 27.1968 90.7027 27.1968C92.9216 27.1968 94.9013 26.1866 96.9062 24.0241V29.1933C96.9062 32.5342 95.5412 34.6923 93.4272 34.6923C91.6505 34.6923 90.5029 33.5751 90.5029 31.8462C90.5029 31.1297 90.7081 30.4111 91.1144 29.711L91.2159 29.5363L86.1852 27.8871L86.1197 28.004C85.5988 28.9246 85.3466 29.7929 85.3466 30.659C85.3466 32.3791 86.2584 33.977 87.9149 35.1576C89.5812 36.3459 91.8624 37.0001 94.34 37.0001C99.599 37.0001 102.74 34.0818 102.74 29.1933V6.88488H101.365H101.363Z" fill="currentColor"/><path d="M39.5814 14.6757C39.5814 9.79648 36.4396 6.88379 31.1754 6.88379C28.6958 6.88379 26.4129 7.53675 24.7453 8.72275C23.0874 9.90113 22.1749 11.4959 22.1749 13.2128C22.1749 14.0761 22.4285 14.9427 22.9487 15.8628L23.0142 15.9794L28.0489 14.3334L27.9472 14.159C27.5407 13.4591 27.3352 12.7419 27.3352 12.0279C27.3352 10.3023 28.4838 9.18713 30.2618 9.18713C32.3764 9.18713 33.7436 11.3411 33.7436 14.6757V15.2556L31.7317 15.7014C29.4575 16.2138 26.8708 16.8504 24.9704 17.9274C22.8754 19.1145 21.8558 20.6886 21.8558 22.7379C21.8558 26.0692 24.2207 28.3954 27.6063 28.3954C30.3602 28.3954 32.2245 27.4514 33.7425 25.2614V27.8231H39.5792V14.6746L39.5814 14.6757ZM27.8915 22.1852C27.8915 19.9222 29.2171 18.6218 32.3229 17.838L33.7447 17.4924V22.6998C32.9993 24.1648 31.8683 24.9072 30.382 24.9072C28.9854 24.9072 27.8915 23.7113 27.8915 22.1852Z" fill="currentColor"/></svg></a>
+      <a class="presented" href="https://www.meetdandy.com/solutions/dso/" target="_blank" rel="noopener">Published by <svg role="img" aria-label="Dandy" viewBox="0 0 103 37" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M13.9918 1.44019V7.70147C12.9219 7.09911 11.636 6.79355 10.1636 6.79355C7.31926 6.79355 4.74754 7.88547 2.924 9.86779C1.01102 11.9476 0 14.8521 0 18.2691C0 23.3092 2.7146 28.3953 8.77963 28.3953C10.7919 28.3953 12.7823 27.3702 13.9918 25.7471V27.8401H19.7907V0H18.4383L13.9918 1.44019ZM6.01813 16.8004C6.01813 12.3408 7.6999 9.34428 10.2018 9.34428C12.7037 9.34428 13.9907 11.3726 13.9907 15.3712V23.7506C13.0091 24.5994 12.0504 24.9312 10.5966 24.9312C9.14281 24.9312 7.92566 24.0978 7.11204 22.4528C6.4064 21.0257 6.01704 19.0182 6.01704 16.8004H6.01813Z" fill="currentColor"/><path d="M76.4111 1.44019V7.70147C75.3319 7.09911 74.0349 6.79355 72.5497 6.79355C69.6806 6.79355 67.0865 7.88547 65.2471 9.86779C63.3175 11.9476 62.2977 14.8521 62.2977 18.2691C62.2977 23.3092 65.0359 28.3953 71.1536 28.3953C73.1834 28.3953 75.1911 27.3702 76.4111 25.7471V27.8401H82.2605V0H80.8963L76.4111 1.44019ZM68.3692 16.8004C68.3692 12.3408 70.0656 9.34428 72.5893 9.34428C75.113 9.34428 76.4111 11.3726 76.4111 15.3712V23.7506C75.421 24.5994 74.454 24.9312 72.9875 24.9312C71.5211 24.9312 70.2933 24.0978 69.4727 22.4528C68.7609 21.0257 68.3681 19.0182 68.3681 16.8004H68.3692Z" fill="currentColor"/><path d="M54.1175 6.88379C51.8661 6.88379 49.871 7.89657 47.8649 10.0642V6.88379H46.4791L41.9907 8.32048V27.8791H47.8385L47.866 12.8567C49.2364 11.5096 50.5133 10.8541 51.7671 10.8541C54.1999 10.8541 54.7103 12.7671 54.7103 14.3721V27.8791H60.5768L60.5405 13.8181C60.5405 9.41193 58.1989 6.88379 54.1175 6.88379Z" fill="currentColor"/><path d="M101.363 6.88488L96.9346 8.32107L96.951 21.1878C95.5794 22.5792 94.3357 23.2279 93.0384 23.2279C90.623 23.2279 90.1152 21.3156 90.1152 19.7112L90.1556 6.88379H88.7775L84.3256 8.31998V20.2649C84.3256 24.6707 86.6504 27.1968 90.7027 27.1968C92.9216 27.1968 94.9013 26.1866 96.9062 24.0241V29.1933C96.9062 32.5342 95.5412 34.6923 93.4272 34.6923C91.6505 34.6923 90.5029 33.5751 90.5029 31.8462C90.5029 31.1297 90.7081 30.4111 91.1144 29.711L91.2159 29.5363L86.1852 27.8871L86.1197 28.004C85.5988 28.9246 85.3466 29.7929 85.3466 30.659C85.3466 32.3791 86.2584 33.977 87.9149 35.1576C89.5812 36.3459 91.8624 37.0001 94.34 37.0001C99.599 37.0001 102.74 34.0818 102.74 29.1933V6.88488H101.365H101.363Z" fill="currentColor"/><path d="M39.5814 14.6757C39.5814 9.79648 36.4396 6.88379 31.1754 6.88379C28.6958 6.88379 26.4129 7.53675 24.7453 8.72275C23.0874 9.90113 22.1749 11.4959 22.1749 13.2128C22.1749 14.0761 22.4285 14.9427 22.9487 15.8628L23.0142 15.9794L28.0489 14.3334L27.9472 14.159C27.5407 13.4591 27.3352 12.7419 27.3352 12.0279C27.3352 10.3023 28.4838 9.18713 30.2618 9.18713C32.3764 9.18713 33.7436 11.3411 33.7436 14.6757V15.2556L31.7317 15.7014C29.4575 16.2138 26.8708 16.8504 24.9704 17.9274C22.8754 19.1145 21.8558 20.6886 21.8558 22.7379C21.8558 26.0692 24.2207 28.3954 27.6063 28.3954C30.3602 28.3954 32.2245 27.4514 33.7425 25.2614V27.8231H39.5792V14.6746L39.5814 14.6757ZM27.8915 22.1852C27.8915 19.9222 29.2171 18.6218 32.3229 17.838L33.7447 17.4924V22.6998C32.9993 24.1648 31.8683 24.9072 30.382 24.9072C28.9854 24.9072 27.8915 23.7113 27.8915 22.1852Z" fill="currentColor"/></svg></a>
     </div>
   </div>
 </footer>
@@ -709,7 +742,7 @@
 <div class="take"><h3>The short version</h3><ul><li>Same-store growth shows whether a platform improves practices or merely owns them.</li><li>The levers usually pay in this order: capacity, mix, cost to serve, retention.</li><li>Common definitions across practices come before any of it.</li><li>Prove changes in a few practices and let results pull adoption through.</li></ul></div>
 </article>
 
-<article data-slug="pricing-pressure" data-kicker="Analysis" data-desk="Economics Desk">
+<article data-slug="pricing-pressure" data-kicker="Analysis" data-desk="DSO Now Editors">
 <h1>Quarter-end pricing pressure across hygiene and endo</h1>
 <p class="dek">Fee schedules rarely move in a group’s favor on their own. A practical way to see where margin is leaking before the quarter closes.</p>
 <p>Pricing pressure in a dental group seldom announces itself. No single contract change or fee update looks alarming. The effect accumulates: a reimbursement schedule that has not kept pace with wages, a growing share of visits from lower-paying plans, a write-off policy applied differently in each office. By the time it shows in the quarterly numbers, the decisions that caused it are months old.</p>
@@ -725,7 +758,7 @@
 <div class="take"><h3>The short version</h3><ul><li>Measure what is collected per chair-hour, not what is produced at list price.</li><li>Hygiene margin is squeezed by labor cost; endodontic margin by chair time and plan mix.</li><li>Differences in write-offs between similar offices point to process, and process can be fixed quickly.</li></ul></div>
 </article>
 
-<article data-slug="selling-to-a-dso" data-kicker="Deals" data-desk="Deals Desk">
+<article data-slug="selling-to-a-dso" data-kicker="Deals" data-desk="DSO Now Editors">
 <h1>Selling to a DSO: what buyers discount first</h1>
 <p class="dek">Add-backs, provider compensation and lease terms decide more of the final price than the headline multiple. What sellers should understand before the first call.</p>
 <p>Owners preparing to sell tend to anchor on a multiple they have heard from a colleague. Buyers start somewhere else. They begin with the earnings number the multiple will be applied to, and they spend most of diligence deciding how much of it they believe.</p>
@@ -742,7 +775,7 @@
 <div class="take"><h3>The short version</h3><ul><li>Buyers scrutinize the earnings figure before they discuss the multiple.</li><li>Document every add-back; normalize your own compensation before they do.</li><li>Fix lease terms early and compare offers by structure, not total.</li></ul></div>
 </article>
 
-<article data-slug="de-novo-vs-acquisition" data-kicker="Strategy" data-desk="Economics Desk">
+<article data-slug="de-novo-vs-acquisition" data-kicker="Strategy" data-desk="DSO Now Editors">
 <h1>De novos vs. acquisitions: a 24-month P&amp;L view</h1>
 <p class="dek">Building costs less and takes longer; buying costs more and arrives with history. How the two paths compare over the first two years.</p>
 <p>The choice between opening a new practice and acquiring an existing one is usually framed as a question of price. Over a two-year horizon it is better understood as a question of timing: when the cash goes out, when it comes back, and what the organization has to do in between.</p>
@@ -759,7 +792,7 @@
 <div class="take"><h3>The short version</h3><ul><li>De novos trade early losses for control; acquisitions trade a higher price for immediate cash flow.</li><li>Budget ramp losses and integration costs as part of the investment.</li><li>Test every plan against a two-quarter delay.</li></ul></div>
 </article>
 
-<article data-slug="late-close" data-kicker="Operations" data-desk="Operations Desk">
+<article data-slug="late-close" data-kicker="Operations" data-desk="DSO Now Editors">
 <h1>The late-close problem: why operating data arrives too late to use</h1>
 <p class="dek">When the month’s numbers land weeks after the month ends, leaders manage by memory. How finance teams are shortening the lag.</p>
 <p>Ask a regional manager what happened in their practices last month and most can tell you, roughly. Ask them to prove it and they will wait for the monthly package. In many groups that package arrives well into the following month, by which point a problem that began in week one has run for six or seven weeks.</p>
@@ -774,7 +807,7 @@
 <div class="take"><h3>The short version</h3><ul><li>Slow closes come from fragmented systems and manual steps, not slow people.</li><li>Publish an unaudited operating view weekly from source systems.</li><li>Standardize the chart of accounts and close calendar to shorten the formal close.</li></ul></div>
 </article>
 
-<article data-slug="recall-levers" data-kicker="Report" data-desk="Operations Desk">
+<article data-slug="recall-levers" data-kicker="Report" data-desk="DSO Now Editors">
 <h1>EBITDA expansion levers hidden in recall</h1>
 <p class="dek">The least expensive patient to see is one the practice already has. Why recall deserves a place on the leadership agenda.</p>
 <p>Recall — bringing existing patients back for routine hygiene visits — is treated in most practices as a front-desk task. Viewed from the group level, it is one of the few growth levers that requires no new marketing spend, no new chairs and no new clinicians.</p>
@@ -790,7 +823,7 @@
 <div class="take"><h3>The short version</h3><ul><li>Recall drives restorative diagnosis, not just hygiene revenue.</li><li>Track pre-booking, contact and conversion rates by office.</li><li>Start outreach early; centralize it so it does not depend on front-desk time.</li></ul></div>
 </article>
 
-<article data-slug="clinical-governance" data-kicker="Playbook" data-desk="Clinical Desk">
+<article data-slug="clinical-governance" data-kicker="Playbook" data-desk="DSO Now Editors">
 <h1>Clinical governance that scales past 25 locations</h1>
 <p class="dek">What works when the chief clinical officer knows every dentist stops working when they no longer can. The structures that take over.</p>
 <p>In a small group, clinical quality is maintained by relationships. The clinical lead knows each dentist, sees their work and can have a quiet word. Somewhere past two dozen locations that model breaks. There are too many clinicians, too far apart, hired too quickly. Quality has to be held by structure.</p>
@@ -807,7 +840,7 @@
 <div class="take"><h3>The short version</h3><ul><li>Past two dozen locations, quality must rest on structure, not relationships.</li><li>Run credentialing as a tracked pipeline and peer review on a fixed cadence.</li><li>Give regional clinical directors protected time and real authority.</li></ul></div>
 </article>
 
-<article data-slug="monday-report" data-kicker="Clinical" data-desk="Clinical Desk">
+<article data-slug="monday-report" data-kicker="Clinical" data-desk="DSO Now Editors">
 <h1>The one report your chief clinical officer needs every Monday</h1>
 <p class="dek">A single page, built from data the group already holds, that shows where clinical attention is needed this week.</p>
 <p>Clinical leaders in large groups are rarely short of data. They are short of a view that tells them where to look. A workable answer is one page, refreshed weekly, that fits on a screen.</p>
@@ -825,7 +858,7 @@
 <div class="take"><h3>The short version</h3><ul><li>One page, weekly: remakes, unscheduled treatment, outliers, complaints, credentials, new clinicians.</li><li>Keep production targets off the clinical report.</li><li>Use it to assign conversations, not to rank people.</li></ul></div>
 </article>
 
-<article data-slug="lab-consolidation" data-kicker="Operations" data-desk="Operations Desk" data-note="Disclosure: Dandy is a partner of DSO Now. The figures and quotation in this article come from a case study published by Dandy and have not been independently verified.">
+<article data-slug="lab-consolidation" data-kicker="Operations" data-desk="DSO Now Editors" data-note="Disclosure: DSO Now is published by Dandy. The figures and quotation in this article come from a case study published by Dandy and have not been independently verified.">
 <h1>Lab consolidation without a mandate</h1>
 <p class="dek">Dental labs are among the most fragmented costs in a group, and among the hardest to standardize. One large DSO’s experience suggests why persuasion outperforms policy.</p>
 <p>On a spreadsheet, lab consolidation is an easy decision. A group with hundreds of practices and nearly as many lab relationships is paying inconsistent prices for inconsistent work, with no leverage and little visibility. Moving that volume to a few preferred partners should lower cost and raise quality.</p>
@@ -840,7 +873,7 @@
 <div class="take"><h3>The short version</h3><ul><li>Lab choice is tied to clinical judgment, which is why mandates meet resistance.</li><li>Provider-led adoption requires more investment up front and tends to hold.</li><li>Publish quality and turnaround data so peers can judge for themselves.</li></ul></div>
 </article>
 
-<article data-slug="associate-comp" data-kicker="Workforce" data-desk="Workforce Desk">
+<article data-slug="associate-comp" data-kicker="Workforce" data-desk="DSO Now Editors">
 <h1>Associate compensation models that survive diligence</h1>
 <p class="dek">How a group pays its dentists is a recruiting tool, an incentive system and, in a sale, a line buyers read closely.</p>
 <p>Associate compensation is one of the largest costs in any dental group and one of the least standardized. Practices acquired over time bring their own arrangements, and exceptions accumulate. When a buyer or lender examines the business, the compensation structure is among the first things they try to understand.</p>
@@ -858,7 +891,7 @@
 <div class="take"><h3>The short version</h3><ul><li>Standardize into a few clear tiers with written rules.</li><li>Document lab-fee treatment and end ramp guarantees on schedule.</li><li>Never tie pay to specific treatment decisions.</li></ul></div>
 </article>
 
-<article data-slug="payer-mix" data-kicker="Economics" data-desk="Economics Desk">
+<article data-slug="payer-mix" data-kicker="Economics" data-desk="DSO Now Editors">
 <h1>Reading payer-mix drift before it reaches the P&amp;L</h1>
 <p class="dek">The share of visits paid by each type of plan shifts slowly and matters a great deal. Where to look for early signs.</p>
 <p>Two practices can see the same number of patients, perform the same procedures and report very different revenue. The difference is who pays. Payer mix — the proportion of patients covered by each commercial plan, by Medicaid, or paying directly — is one of the strongest determinants of a practice’s economics, and it changes gradually enough to go unnoticed.</p>
@@ -874,7 +907,7 @@
 <div class="take"><h3>The short version</h3><ul><li>Payer mix shifts slowly and shapes revenue more than volume does.</li><li>Watch new-patient plan mix and the collections-to-production ratio.</li><li>Decide network participation by location, on purpose.</li></ul></div>
 </article>
 
-<article data-slug="growth-index-method" data-kicker="The Growth Index" data-desk="DSO Now Analysis" data-note="DSO Now is a prototype. The index values and chart shown on the front page are illustrative and do not represent collected data.">
+<article data-slug="growth-index-method" data-kicker="The Growth Index" data-desk="DSO Now Research" data-note="DSO Now is a prototype. The index values and chart shown on the front page are illustrative and do not represent collected data.">
 <h1>How the Growth Index is built</h1>
 <p class="dek">The questions our quarterly index is designed to answer, the measures behind it, and the standards we will hold it to.</p>
 <p>The DSO Now Growth Index is intended to answer a question that operators and investors ask constantly and can rarely answer with confidence: are dental groups growing because they are getting better, or because they are getting bigger?</p>
@@ -888,12 +921,12 @@
 <h2>Where the data will come from</h2>
 <p>The index depends on participating groups contributing anonymized, practice-level operating data under a common set of definitions. No group or practice will be identifiable in anything we publish. Participants receive their own results against the benchmark.</p>
 <h2>The standards we will apply</h2>
-<p>Every chart will state its source, its sample size and the period it covers. Definitions will be published in full. Where the sample in a region is too small to be reliable, we will say so and withhold the figure. Revisions will be marked. Partners of DSO Now will have no access to participant data and no influence over what the index reports.</p>
+<p>Every chart will state its source, its sample size and the period it covers. Definitions will be published in full. Where the sample in a region is too small to be reliable, we will say so and withhold the figure. Revisions will be marked. Contributors and partners have no access to participant data.</p>
 <h2>What it is not</h2>
 <p>An index describes the middle of a distribution. It will not tell any one group what to do. Its value is as a reference point: a way to know whether a good quarter was the market or the management.</p>
 <div class="take"><h3>The short version</h3><ul><li>The index isolates same-store performance from acquisition growth.</li><li>It combines volume, productivity, payer mix and capacity, by region.</li><li>Sources, sample sizes and definitions are published with every release.</li></ul></div>
 </article>
-<article data-slug="integration-costs" data-kicker="Deals" data-desk="Deals Desk">
+<article data-slug="integration-costs" data-kicker="Deals" data-desk="DSO Now Editors">
 <h1>What integration really costs in the first 18 months</h1>
 <p class="dek">The purchase price is the visible cost of an acquisition. The rest arrives later, in smaller amounts, and is rarely in the model.</p>
 <p>Acquisition models are precise about what a practice costs to buy and vague about what it costs to absorb. Integration is often represented by a single line, or by an assumption that central overhead will stretch. Groups with long experience budget differently, because they have learned where the money goes.</p>
@@ -912,7 +945,7 @@
 <div class="take"><h3>The short version</h3><ul><li>Budget for systems, turnover, a production dip, contracts and leadership time.</li><li>Give each integration an owner and a post-deal review.</li><li>Pace acquisitions to what the organization can absorb.</li></ul></div>
 </article>
 
-<article data-slug="clinical-consistency" data-kicker="Clinical" data-desk="Clinical Desk">
+<article data-slug="clinical-consistency" data-kicker="Clinical" data-desk="DSO Now Editors">
 <h1>Consistency without mandates: how clinical standards actually spread</h1>
 <p class="dek">Dentists are trained to exercise independent judgment. Groups that want consistent care have to work with that, not against it.</p>
 <p>Every large dental group wants patients to receive the same standard of care in any of its offices. Most discover early that announcing a standard does not produce one. Dentists are licensed professionals accountable for their own decisions, and they respond to instruction from a corporate office about as well as any professional would.</p>
@@ -929,7 +962,7 @@
 <div class="take"><h3>The short version</h3><ul><li>Directives change paperwork more than practice.</li><li>Clinician-authored protocols, calibration sessions and private benchmarking narrow variation.</li><li>Let credible early adopters lead, and remove friction for everyone else.</li></ul></div>
 </article>
 
-<article data-slug="ai-audit" data-kicker="Technology" data-desk="Technology Desk">
+<article data-slug="ai-audit" data-kicker="Technology" data-desk="DSO Now Editors">
 <h1>The AI audit: which pilots earn a second budget cycle</h1>
 <p class="dek">Most groups are now running several artificial-intelligence pilots at once. A framework for deciding which to keep.</p>
 <p>Dental groups have been offered AI for nearly every function: reading radiographs, answering phones, scheduling, coding claims, writing clinical notes. Many have said yes to several. As renewals approach, leadership teams face a question that vendor dashboards are not designed to answer: is this working?</p>
@@ -946,7 +979,7 @@
 <div class="take"><h3>The short version</h3><ul><li>Judge pilots against a target metric and a comparison group.</li><li>Poor adoption is the most frequent cause of no result.</li><li>Scale, extend with an owner, or end — and treat a clear no as a success.</li></ul></div>
 </article>
 
-<article data-slug="hygienist-retention" data-kicker="Workforce" data-desk="Workforce Desk">
+<article data-slug="hygienist-retention" data-kicker="Workforce" data-desk="DSO Now Editors">
 <h1>Why hygienists leave — and what the retention math says</h1>
 <p class="dek">Hygiene capacity limits growth in many practices. Understanding why people go is cheaper than replacing them.</p>
 <p>Ask operators what constrains their practices and many will name the same thing: they cannot find enough hygienists. Recruiting gets most of the attention. Retention deserves more, because the economics of keeping an experienced hygienist are considerably better than those of finding a new one.</p>
@@ -963,7 +996,7 @@
 <div class="take"><h3>The short version</h3><ul><li>Pay must be competitive, but schedule control, ergonomics and respect drive most exits.</li><li>A vacancy costs lost diagnoses as well as lost visits.</li><li>Use scale for benefits, flexibility and career paths.</li></ul></div>
 </article>
 
-<article data-slug="quality-of-earnings" data-kicker="Deals" data-desk="Deals Desk">
+<article data-slug="quality-of-earnings" data-kicker="Deals" data-desk="DSO Now Editors">
 <h1>Quality of earnings: the five traps sellers walk into</h1>
 <p class="dek">A quality-of-earnings review tests whether reported profit is real and repeatable. Where it most often goes wrong for the seller.</p>
 <p>Before committing to a price, a serious buyer commissions a quality-of-earnings report: an accountant’s analysis of whether the practice’s stated profit holds up. Its findings routinely change the price or the terms. Sellers who understand what it looks for can prepare.</p>
@@ -982,7 +1015,7 @@
 <div class="take"><h3>The short version</h3><ul><li>Expect conversion to accrual accounting and a close look at collections.</li><li>Evidence every add-back; restate your own pay at market rate.</li><li>Consider a sell-side review before approaching buyers.</li></ul></div>
 </article>
 
-<article data-slug="landlord-clauses" data-kicker="Deals" data-desk="Deals Desk">
+<article data-slug="landlord-clauses" data-kicker="Deals" data-desk="DSO Now Editors">
 <h1>Landlord clauses that lower headline value</h1>
 <p class="dek">A dental practice is hard to move. That gives the lease more influence over a sale than most owners expect.</p>
 <p>Relocating a dental office means rebuilding plumbing, electrical and equipment installations at considerable expense and risking the loss of patients. Buyers know this, and so they read the lease as carefully as the financial statements. Several common provisions cause trouble.</p>
@@ -1002,7 +1035,7 @@
 <div class="take"><h3>The short version</h3><ul><li>Review assignment, term, relocation and guarantee clauses well before a sale.</li><li>Secure long renewal options with defined rent.</li><li>If you own the building, set rent by independent appraisal.</li></ul></div>
 </article>
 
-<article data-slug="recapitalization" data-kicker="Deals" data-desk="Deals Desk">
+<article data-slug="recapitalization" data-kicker="Deals" data-desk="DSO Now Editors">
 <h1>Recapitalization, explained for operators</h1>
 <p class="dek">When the investors behind a dental group sell their stake, everyone holding equity is affected. A plain account of how it works.</p>
 <p>Most sizeable DSOs are backed by private investors who intend to hold for a number of years and then sell. That sale — usually to another, often larger, investor — is called a recapitalization. For dentists and managers who hold equity in the group, it is the event at which that equity is supposed to turn into money.</p>
@@ -1021,7 +1054,7 @@
 <div class="take"><h3>The short version</h3><ul><li>A recapitalization is the sale of the group’s investor stake; equity holders usually cash out part and roll part.</li><li>Returns depend on earnings growth, leverage and market timing.</li><li>Know which entity your shares are in and where they rank.</li></ul></div>
 </article>
 
-<article data-slug="ai-scheduling" data-kicker="Technology" data-desk="Operations Desk">
+<article data-slug="ai-scheduling" data-kicker="Technology" data-desk="DSO Now Editors">
 <h1>AI scheduling pilots: what separates the ones that cut no-shows</h1>
 <p class="dek">Automated reminders and booking tools are among the most widely tested technologies in dental groups. Results vary, for reasons that have little to do with the software.</p>
 <p>A missed appointment is the most perishable loss in dentistry: the chair, the clinician and the assistant are all paid for, and the hour cannot be sold again. It is no surprise that scheduling is where many groups first try automation. Some see broken appointments fall. Others see little change. The difference is usually in how the pilot is set up.</p>
@@ -1040,7 +1073,7 @@
 <div class="take"><h3>The short version</h3><ul><li>Define and baseline broken appointments before starting.</li><li>Backfilling cancelled slots matters more than reminders alone.</li><li>Measure kept chair time against comparable practices.</li></ul></div>
 </article>
 
-<article data-slug="procurement" data-kicker="Operations" data-desk="Operations Desk">
+<article data-slug="procurement" data-kicker="Operations" data-desk="DSO Now Editors">
 <h1>Procurement at scale: where standardization pays first</h1>
 <p class="dek">Supplies, lab work and equipment each respond differently to central purchasing. An order of attack.</p>
 <p>Purchasing power is one of the original arguments for dental groups. Realizing it is harder than it sounds, because what a practice buys is bound up with how its clinicians like to work. The categories differ in how quickly savings arrive and how much persuasion they require.</p>
@@ -1057,7 +1090,7 @@
 <div class="take"><h3>The short version</h3><ul><li>Begin with consumables, where preferences are weak and savings fast.</li><li>Let a clinical committee narrow materials; approach lab consolidation through persuasion.</li><li>Standardize equipment through the replacement cycle.</li></ul></div>
 </article>
 
-<article data-slug="revenue-cycle" data-kicker="Operations" data-desk="Operations Desk">
+<article data-slug="revenue-cycle" data-kicker="Operations" data-desk="DSO Now Editors">
 <h1>The revenue-cycle handoffs where collections leak</h1>
 <p class="dek">Between the treatment and the payment sit half a dozen steps, each owned by someone different. Most lost revenue disappears in the gaps.</p>
 <p>A practice can produce excellent dentistry and still collect noticeably less than it should. The shortfall is rarely caused by one large failure. It is the sum of small ones at the points where work passes from one person to another.</p>
@@ -1076,7 +1109,7 @@
 <div class="take"><h3>The short version</h3><ul><li>Verify eligibility before the visit and collect the patient share at checkout.</li><li>Submit claims the same day; give every denial an owner.</li><li>Centralize back-office steps, but invest in the front desk.</li></ul></div>
 </article>
 
-<article data-slug="credentialing" data-kicker="Clinical" data-desk="Clinical Desk">
+<article data-slug="credentialing" data-kicker="Clinical" data-desk="DSO Now Editors">
 <h1>Credentialing cadence for groups that are still growing</h1>
 <p class="dek">A new dentist who cannot bill is an expensive hire. How to keep enrollment from lagging behind recruitment.</p>
 <p>Credentialing is the process by which a clinician’s qualifications are verified and they are enrolled with insurance plans so that claims in their name will be paid. It is administrative, slow and easy to neglect — until a newly hired dentist starts seeing patients and the claims come back unpaid.</p>
@@ -1095,7 +1128,7 @@
 <div class="take"><h3>The short version</h3><ul><li>Begin credentialing at offer acceptance.</li><li>Centralize records and track renewals with named owners.</li><li>Plan schedules around enrollment gaps and never bend billing rules.</li></ul></div>
 </article>
 
-<article data-slug="remakes" data-kicker="Clinical" data-desk="Clinical Desk">
+<article data-slug="remakes" data-kicker="Clinical" data-desk="DSO Now Editors">
 <h1>Remakes as a leading indicator</h1>
 <p class="dek">A crown that has to be made twice costs more than the second lab bill. It also says something about the system that produced it.</p>
 <p>When a restoration does not fit, the patient returns, the chair is occupied for an unpaid visit and the case is sent back. Most practices treat this as an occasional annoyance. Tracked across a group, the remake rate turns out to be one of the more informative numbers a clinical leader can watch.</p>
@@ -1114,7 +1147,7 @@
 <div class="take"><h3>The short version</h3><ul><li>Remakes cost chair time and patient confidence beyond the lab fee.</li><li>The pattern by provider, office, lab and material identifies the cause.</li><li>Use the rate to judge training and technology rollouts.</li></ul></div>
 </article>
 
-<article data-slug="service-lines" data-kicker="Clinical" data-desk="Clinical Desk">
+<article data-slug="service-lines" data-kicker="Clinical" data-desk="DSO Now Editors">
 <h1>Expanding service lines without adding chairs</h1>
 <p class="dek">Dentures, aligners and implants can raise revenue per patient. The first question is where the time will come from.</p>
 <p>When a practice refers a patient elsewhere for a denture, an implant or orthodontic aligners, the revenue leaves with them, and sometimes the patient does not come back. Bringing those services in-house is one of the more reliable routes to same-store growth. It works when it is planned around capacity.</p>
@@ -1203,8 +1236,8 @@
     if (logo) end.appendChild(logo.cloneNode(true));
     end.appendChild(el("a", "back", "← Front page")).setAttribute("href", "#top");
     inner.appendChild(end);
-    var rel = order.filter(function (o) { return o.slug !== slug && o.desk === s.desk; })
-      .concat(order.filter(function (o) { return o.slug !== slug && o.desk !== s.desk; })).slice(0, 3);
+    var rel = order.filter(function (o) { return o.slug !== slug && o.kicker === s.kicker; })
+      .concat(order.filter(function (o) { return o.slug !== slug && o.kicker !== s.kicker; })).slice(0, 3);
     var more = el("section", "more", '<div class="sec-head"><h2>More from DSO Now</h2><span>Keep reading</span></div>');
     var grid = el("div", "more-grid"); rel.forEach(function (o) { grid.appendChild(card(o)); });
     more.appendChild(grid); inner.appendChild(more);
