@@ -548,6 +548,20 @@ export async function sendRoomInviteEmail(payload: {
   });
 }
 
+/** Gift shipped / delivered alert to the rep who sent it, from the workspace's own sending identity. */
+export async function sendGiftRepAlertEmail(payload: { recipientEmail: string; subject: string; html: string; tenantId: number }): Promise<boolean> {
+  const sender = await resolveTenantSenderSafe(payload.tenantId, "notifications");
+  return sendAuthActionEmail({
+    to: payload.recipientEmail,
+    subject: payload.subject,
+    html: payload.html,
+    fromEmail: sender.from,
+    replyTo: sender.replyTo,
+    logContext: { tenantId: payload.tenantId },
+    logMessage: "gift rep alert email",
+  });
+}
+
 /** Partner room weekly digest to one customer address, from the workspace's own sending identity. */
 export async function sendRoomDigestEmail(payload: { recipientEmail: string; subject: string; html: string; tenantId: number }): Promise<boolean> {
   const sender = await resolveTenantSenderSafe(payload.tenantId, "notifications");

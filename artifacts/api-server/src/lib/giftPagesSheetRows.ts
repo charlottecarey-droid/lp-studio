@@ -31,6 +31,8 @@ export interface GiftPageRow {
   recipientFirstName?: string;
   /** A team page: one link several people claim from (see giftPageAllowsManyClaims). */
   team?: boolean;
+  /** The rep who sent it: the page's rep_email, else the address on its gift form. "" when neither is an email. */
+  repEmail?: string;
 }
 
 /** One person's order on a team page, as the orders tab has it. */

@@ -22,6 +22,8 @@ export const TRACK_KINDS: TrackKind[] = ["page", "claimed", "shipped", "delivere
 const MARK: Record<TrackKind, string> = { page: "marketo_page_listed_at", claimed: "marketo_claim_listed_at", shipped: "marketo_shipped_listed_at", delivered: "marketo_delivered_listed_at" };
 /** Set once the gift and claimed date have gone to Marketo with the claimed push. */
 const DETAIL_MARK = "marketo_claim_detail_at";
+/** Set once the sending rep has gone to Marketo with a page-made push. */
+const REP_MARK = "marketo_rep_detail_at";
 
 export interface TrackPage {
   id: number; email: string; firstName: string; lastName: string; company: string; link: string;
@@ -34,15 +36,17 @@ export interface TrackPage {
   detailed?: boolean;
   /** The recipient's Salesforce contact or lead id, when LP Studio has a contact with that email. Used to find their Marketo record. */
   sfdcId?: string;
+  /** The rep who sent the gift (see GiftPageRow.repEmail), their name from the Sales Reps library, and whether Marketo already has them. */
+  repEmail?: string; repName?: string; repDetailed?: boolean;
 }
 
 /** The lead fields (REST API names) the details go in; any may be blank. */
-export interface TrackFields { giftField?: string; claimedDateField?: string; shipDateField?: string; deliveredDateField?: string }
+export interface TrackFields { giftField?: string; claimedDateField?: string; shipDateField?: string; deliveredDateField?: string; repNameField?: string; repEmailField?: string }
 
 /** A page as the gift pages list gives it. */
 export interface TrackSource {
   id: number; status: string; recipientEmail?: string; recipientFirstName?: string; url?: string; redeemedAt?: Date | null;
-  giftChosen?: string; shipDate?: string; deliveredDate?: string;
+  giftChosen?: string; shipDate?: string; deliveredDate?: string; repEmail?: string;
 }
 
 /** A date as the sheet has it ("12/10/2026", "2026-12-10", "Dec 10, 2026") → YYYY-MM-DD for Marketo; "" when it isn't one. */
@@ -66,12 +70,14 @@ export function marketoDate(raw: string | Date | null | undefined): string {
 }
 
 /** The lead fields to write with a push to this list: only named fields with something to say. */
-export function trackingExtra(p: Pick<TrackPage, "gift" | "claimedOn" | "shippedOn" | "deliveredOn">, kind: TrackKind, f: TrackFields): Record<string, string> {
+export function trackingExtra(p: Pick<TrackPage, "gift" | "claimedOn" | "shippedOn" | "deliveredOn" | "repEmail" | "repName">, kind: TrackKind, f: TrackFields): Record<string, string> {
   const pairs: Array<[string | undefined, string | undefined]> =
     kind === "claimed" ? [[f.giftField, p.gift], [f.claimedDateField, p.claimedOn]]
     : kind === "shipped" ? [[f.shipDateField, p.shippedOn]]
     : kind === "delivered" ? [[f.deliveredDateField, p.deliveredOn]]
     : [];
+  // Who sent the gift goes with every push, so a Salesforce task can name them whichever list fired.
+  pairs.push([f.repNameField, p.repName], [f.repEmailField, p.repEmail]);
   return Object.fromEntries(pairs.filter((x): x is [string, string] => !!x[0] && !!x[1]));
 }
 
@@ -88,6 +94,7 @@ export async function loadTrackPages(tenantId: number, pages: TrackSource[]): Pr
     shipped: sql<string | null>`${lpPagesTable.pageVariables}->>${MARK.shipped}`,
     delivered: sql<string | null>`${lpPagesTable.pageVariables}->>${MARK.delivered}`,
     detailed: sql<string | null>`${lpPagesTable.pageVariables}->>${DETAIL_MARK}`,
+    repDetailed: sql<string | null>`${lpPagesTable.pageVariables}->>${REP_MARK}`,
   }).from(lpPagesTable).where(and(eq(lpPagesTable.tenantId, tenantId), inArray(lpPagesTable.id, usable.map((p) => p.id))));
   const byId = new Map(rows.map((r) => [r.id, r]));
   const sfdc = await sfdcIdsByEmail(tenantId, usable.map((p) => String(p.recipientEmail)));
@@ -101,6 +108,7 @@ export async function loadTrackPages(tenantId: number, pages: TrackSource[]): Pr
       shipped: !!(p.shipDate ?? "").trim(), delivered: !!(p.deliveredDate ?? "").trim(),
       shippedOn: marketoDate(p.shipDate), deliveredOn: marketoDate(p.deliveredDate),
       detailed: !!v.detailed,
+      repEmail: (p.repEmail ?? "").trim().toLowerCase(), repDetailed: !!v.repDetailed,
       sfdcId: sfdc.get(String(p.recipientEmail).toLowerCase()) ?? "",
     }];
   });
@@ -124,11 +132,12 @@ export async function sfdcIdsByEmail(tenantId: number, emails: string[]): Promis
 }
 
 /** Remember that these pages' people are on the list (and, for claims, that their gift details went too). */
-export async function markTracked(tenantId: number, kind: TrackKind, pageIds: number[], withDetails = false): Promise<void> {
+export async function markTracked(tenantId: number, kind: TrackKind, pageIds: number[], withDetails = false, withRep = false): Promise<void> {
   if (!pageIds.length) return;
   const now = new Date().toISOString();
-  const marks = withDetails && kind === "claimed"
-    ? sql`jsonb_build_object(${MARK[kind]}::text, ${now}::text, ${DETAIL_MARK}::text, ${now}::text)`
+  const second = withDetails && kind === "claimed" ? DETAIL_MARK : withRep && kind === "page" ? REP_MARK : null;
+  const marks = second
+    ? sql`jsonb_build_object(${MARK[kind]}::text, ${now}::text, ${second}::text, ${now}::text)`
     : sql`jsonb_build_object(${MARK[kind]}::text, ${now}::text)`;
   await db.update(lpPagesTable)
     .set({ pageVariables: sql`coalesce(${lpPagesTable.pageVariables}, '{}'::jsonb) || ${marks}` })
@@ -141,10 +150,12 @@ export async function markTracked(tenantId: number, kind: TrackKind, pageIds: nu
  * Pages arrive newest first. `withDetails`: gift details are being sent with
  * the claimed push, so people already on that list go once more to get them
  * (Marketo doesn't re-run a list trigger for someone already on the list).
+ * `withRep`: the sending rep is being sent too, so people already on the
+ * page-made list who have a rep go once more to get it.
  */
-export function trackingBatch(pages: TrackPage[], kind: TrackKind, cap: number, withDetails = false): { leads: TrackPage[]; waiting: number; pagesFor: (listedEmails: string[]) => number[] } {
+export function trackingBatch(pages: TrackPage[], kind: TrackKind, cap: number, withDetails = false, withRep = false): { leads: TrackPage[]; waiting: number; pagesFor: (listedEmails: string[]) => number[] } {
   const applies = (p: TrackPage): boolean => kind === "page" || (kind === "claimed" ? p.claimed : kind === "shipped" ? !!p.shipped : !!p.delivered);
-  const due = pages.filter((p) => applies(p) && (!p.listed[kind] || (kind === "claimed" && withDetails && !p.detailed)));
+  const due = pages.filter((p) => applies(p) && (!p.listed[kind] || (kind === "claimed" && withDetails && !p.detailed) || (kind === "page" && withRep && !!p.repEmail && !p.repDetailed)));
   const leads: TrackPage[] = [];
   const seen = new Set<string>();
   let waiting = 0;
@@ -179,6 +190,8 @@ export interface TeamClaim {
   gift: string; claimedOn: string; listed: Partial<Record<TeamKind, boolean>>;
   /** This person's own ship / delivered dates from the gifting sheet (see withTeamDates). */
   shipped?: boolean; delivered?: boolean; shippedOn?: string; deliveredOn?: string;
+  /** The rep on the team page, and their name from the Sales Reps library. */
+  repEmail?: string; repName?: string;
 }
 
 /** Put each person's own ship and delivered dates on their claim. `dates` is keyed "slug|email". */

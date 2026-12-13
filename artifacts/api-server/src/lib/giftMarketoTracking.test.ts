@@ -62,6 +62,24 @@ describe("gift details on the lead", () => {
   });
 });
 
+describe("the sending rep on the lead", () => {
+  const f = { giftField: "gift", repNameField: "repName", repEmailField: "repEmail" };
+  it("goes with every list's push when the fields are named", () => {
+    const p = page(1, "a@acme.com", { gift: "Mug", repEmail: "rep@dandy.test", repName: "Sam Rep" });
+    expect(trackingExtra(p, "page", f)).toEqual({ repName: "Sam Rep", repEmail: "rep@dandy.test" });
+    expect(trackingExtra(p, "claimed", f)).toEqual({ gift: "Mug", repName: "Sam Rep", repEmail: "rep@dandy.test" });
+    expect(trackingExtra(p, "delivered", { repEmailField: "repEmail" })).toEqual({ repEmail: "rep@dandy.test" });
+    expect(trackingExtra(page(2, "b@acme.com"), "page", f)).toEqual({});
+  });
+  it("people already on the page-made list go once more to get their rep, only if the page has one", () => {
+    const listed = { page: true, claimed: false };
+    const pages = [page(1, "a@acme.com", { listed, repEmail: "rep@dandy.test" }), page(2, "b@acme.com", { listed }), page(3, "c@acme.com", { listed, repEmail: "rep@dandy.test", repDetailed: true })];
+    expect(trackingBatch(pages, "page", 300).leads).toEqual([]);
+    expect(trackingBatch(pages, "page", 300, false, true).leads.map((l) => l.email)).toEqual(["a@acme.com"]);
+    expect(trackingBatch(pages, "claimed", 300, false, true).leads).toEqual([]);
+  });
+});
+
 describe("dates for Marketo", () => {
   it("reads the ways a date is typed on the sheet", () => {
     expect(marketoDate("12/10/2026")).toBe("2026-12-10");

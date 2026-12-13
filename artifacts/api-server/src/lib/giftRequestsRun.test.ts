@@ -9,7 +9,9 @@ const h = vi.hoisted(() => {
   const state = {
     tabs: {} as Record<string, string[][]>,
     integrations: {} as Record<string, { config: unknown; enabled: boolean }>,
-    pages: [] as Array<{ recipientEmail: string; slug?: string; url: string; id?: number; redeemedAt?: Date | null; giftChosen?: string; shipDate?: string; deliveredDate?: string }>,
+    pages: [] as Array<{ recipientEmail: string; slug?: string; url: string; id?: number; redeemedAt?: Date | null; giftChosen?: string; shipDate?: string; deliveredDate?: string; repEmail?: string }>,
+    repMail: [] as Array<{ to: string; subject: string; html: string }>,
+    repMailFails: false,
     locked: true,
     writeFails: null as null | { code: number; message: string },
     emails: [] as Array<{ email: string; link: string; rep: string }>,
@@ -84,7 +86,16 @@ vi.mock("./giftRequestSend", () => ({
   },
 }));
 vi.mock("./marketo-service", () => ({ marketoService: { getFormSyncCredentials: async () => (h.state.integrations.marketo ? { munchkinId: "x" } : null) } }));
+vi.mock("./giftRepAlerts", async () => {
+  const real = await vi.importActual<typeof import("./giftRepAlerts")>("./giftRepAlerts");
+  return {
+    ...real,
+    loadRepTold: async (_t: number, kind: string, ids: number[]) => new Map(ids.map((id) => [id, new Set([...h.state.marks].filter((m) => m.startsWith(`told-${kind}:${id}:`)).map((m) => m.split(":").slice(2).join(":")))])),
+    markRepTold: async (_t: number, kind: string, items: Array<{ pageId: number; recipientEmail: string }>) => { for (const it of items) h.state.marks.add(`told-${kind}:${it.pageId}:${it.recipientEmail}`); },
+  };
+});
 vi.mock("./notifications", () => ({
+  sendGiftRepAlertEmail: async (m: { recipientEmail: string; subject: string; html: string }) => { if (h.state.repMailFails) return false; h.state.repMail.push({ to: m.recipientEmail, subject: m.subject, html: m.html }); return true; },
   syncLinksToMarketoStaticList: async (_cfg: unknown, args: { listId: string; linkFieldName: string; rows: Array<{ email: string; link: string; extra?: Record<string, string> }> }) => {
     if (args.linkFieldName === "noSuchField") throw new Error('Marketo has no lead field named "noSuchField".');
     h.state.marketo.push(args);
@@ -95,13 +106,13 @@ vi.mock("./notifications", () => ({
 vi.mock("./giftMarketoTracking", async () => ({
   trackingBatch: (await vi.importActual<typeof import("./giftMarketoTracking")>("./giftMarketoTracking")).trackingBatch,
   loadTrackPages: async (_t: number, pages: Array<{ id?: number; recipientEmail: string; url: string; redeemedAt?: Date | null; giftChosen?: string; shipDate?: string; deliveredDate?: string }>) =>
-    pages.map((p, i) => ({ id: p.id ?? i + 1, email: p.recipientEmail, firstName: "", lastName: "", company: "", link: p.url, claimed: !!p.redeemedAt, gift: p.giftChosen ?? "", claimedOn: p.redeemedAt ? p.redeemedAt.toISOString().slice(0, 10) : "", shipped: !!p.shipDate, shippedOn: p.shipDate ?? "", delivered: !!p.deliveredDate, deliveredOn: p.deliveredDate ?? "", detailed: h.state.marks.has(`detail:${p.recipientEmail}`), listed: Object.fromEntries(["page", "claimed", "shipped", "delivered"].map((k) => [k, h.state.marks.has(`${k}:${p.recipientEmail}`)])) })),
+    pages.map((p, i) => ({ id: p.id ?? i + 1, email: p.recipientEmail, firstName: "", lastName: "", company: "", link: p.url, claimed: !!p.redeemedAt, gift: p.giftChosen ?? "", claimedOn: p.redeemedAt ? p.redeemedAt.toISOString().slice(0, 10) : "", shipped: !!p.shipDate, shippedOn: p.shipDate ?? "", delivered: !!p.deliveredDate, deliveredOn: p.deliveredDate ?? "", detailed: h.state.marks.has(`detail:${p.recipientEmail}`), repEmail: (p as { repEmail?: string }).repEmail ?? "", repDetailed: h.state.marks.has(`rep:${p.recipientEmail}`), listed: Object.fromEntries(["page", "claimed", "shipped", "delivered"].map((k) => [k, h.state.marks.has(`${k}:${p.recipientEmail}`)])) })),
   trackingExtra: (await vi.importActual<typeof import("./giftMarketoTracking")>("./giftMarketoTracking")).trackingExtra,
   teamClaimBatch: (await vi.importActual<typeof import("./giftMarketoTracking")>("./giftMarketoTracking")).teamClaimBatch,
   withTeamDates: (await vi.importActual<typeof import("./giftMarketoTracking")>("./giftMarketoTracking")).withTeamDates,
   loadTeamClaims: async () => h.state.teamClaims.map((c) => ({ ...c, listed: Object.fromEntries(["claimed", "shipped", "delivered"].map((k) => [k, h.state.marks.has(`team-${k}:${c.email}`)])) })),
   markTeamClaims: async (_t: number, kind: string, byPage: Map<number, string[]>) => { for (const emails of byPage.values()) for (const e of emails) h.state.marks.add(`team-${kind}:${e}`); },
-  markTracked: async (_t: number, kind: string, ids: number[], withDetails = false) => { for (const id of ids) { const p = h.state.pages.find((x, i) => ((x as { id?: number }).id ?? i + 1) === id); if (p) { h.state.marks.add(`${kind}:${p.recipientEmail}`); if (withDetails && kind === "claimed") h.state.marks.add(`detail:${p.recipientEmail}`); } } },
+  markTracked: async (_t: number, kind: string, ids: number[], withDetails = false, withRep = false) => { for (const id of ids) { const p = h.state.pages.find((x, i) => ((x as { id?: number }).id ?? i + 1) === id); if (p) { h.state.marks.add(`${kind}:${p.recipientEmail}`); if (withDetails && kind === "claimed") h.state.marks.add(`detail:${p.recipientEmail}`); if (withRep && kind === "page") h.state.marks.add(`rep:${p.recipientEmail}`); } } },
 }));
 vi.mock("./logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 
@@ -126,7 +137,7 @@ const setup = (config: Record<string, unknown> = {}) => {
 };
 
 beforeEach(() => {
-  Object.assign(h.state, { tabs: {}, integrations: {}, pages: [], locked: true, writeFails: null, emails: [], marketo: [], teamClaims: [], teamDates: new Map(), marketoNew: new Set(), created: [], seq: 0 });
+  Object.assign(h.state, { tabs: {}, integrations: {}, pages: [], locked: true, writeFails: null, emails: [], marketo: [], teamClaims: [], teamDates: new Map(), marketoNew: new Set(), repMail: [], repMailFails: false, created: [], seq: 0 });
   h.state.marketoRejects.clear(); h.state.blocked.clear(); h.state.marks.clear();
   setup();
 });
@@ -458,6 +469,79 @@ describe("campaigns", () => {
     expect(run?.newInMarketo).toEqual(["brand-new@acme.com"]);
     expect(run?.problems).toEqual([]);
   });
+  it("puts the sending rep on the lead with every push, and once more for people already on the page-made list", async () => {
+    h.state.integrations.marketo = { enabled: true, config: {} };
+    h.state.tabs[PICK] = [HEADER];
+    h.state.pages = [{ id: 60, recipientEmail: "amy@acme.com", url: "https://gifts.test/p/amy", repEmail: "rep@dandy.test" }, { id: 61, recipientEmail: "norep@acme.com", url: "https://gifts.test/p/norep" }];
+    h.state.marks.add("page:amy@acme.com"); h.state.marks.add("page:norep@acme.com");
+    setup({ marketo: { pageListId: "700", repNameField: "giftRepName", repEmailField: "giftRepEmail" } });
+    await runGiftRequests(1);
+    // Already listed, but Marketo doesn't know who sent the gift yet. The page with no rep has nothing to add.
+    expect(h.state.marketo).toHaveLength(1);
+    expect(h.state.marketo[0].rows.map((r) => [r.email, r.extra])).toEqual([["amy@acme.com", { giftRepName: "Sam Rep", giftRepEmail: "rep@dandy.test" }]]);
+    h.state.marketo = [];
+    await runGiftRequests(1);
+    expect(h.state.marketo).toEqual([]);
+  });
+
+  describe("emails to the rep who sent the gift", () => {
+    const shipped = { id: 70, recipientEmail: "amy@acme.com", url: "https://gifts.test/p/amy", repEmail: "rep@dandy.test", shipDate: "2026-12-10" };
+    beforeEach(() => { h.state.tabs[PICK] = [HEADER]; });
+    it("says nothing unless it's turned on", async () => {
+      h.state.pages = [shipped];
+      const run = await runGiftRequests(1);
+      expect(h.state.repMail).toEqual([]);
+      expect(run?.repAlerts).toBeUndefined();
+    });
+    it("tells the rep once when a gift ships, and again when it's delivered, with no Marketo involved", async () => {
+      setup({ repAlerts: true });
+      h.state.pages = [shipped, { id: 71, recipientEmail: "bo@acme.com", url: "https://gifts.test/p/bo", repEmail: "rep@dandy.test" }];
+      const run = await runGiftRequests(1);
+      expect(h.state.repMail.map((m) => [m.to, m.subject])).toEqual([["rep@dandy.test", "amy@acme.com's gift has shipped"]]);
+      expect(run?.repAlerts).toBe(1);
+      expect(run?.problems).toEqual([]);
+      await runGiftRequests(1);
+      expect(h.state.repMail).toHaveLength(1);
+      h.state.pages = [{ ...shipped, deliveredDate: "2026-12-12" }];
+      await runGiftRequests(1);
+      expect(h.state.repMail.map((m) => m.subject)).toEqual(["amy@acme.com's gift has shipped", "amy@acme.com's gift has been delivered"]);
+    });
+    it("goes to the sender, one email for all their gifts, and never to an address outside the rep library", async () => {
+      setup({ repAlerts: true });
+      h.state.pages = [
+        shipped,
+        { id: 72, recipientEmail: "cy@acme.com", url: "https://gifts.test/p/cy", repEmail: "rep@dandy.test", shipDate: "12/11/2026" },
+        { id: 73, recipientEmail: "di@acme.com", url: "https://gifts.test/p/di", repEmail: "other@dandy.test", shipDate: "12/11/2026" },
+        { id: 74, recipientEmail: "ed@acme.com", url: "https://gifts.test/p/ed", repEmail: "stranger@elsewhere.test", shipDate: "12/11/2026" },
+        { id: 75, recipientEmail: "fi@acme.com", url: "https://gifts.test/p/fi", shipDate: "12/11/2026" },
+      ];
+      await runGiftRequests(1);
+      expect(h.state.repMail.map((m) => [m.to, m.subject])).toEqual([["rep@dandy.test", "2 of your gifts have shipped"], ["other@dandy.test", "di@acme.com's gift has shipped"]]);
+    });
+    it("covers each person on a team page on their own dates, to the rep on that page", async () => {
+      setup({ repAlerts: true });
+      h.state.pages = [{ id: 80, slug: "office-gift", recipientEmail: "", url: "https://gifts.test/office-gift", repEmail: "other@dandy.test" }];
+      h.state.teamClaims = [
+        { pageId: 80, email: "one@office.com", firstName: "Uma", lastName: "One", company: "Office", gift: "Mug", claimedOn: "2026-12-01" },
+        { pageId: 80, email: "two@office.com", firstName: "Tom", lastName: "Two", company: "Office", gift: "Mug", claimedOn: "2026-12-02" },
+      ];
+      h.state.teamDates = new Map([["office-gift|one@office.com", { shipDate: "2026-12-10", deliveredDate: "" }]]);
+      await runGiftRequests(1);
+      expect(h.state.repMail.map((m) => [m.to, m.subject])).toEqual([["other@dandy.test", "Uma One's gift has shipped"]]);
+      expect(h.state.repMail[0].html).not.toContain("Tom");
+    });
+    it("tries again next time when the email couldn't be sent", async () => {
+      setup({ repAlerts: true });
+      h.state.pages = [shipped];
+      h.state.repMailFails = true;
+      const run = await runGiftRequests(1);
+      expect(run?.problems.join(" ")).toMatch(/Couldn't email rep@dandy.test/);
+      h.state.repMailFails = false;
+      await runGiftRequests(1);
+      expect(h.state.repMail).toHaveLength(1);
+    });
+  });
+
   it("leaves Marketo alone when no tracking list is set, and says so when Marketo isn't connected", async () => {
     h.state.pages = [{ id: 50, recipientEmail: "old@acme.com", url: "https://gifts.test/p/old" }];
     h.state.tabs[PICK] = [HEADER];

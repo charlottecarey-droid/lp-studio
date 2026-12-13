@@ -70,7 +70,7 @@ export async function listGiftPages(tenantId: number, origin: string): Promise<G
   const matches = await lookupSfdcByEmails(tenantId, rows.map(emailOf));
   return rows.map(({ blocks, pageVariables, accountId: _a, ...r }) => {
     const email = emailOf({ id: r.id, pageVariables });
-    const gf = Array.isArray(blocks) ? (blocks as Array<{ type?: string; props?: { formId?: unknown } }>).find((b) => b?.type === "gift-form") : undefined;
+    const gf = Array.isArray(blocks) ? (blocks as Array<{ type?: string; props?: { formId?: unknown; repEmail?: unknown } }>).find((b) => b?.type === "gift-form") : undefined;
     const formId = Number(gf?.props?.formId);
     return {
       ...r,
@@ -83,6 +83,8 @@ export async function listGiftPages(tenantId: number, origin: string): Promise<G
       recipientFirstName: String((pageVariables as Record<string, unknown> | null)?.first_name ?? "").trim(),
       sf: email ? matches.get(email) ?? null : null,
       team: giftPageAllowsManyClaims(blocks, pageVariables),
+      // A copied page's form says "{{rep_email}}", which isn't an address: the variable wins.
+      repEmail: normEmail((pageVariables as Record<string, unknown> | null)?.rep_email) || normEmail(gf?.props?.repEmail) || "",
       ...(Number.isInteger(formId) && formId > 0 ? { formId } : {}),
     };
   });

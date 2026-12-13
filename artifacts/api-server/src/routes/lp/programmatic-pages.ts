@@ -316,6 +316,7 @@ async function giftRequestsView(tenantId: number, state: { config: GiftRequestsC
     repDayLimit: c.repDayLimit,
     sendVia: c.sendVia,
     sendPerRun: c.sendPerRun,
+    repAlerts: c.repAlerts,
     marketo: c.marketo,
     marketoConnected: !!(await marketoService.getFormSyncCredentials(tenantId).catch(() => null)),
     shareWith: account?.email ?? null,
@@ -349,7 +350,7 @@ router.put("/lp/programmatic/gift-requests", async (req, res): Promise<void> => 
     const tenantId = getTenantId(req, res);
     if (tenantId === null) return;
     if (!req.authUser?.isAdmin) { res.status(403).json({ error: "Only workspace admins can set up sheet requests." }); return; }
-    const body = (req.body ?? {}) as { sheetUrl?: unknown; enabled?: unknown; defaultTier?: unknown; sendEnabled?: unknown; sendVia?: unknown; marketo?: unknown; dayLimit?: unknown; repDayLimit?: unknown };
+    const body = (req.body ?? {}) as { sheetUrl?: unknown; enabled?: unknown; defaultTier?: unknown; sendEnabled?: unknown; sendVia?: unknown; marketo?: unknown; dayLimit?: unknown; repDayLimit?: unknown; repAlerts?: unknown };
     const patch: Partial<GiftRequestsConfig> = {};
     if (typeof body.sheetUrl === "string") {
       const id = body.sheetUrl.trim() ? sheetIdFrom(body.sheetUrl) : "";
@@ -360,6 +361,7 @@ router.put("/lp/programmatic/gift-requests", async (req, res): Promise<void> => 
     // A page loaded before the choice existed still sends the old on/off.
     if (typeof body.sendEnabled === "boolean") patch.sendVia = body.sendEnabled ? "email" : "off";
     if (SEND_VIA.includes(body.sendVia as SendVia)) patch.sendVia = body.sendVia as SendVia;
+    if (typeof body.repAlerts === "boolean") patch.repAlerts = body.repAlerts;
     if (body.marketo && typeof body.marketo === "object") {
       const m = body.marketo as Record<string, unknown>;
       const next = { ...(await loadGiftRequests(tenantId)).config.marketo };
