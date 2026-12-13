@@ -1,4 +1,5 @@
 import { setGiftOptionsOnPage } from "@/lib/gift-copy";
+import { pageRepOf, setGiftRepOnPage, type RepRecord } from "@/lib/gift-page-rep";
 import { BuilderPageIdProvider } from "@/lib/page-context";
 import { useEffect, useState, useRef, useCallback, useMemo, memo, Component, type ReactNode, type RefObject, type ErrorInfo } from "react";
 import { motion, type TargetAndTransition } from "framer-motion";
@@ -2498,6 +2499,13 @@ function BuilderEditorInner() {
     setBlocks((prev) => setGiftOptionsOnPage(prev, pickerId, options, form));
   }, [selectedBlock, setBlocks]);
 
+  // Gift form / note panels: one rep for the page, on the note visitors see and on each order.
+  const setGiftRep = useCallback((m: RepRecord) => {
+    setBlocks((prev) => setGiftRepOnPage(prev, m));
+    toast({ title: "Rep set for this page", description: `${m.content?.name || m.name} is on the note and on each order. Press ⌘Z to undo.` });
+  }, [setBlocks, toast]);
+  const giftPageRep = useMemo(() => pageRepOf(blocks), [blocks]);
+
   const applyCtaToAll = useCallback(() => {
     if (!selectedBlock) return;
     if (!blockHasCta(selectedBlock.type, selectedBlock.props)) {
@@ -4053,6 +4061,8 @@ function BuilderEditorInner() {
               onApplyHubStyleToAll={applyHubStyleToAll}
               onApplyGiftLayoutToAll={applyGiftLayoutToAll}
               onSetGiftOptions={setGiftOptions}
+              onSetGiftRep={setGiftRep}
+              giftPageRep={giftPageRep}
             />
           ) : (
             <div className="flex-1 flex flex-col min-h-0">

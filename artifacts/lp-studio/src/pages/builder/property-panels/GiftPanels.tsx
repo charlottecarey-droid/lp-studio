@@ -17,7 +17,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { ImagePicker } from "@/components/ImagePicker";
 import { PhotoFramer } from "@/components/PhotoFramer";
 import { notePhotoOf } from "@/blocks/gift/note-store";
-import { normalizeFocus, photoShapeOf } from "@/blocks/gift/photo-frame";
 import { BlockRefreshButton } from "@/components/BlockRefreshButton";
 import { ColorField } from "./BlockSettingsPanel";
 import { Field, ItemHeader, PanelSection, moveItem } from "./glow/GlowPanelKit";
@@ -99,8 +98,24 @@ function RepPicker({ onPick, label = "Sent from (fills name, role, photo and cal
   );
 }
 import { GIFT_LAYOUT_LABELS, type GiftLayout } from "@/blocks/gift/atelier-theme";
+import { repPropsFor, type PageRep } from "@/lib/gift-page-rep";
 
 export type ApplyGiftLayout = (layout: GiftLayout) => void;
+/** Set the rep on every gift note and gift form of the page (see lib/gift-page-rep). */
+export type SetGiftRep = (m: TeamMember) => void;
+
+/** The page's rep as orders will record it, with a warning when the note shows someone the orders don't name. */
+function PageRepSummary({ rep }: { rep?: PageRep }) {
+  if (!rep) return null;
+  return (
+    <div className="space-y-1 text-[11px] leading-relaxed">
+      <p className="text-muted-foreground">Rep on this page's orders: <span className="font-medium text-foreground">{rep.email ? `${rep.name || "(no name)"} · ${rep.email}` : "none"}</span></p>
+      {rep.faceOnly && <p className="text-amber-700">The note shows a rep, but orders carry no rep email, so they won't count against anyone's allocation. Choose the rep below to fix both.</p>}
+      {rep.mismatch && <p className="text-amber-700">The note is signed {rep.shownAs}, but orders are saved under {rep.name}. Choose the rep below to make them match.</p>}
+      {!rep.email && !rep.faceOnly && <p className="text-muted-foreground">With no rep, orders come out of overall inventory and nobody's allocation.</p>}
+    </div>
+  );
+}
 
 /** Layout picker shared by every gift panel, with "apply to every gift block". */
 function LayoutField({ value, onChange, onApplyToAll }: { value: GiftLayout | undefined; onChange: (v: GiftLayout) => void; onApplyToAll?: ApplyGiftLayout }) {
@@ -431,7 +446,7 @@ export function GiftPickerPanel({ props, onChange, onApplyLayoutToAll, onSetOpti
 }
 
 /* ── Form ────────────────────────────────────────────────────────────────── */
-export function GiftFormPanel({ props, onChange, onApplyLayoutToAll }: { props: GiftFormBlockProps; onChange: (p: GiftFormBlockProps) => void; onApplyLayoutToAll?: ApplyGiftLayout }) {
+export function GiftFormPanel({ props, onChange, onApplyLayoutToAll, onSetRep, pageRep }: { props: GiftFormBlockProps; onChange: (p: GiftFormBlockProps) => void; onApplyLayoutToAll?: ApplyGiftLayout; onSetRep?: SetGiftRep; pageRep?: PageRep }) {
   const update = (p: Partial<GiftFormBlockProps>) => onChange({ ...props, ...p });
   return (
     <div className="space-y-3">
@@ -461,10 +476,11 @@ export function GiftFormPanel({ props, onChange, onApplyLayoutToAll }: { props: 
         <p className="text-[10px] leading-relaxed text-muted-foreground">Step two starts filled in with these, so the recipient mostly just adds an address. Use tokens on templates for bulk-created pages; blank = start empty.</p>
       </PanelSection>
       <PanelSection title="Rep (notified on each submission)" defaultOpen>
+        <PageRepSummary rep={pageRep} />
         <RepPicker
-          label="Choose the rep sending this page"
-          hint="Fills the two fields below from Content Library → Team members. On a template, leave the tokens: bulk-created pages fill them from each row's rep_email."
-          onPick={(m) => update({ sentBy: m.name, repEmail: (m.content?.email ?? "").trim() })}
+          label="Choose the rep for this page"
+          hint="From Content Library → Team members. Fills the two fields below and the note's name, role, photo and calendar, so the page and its orders name the same rep. Works on team pages too: it doesn't change who can claim. On a template, leave the tokens: bulk-created pages fill them from each row's rep_email."
+          onPick={(m) => (onSetRep ? onSetRep(m) : update(repPropsFor("gift-form", m) as Partial<GiftFormBlockProps>))}
         />
         <div className="grid grid-cols-2 gap-2">
           <Field label="Sent by (saved on the lead)"><Input value={props.sentBy ?? ""} onChange={(e) => update({ sentBy: e.target.value })} className="h-8 text-xs font-mono" placeholder="{{rep_name}}" /></Field>
@@ -502,21 +518,18 @@ export function GiftFormPanel({ props, onChange, onApplyLayoutToAll }: { props: 
 }
 
 /* ── Note ────────────────────────────────────────────────────────────────── */
-export function GiftNotePanel({ props, onChange, onApplyLayoutToAll }: { props: GiftNoteBlockProps; onChange: (p: GiftNoteBlockProps) => void; onApplyLayoutToAll?: ApplyGiftLayout }) {
+export function GiftNotePanel({ props, onChange, onApplyLayoutToAll, onSetRep, pageRep }: { props: GiftNoteBlockProps; onChange: (p: GiftNoteBlockProps) => void; onApplyLayoutToAll?: ApplyGiftLayout; onSetRep?: SetGiftRep; pageRep?: PageRep }) {
   const update = (p: Partial<GiftNoteBlockProps>) => onChange({ ...props, ...p });
   return (
     <div className="space-y-3">
       <LayoutField value={props.layout} onChange={(v) => update({ layout: v })} onApplyToAll={onApplyLayoutToAll} />
       <BlockRefreshButton blockType="gift-note" fields={["kicker", "headline", "body"]} values={{ kicker: props.kicker ?? "", headline: props.headline ?? "", body: props.body ?? "" }} onApply={(u) => update(u)} />
       <PanelSection title="From (the rep sending it)" defaultOpen>
+        <PageRepSummary rep={pageRep} />
         <RepPicker
-          onPick={(m) => update({
-            signature: m.content?.name || m.name,
-            repTitle: m.content?.role || "",
-            repPhotoUrl: m.content?.photo || "",
-            ...(m.content?.photo ? { imageShape: photoShapeOf(m.content.photoShape), imageFocus: normalizeFocus(m.content.photoFocus) } : {}),
-            calendarUrl: teamMemberCalendar(m) || props.calendarUrl || "",
-          })}
+          label="Choose the rep for this page"
+          hint="From Content Library → Team members. Fills the name, role, photo and calendar here, and the rep saved on each order by the gift form."
+          onPick={(m) => (onSetRep ? onSetRep(m) : update(repPropsFor("gift-note", m, props as unknown as Record<string, unknown>) as Partial<GiftNoteBlockProps>))}
         />
         <div className="grid grid-cols-2 gap-2">
           <Field label="Signature (name)"><Input value={props.signature ?? ""} onChange={(e) => update({ signature: e.target.value })} className="h-8 text-xs" /></Field>
