@@ -288,7 +288,8 @@ router.get("/lp/gifts/fallback", limiter, async (req, res): Promise<void> => {
 
 /**
  * Called by POST /lp/leads before a gift-form submission is stored: re-reads the
- * sheet (no cache) and refuses a second order from the same page or a gift that
+ * sheet (no cache) and refuses a second order from the same page or the same
+ * person (their email is already on the sheet from another page), or a gift that
  * has sold out since the page loaded. Null = go ahead; also null whenever the
  * page has no gift form or the sheet can't be read (fail open).
  */
@@ -303,7 +304,11 @@ export async function checkGiftClaim(args: { tenantId: number; blocks: unknown; 
     const data = await loadSheet(args.tenantId, formId, true);
     if (!data) return null;
     // Team pages take a claim from each person; others one per page.
-    const issue = decideGiftClaim(data, args.slug, gift, { manyClaims: giftPageAllowsManyClaims(args.blocks, args.pageVariables) });
+    // One gift per person on this sheet: the address the page was made for, and the one they typed.
+    const vars = args.pageVariables && typeof args.pageVariables === "object" ? (args.pageVariables as Record<string, unknown>) : {};
+    const typed = Object.entries(args.fields).filter(([k, v]) => /^e-?mail( address)?$/i.test(k.trim()) && typeof v === "string").map(([, v]) => v as string);
+    const emails = [typeof vars.email === "string" ? vars.email : "", ...typed];
+    const issue = decideGiftClaim(data, args.slug, gift, { manyClaims: giftPageAllowsManyClaims(args.blocks, args.pageVariables), emails });
     if (issue) return issue;
     // A gift the page doesn't offer is only allowed as the page's fallback; the
     // server, not the browser, decides which kind it is (swag comes off the reserve).

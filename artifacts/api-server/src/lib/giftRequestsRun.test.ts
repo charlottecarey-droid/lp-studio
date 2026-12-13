@@ -54,7 +54,7 @@ vi.mock("./google-sheets", () => ({
     }
   },
 }));
-vi.mock("./giftPagesSheet", () => ({ listGiftPages: async () => h.state.pages, GIFT_SOURCE_SLUGS: { mid: "holiday-gifts-mid", premium: "holiday-gifts-premium", swag: "holiday-gifts-swag" } }));
+vi.mock("./giftPagesSheet", () => ({ campaignGiftPages: async () => ({ pages: h.state.pages, formIds: [7] }), GIFT_SOURCE_SLUGS: { mid: "holiday-gifts-mid", premium: "holiday-gifts-premium", swag: "holiday-gifts-swag" } }));
 vi.mock("./sales/rep-directory", async () => ({
   loadRepDirectory: async () => new Map([["rep@dandy.test", { name: "Sam Rep", email: "rep@dandy.test", phone: "" }], ["other@dandy.test", { name: "Other Rep", email: "other@dandy.test", phone: "" }]]),
   sanitizeGiftProps: (await vi.importActual<typeof import("./sales/rep-directory-match")>("./sales/rep-directory-match")).sanitizeGiftProps,
@@ -315,3 +315,15 @@ describe("settings", () => {
     expect(enabled).toBe(true);
   });
 });
+
+describe("campaigns", () => {
+  it("only this campaign's pages count as already having one: someone gifted last campaign gets a new page", async () => {
+    // campaignGiftPages returns only the current campaign's pages, so an earlier campaign's page isn't in the list.
+    h.state.pages = [];
+    h.state.tabs[PICK] = [HEADER, person("Jo", "jo@acme.com", { create: "Yes" })];
+    const run = await runGiftRequests(1);
+    expect(run).toMatchObject({ created: 1, linked: 0 });
+    expect(cellOf(PICK, 1, "LP Studio status")).toBe("Page created");
+  });
+});
+

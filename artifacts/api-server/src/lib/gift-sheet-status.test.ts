@@ -60,6 +60,26 @@ describe("decideGiftClaim", () => {
   it("lets an available gift through", () => {
     expect(decideGiftClaim(data, "gift-new", "Dandy Meta Ray-Bans")).toBeNull();
   });
+  it("one gift per person on the sheet: a second page can't be redeemed by someone who already claimed", () => {
+    expect(decideGiftClaim(data, "gift-new", "Dandy Meta Ray-Bans", { emails: ["A@x.com "] })).toEqual({ code: "already_ordered", gift: "Branded AirPods kit" });
+    // Either address counts: the one the page was made for, or the one typed at checkout.
+    expect(decideGiftClaim(data, "gift-new", "Dandy Meta Ray-Bans", { emails: ["new@x.com", "c@x.com"] })).toEqual({ code: "already_ordered", gift: "Premium Zip Up Hoodie" });
+    // On a team page too: each person once.
+    expect(decideGiftClaim(data, "gift-team", "Dandy Meta Ray-Bans", { manyClaims: true, emails: ["b@x.com"] })).toEqual({ code: "already_ordered", gift: "branded airpods kit" });
+  });
+  it("someone not on the sheet can claim, and blanks never match", () => {
+    expect(decideGiftClaim(data, "gift-new", "Dandy Meta Ray-Bans", { emails: ["new@x.com", "", "not-an-email"] })).toBeNull();
+    const noEmails = parseOrdersTab([["Timestamp", "Slug", "Gift"], ["t1", "gift-aaa", "Branded AirPods kit"]]);
+    expect(decideGiftClaim({ stock, claimed: noEmails.claimed, orders: noEmails.orders }, "gift-new", "Dandy Meta Ray-Bans", { emails: [""] })).toBeNull();
+  });
+  it("a new sheet (a new campaign) starts with nobody gifted", () => {
+    const fresh = parseOrdersTab([["Timestamp", "Page", "Slug", "Variant", "Gift", "Email"]]);
+    expect(decideGiftClaim({ stock, claimed: fresh.claimed, orders: fresh.orders }, "gift-2027", "Dandy Meta Ray-Bans", { emails: ["a@x.com"] })).toBeNull();
+  });
+  it("reads the recipient's email, not the rep's", () => {
+    const t = parseOrdersTab([["Gift", "Slug", "Rep email", "Email"], ["Branded AirPods kit", "gift-aaa", "Rep@Dandy.test", "Jo@Acme.com"]]);
+    expect([t.orders[0].email, t.orders[0].repEmail]).toEqual(["jo@acme.com", "rep@dandy.test"]);
+  });
   it("lets the next person claim from a team page, but still checks stock", () => {
     expect(decideGiftClaim(data, "gift-aaa", "Dandy Meta Ray-Bans", { manyClaims: true })).toBeNull();
     expect(decideGiftClaim(data, "gift-aaa", "Premium Zip Up Hoodie", { manyClaims: true })).toEqual({ code: "gift_sold_out", gift: "Premium Zip Up Hoodie" });

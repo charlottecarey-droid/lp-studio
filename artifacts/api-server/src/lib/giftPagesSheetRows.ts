@@ -31,6 +31,45 @@ export interface GiftPageRow {
   recipientFirstName?: string;
 }
 
+/**
+ * The gift pages of the campaign running now: those whose gift form is the
+ * one on the default gift pages, so their claims land on the same sheet.
+ * A new campaign uses a new gift form (linked to its own sheet), which
+ * starts it with nobody gifted. With no form to go by, every page counts.
+ */
+export function pagesInCampaign<T extends { formId?: number }>(pages: T[], campaignFormIds: number[]): T[] {
+  if (!campaignFormIds.length) return pages;
+  return pages.filter((p) => p.formId !== undefined && campaignFormIds.includes(p.formId));
+}
+
+export interface ExistingGiftRecipient {
+  email: string;
+  /** Their gift page's link and when it was made; absent when they only appear on the order sheet. */
+  url?: string; createdAt?: string;
+  /** "sheet" (made from the reps' sheet), "wizard", or "" when unknown. */
+  madeBy: string;
+  claimed: boolean; gift: string;
+}
+
+/** Of these emails, the ones that already have a gift page or an order this campaign (newest page first in `pages`). */
+export function existingGiftRecipients(emails: string[], pages: GiftPageRow[], orders: Array<{ email?: string; gift: string }>): ExistingGiftRecipient[] {
+  const out: ExistingGiftRecipient[] = [];
+  for (const email of emails) {
+    const page = pages.find((p) => p.recipientEmail === email);
+    const order = orders.find((o) => !!o.email && o.email === email);
+    if (!page && !order) continue;
+    const claimed = !!order || (page?.orders ?? 0) > 0;
+    out.push({
+      email,
+      ...(page?.url ? { url: page.url } : {}),
+      ...(page ? { createdAt: page.createdAt.toISOString() } : {}),
+      madeBy: !page ? "" : page.createdBy === "gift-requests-sheet" ? "sheet" : "wizard",
+      claimed, gift: claimed ? order?.gift || page?.giftChosen || "" : "",
+    });
+  }
+  return out;
+}
+
 /** Rows of the tab, one per page, aligned with GIFT_PAGES_HEADER. */
 export function giftPagesSheetValues(pages: GiftPageRow[]): string[][] {
   return pages.map((p) => [

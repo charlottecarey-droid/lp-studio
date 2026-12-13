@@ -14,7 +14,7 @@ import { lookupSfdcByEmails } from "./sales/sfdc-lookup";
 import { normEmail } from "./sales/sfdc-match";
 import { getIntegration } from "./lpIntegrationsStore";
 import { getTenantOutboundOrigin } from "./tenantHosts";
-import { GIFT_PAGES_TAB, GIFT_PAGES_HEADER, giftPagesSheetValues, isTestGiftPage, keptPagesTabRows, pagesTabWithHeader, readPagesTabEdits, SheetLayoutError, type GiftPageRow, type PagesTabEdits } from "./giftPagesSheetRows";
+import { GIFT_PAGES_TAB, GIFT_PAGES_HEADER, giftPagesSheetValues, pagesInCampaign, isTestGiftPage, keptPagesTabRows, pagesTabWithHeader, readPagesTabEdits, SheetLayoutError, type GiftPageRow, type PagesTabEdits } from "./giftPagesSheetRows";
 import { backupSheetConfig, replaceTabValues, readTabValues, writeToSheets, type SheetsConfig } from "./google-sheets";
 import { orderStatusForSlug, parseOrdersTab } from "./gift-sheet-status";
 
@@ -88,7 +88,7 @@ export async function listGiftPages(tenantId: number, origin: string): Promise<G
 }
 
 /** Gift-form form ids on the three source pages the wizard copies (normally one form). */
-async function sourceFormIds(tenantId: number): Promise<number[]> {
+export async function sourceFormIds(tenantId: number): Promise<number[]> {
   const rows = await db.select({ slug: lpPagesTable.slug, blocks: lpPagesTable.blocks }).from(lpPagesTable)
     .where(and(eq(lpPagesTable.tenantId, tenantId), inArray(lpPagesTable.slug, [GIFT_SOURCE_SLUGS.premium, GIFT_SOURCE_SLUGS.mid, GIFT_SOURCE_SLUGS.swag])));
   const order = [GIFT_SOURCE_SLUGS.premium, GIFT_SOURCE_SLUGS.mid, GIFT_SOURCE_SLUGS.swag] as string[];
@@ -100,6 +100,12 @@ async function sourceFormIds(tenantId: number): Promise<number[]> {
     if (Number.isInteger(id) && id > 0 && !ids.includes(id)) ids.push(id);
   }
   return ids;
+}
+
+/** This campaign's gift pages, newest first (see pagesInCampaign), and the gift form(s) that define it. */
+export async function campaignGiftPages(tenantId: number, origin: string): Promise<{ pages: GiftPageRow[]; formIds: number[] }> {
+  const [pages, formIds] = await Promise.all([listGiftPages(tenantId, origin), sourceFormIds(tenantId)]);
+  return { pages: pagesInCampaign(pages, formIds), formIds };
 }
 
 /** Resolve the spreadsheet: the sheet a gift page's form posts orders to, with the tenant's service account. */

@@ -24,6 +24,7 @@ import { sendPageEmail, useGoogleMail } from "@/lib/google-mail";
 import { mergeTeamMembers, teamMemberCalendar, type TeamMember } from "@/pages/builder/property-panels/GiftPanels";
 import { PhotoFramer } from "@/components/PhotoFramer";
 import { photoFrameStyle, photoImgStyle } from "@/blocks/gift/photo-frame";
+import { existingLine, type ExistingRecipient } from "@/lib/gift-existing";
 import {
   giftBrandOf, giftTiersFor, MAX_PICKED_GIFTS, planRepSave, WIZARD_COLUMNS, allGifts, applyWizardDefaults, buildGiftProps, buildLinksCsv, giftEmailTemplate, fillFirstName, FIRST_NAME_TOKEN, composeSource, manualRow, majorityTier,
   parseWizardCsv, wizardCsvTemplate,
@@ -129,6 +130,24 @@ export default function SalesGifting() {
   const oneRow = useMemo(() => manualRow(one), [one]);
   const rows: WizardRow[] = mode === "one" ? (oneRow ? [oneRow] : []) : uploaded;
   const finalRows = useMemo(() => applyWizardDefaults(rows, repEmail, note), [rows, repEmail, note]);
+  // People on this list who already have a gift page (or an order) this campaign, so nobody gets two.
+  const [already, setAlready] = useState<ExistingRecipient[]>([]);
+  const emailsKey = useMemo(() => [...new Set(finalRows.map((r) => (r.variables.email ?? "").trim().toLowerCase()).filter((e) => e.includes("@")))].sort().join(","), [finalRows]);
+  useEffect(() => {
+    if (step !== LAST || !emailsKey) { setAlready([]); return; }
+    let stale = false;
+    const t = setTimeout(() => {
+      fetch(`${API_BASE}/lp/programmatic/gift-recipients/check`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ emails: emailsKey.split(",") }) })
+        .then((r) => (r.ok ? r.json() : { found: [] }))
+        .then((d: { found?: ExistingRecipient[] }) => { if (!stale) setAlready(Array.isArray(d.found) ? d.found : []); })
+        .catch(() => { if (!stale) setAlready([]); });
+    }, 400);
+    return () => { stale = true; clearTimeout(t); };
+  }, [step, emailsKey]);
+  const leaveOutExisting = () => {
+    const skip = new Set(already.map((a) => a.email));
+    setUploaded(uploaded.filter((r) => !skip.has((r.variables.email ?? "").trim().toLowerCase())));
+  };
   const canGenerate = !!templateId && pickedGifts.length > 0 && !!repEmail && finalRows.length > 0 && !generating;
 
   const openMine = () => {
@@ -753,6 +772,25 @@ export default function SalesGifting() {
                 {problems.length > 0 && <Notice tone="amber">Skipped {problems.length} row{problems.length === 1 ? "" : "s"}: {problems.slice(0, 5).join("; ")}{problems.length > 5 ? "…" : ""}</Notice>}
                 {uploaded.length > 0 && <p className="text-sm flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4 text-green-600" />{uploaded.length} recipient{uploaded.length === 1 ? "" : "s"} ready</p>}
               </div>
+            )}
+
+            {already.length > 0 && (
+              <Notice tone="amber">
+                <div className="space-y-2">
+                  <p className="font-medium">{already.length === 1 ? "This person already has a gift this campaign." : `${already.length} of these people already have a gift this campaign.`}</p>
+                  <ul className="space-y-1">
+                    {already.slice(0, 8).map((a) => (
+                      <li key={a.email}>
+                        {a.email}: {existingLine(a)}
+                        {a.url && !a.claimed && <> <a className="underline" href={a.url} target="_blank" rel="noreferrer">Open their page</a></>}
+                      </li>
+                    ))}
+                    {already.length > 8 && <li>…and {already.length - 8} more.</li>}
+                  </ul>
+                  <p>Each person can claim one gift per campaign, so a second page would open but couldn't be redeemed once they've chosen. Use the page they have, or continue if you mean to replace it.</p>
+                  {mode === "upload" && <Button size="sm" variant="outline" onClick={leaveOutExisting}>Leave {already.length === 1 ? "them" : `these ${already.length}`} out</Button>}
+                </div>
+              </Notice>
             )}
 
             <Card className="p-4 text-sm space-y-1">

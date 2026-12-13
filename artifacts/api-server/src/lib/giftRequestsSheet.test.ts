@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@workspace/db", () => ({ db: {}, pool: {}, lpPagesTable: {}, lpIntegrationsTable: {}, salesContactsTable: {} }));
 vi.mock("./lpIntegrationsStore", () => ({ getIntegration: vi.fn(), upsertIntegration: vi.fn() }));
 vi.mock("./google-sheets", () => ({ readTabValues: vi.fn(), writeCells: vi.fn() }));
-vi.mock("./giftPagesSheet", () => ({ listGiftPages: vi.fn(), GIFT_SOURCE_SLUGS: { mid: "holiday-gifts-mid", premium: "holiday-gifts-premium", swag: "holiday-gifts-swag" } }));
+vi.mock("./giftPagesSheet", () => ({ campaignGiftPages: vi.fn(), GIFT_SOURCE_SLUGS: { mid: "holiday-gifts-mid", premium: "holiday-gifts-premium", swag: "holiday-gifts-swag" } }));
 vi.mock("./sales/rep-directory", async () => ({ loadRepDirectory: vi.fn(), sanitizeGiftProps: (await vi.importActual<typeof import("./sales/rep-directory-match")>("./sales/rep-directory-match")).sanitizeGiftProps }));
 vi.mock("./bulkGeneratePages", () => ({ generatePagesFromTemplate: vi.fn() }));
 vi.mock("./logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));

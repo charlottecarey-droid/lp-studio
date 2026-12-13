@@ -4,7 +4,7 @@ import { tenantPagesWhere } from "../../lib/pagePrivacy";
 import { db } from "@workspace/db";
 import { lpPagesTable, salesAccountsTable } from "@workspace/db";
 import { eq, and, inArray, sql } from "drizzle-orm";
-import { listGiftPages, syncGiftPagesToSheet, syncGiftPagesToSheetSoon, syncGiftPagesToSheetThrottled, GIFT_SOURCE_SLUGS } from "../../lib/giftPagesSheet";
+import { campaignGiftPages, listGiftPages, syncGiftPagesToSheet, syncGiftPagesToSheetSoon, syncGiftPagesToSheetThrottled, GIFT_SOURCE_SLUGS } from "../../lib/giftPagesSheet";
 import { getTenantId } from "../../middleware/requireAuth";
 import { requirePlanFeature } from "../../middleware/requirePlanFeature";
 import { userCanPublish } from "./pages";
@@ -12,6 +12,8 @@ import { generatePagesFromTemplate } from "../../lib/bulkGeneratePages";
 import { marketoService } from "../../lib/marketo-service";
 import { loadGiftRequests, saveGiftRequests, runGiftRequests, sheetIdFrom, sheetsAccount, SHOWN_REQUEST_TABS, SEND_VIA, MARKETO_KEYS, type GiftRequestsConfig, type SendVia } from "../../lib/giftRequestsSheet";
 import { REQUEST_TIERS, type RequestTier } from "../../lib/giftRequestRows";
+import { existingGiftRecipients } from "../../lib/giftPagesSheetRows";
+import { loadSheet } from "./gift-status";
 import { sanitizeGiftProps } from "../../lib/sales/rep-directory";
 import { triggerPublishedRender } from "../../lib/triggerPublishedRender";
 import { getRequestHost } from "../../lib/requestHost";
@@ -437,6 +439,27 @@ router.post("/lp/programmatic/gift-requests/run", async (req, res): Promise<void
   } catch (err) {
     console.error("POST /lp/programmatic/gift-requests/run error:", err);
     res.status(500).json({ error: "Couldn't check the sheet." });
+  }
+});
+
+// POST /lp/programmatic/gift-recipients/check — which of these people already
+// have a gift page in the campaign running now, and whether they've claimed.
+// Body: { emails: string[] } (up to 1000). For the wizard's warning before a
+// rep makes someone a second page.
+router.post("/lp/programmatic/gift-recipients/check", async (req, res): Promise<void> => {
+  try {
+    const tenantId = getTenantId(req, res);
+    if (tenantId === null) return;
+    const raw = Array.isArray((req.body as { emails?: unknown })?.emails) ? ((req.body as { emails: unknown[] }).emails) : [];
+    const emails = [...new Set(raw.filter((e): e is string => typeof e === "string").map((e) => e.trim().toLowerCase()).filter((e) => e.includes("@")))].slice(0, 1000);
+    if (!emails.length) { res.json({ found: [] }); return; }
+    const origin = await getTenantOutboundOrigin(tenantId, req).catch(() => "");
+    const { pages, formIds } = await campaignGiftPages(tenantId, origin);
+    const sheet = formIds.length ? await loadSheet(tenantId, formIds[0]).catch(() => null) : null;
+    res.json({ found: existingGiftRecipients(emails, pages, sheet?.orders ?? []) });
+  } catch (err) {
+    console.error("POST /lp/programmatic/gift-recipients/check error:", err);
+    res.status(500).json({ error: "Couldn't check for existing gift pages." });
   }
 });
 

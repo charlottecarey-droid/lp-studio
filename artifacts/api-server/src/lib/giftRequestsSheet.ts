@@ -7,9 +7,10 @@
  *   account, so it must be shared with that account as an editor.
  * - Each tier's gifts and look are saved from the gifting wizard ("presets"),
  *   so a page made here is the page the wizard would make.
- * - One page per email, ever: an email that already has a gift page gets that
- *   page's link instead of a new page. That also makes a run safe to repeat
- *   when writing back failed.
+ * - One page per email per campaign: an email that already has a gift page
+ *   made from the current default gift pages' form gets that page's link
+ *   instead of a new page. That also makes a run safe to repeat when writing
+ *   back failed.
  * - Emailing is a separate switch (off until someone turns it on): a row with
  *   a gift link whose "Approved to send?" says yes gets its email, built from
  *   the sheet's "Email templates" tab (see giftRequestSend).
@@ -19,7 +20,7 @@ import { db, pool, lpPagesTable, lpIntegrationsTable, salesContactsTable } from 
 import { logger } from "./logger";
 import { getIntegration, upsertIntegration } from "./lpIntegrationsStore";
 import { readTabValues, writeCells, type SheetsConfig } from "./google-sheets";
-import { listGiftPages, GIFT_SOURCE_SLUGS } from "./giftPagesSheet";
+import { campaignGiftPages, GIFT_SOURCE_SLUGS } from "./giftPagesSheet";
 import { loadRepDirectory, sanitizeGiftProps } from "./sales/rep-directory";
 import { generatePagesFromTemplate } from "./bulkGeneratePages";
 import { isUniqueViolation } from "./dbErrors";
@@ -256,7 +257,8 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
   if (run.problems.length || !account) return run;
   const sheet: SheetsConfig = { ...account.base, sheetId: cfg.sheetId };
 
-  const pages = await listGiftPages(tenantId, cfg.origin);
+  // Only this campaign's pages: someone gifted in an earlier campaign gets a new page, not their old link.
+  const { pages } = await campaignGiftPages(tenantId, cfg.origin);
   const existing = new Map<string, string>();
   // Newest first: an email's most recent page wins.
   for (const p of pages) if (p.recipientEmail && !existing.has(p.recipientEmail)) existing.set(p.recipientEmail, p.url ?? "");

@@ -12,6 +12,8 @@
 
 export interface GiftOrderRow {
   slug: string; gift: string; shipDate: string; repEmail: string;
+  /** The recipient's "Email" cell, lowercased; "" when the tab has no such column. */
+  email?: string;
   /** The "Delivered date" cell; "" until the vendor/carrier confirms delivery. */
   deliveredDate?: string;
   /** "tier" | "swag" when the recipient claimed a fallback because the page's own gifts were gone; "" otherwise. */
@@ -63,6 +65,7 @@ export function parseOrdersTab(values: string[][]): { claimed: Map<string, numbe
   const shipCol = header.findIndex((h) => /^ship(ped)?([ _-]?date)?$/i.test(h));
   const deliveredCol = header.findIndex((h) => /^deliver(ed|y)([ _-]?date)?$/i.test(h));
   const repCol = header.findIndex((h) => /^rep[ _-]?email$/i.test(h));
+  const emailCol = header.findIndex((h) => /^e-?mail( address)?$/i.test(h));
   const fallbackCol = header.findIndex((h) => /^fallback$/i.test(h));
   const tsCol = header.findIndex((h) => /^timestamp$/i.test(h));
   if (giftCol < 0) return { claimed, orders };
@@ -83,7 +86,7 @@ export function parseOrdersTab(values: string[][]): { claimed: Map<string, numbe
       seen.add(k);
     }
     claimed.set(giftKey(gift), (claimed.get(giftKey(gift)) ?? 0) + 1);
-    orders.push({ slug: cell(row, slugCol), gift, shipDate: cell(row, shipCol), deliveredDate: cell(row, deliveredCol), repEmail: cell(row, repCol).toLowerCase(), fallback: cell(row, fallbackCol).toLowerCase(), timestamp: cell(row, tsCol) });
+    orders.push({ slug: cell(row, slugCol), email: cell(row, emailCol).toLowerCase(), gift, shipDate: cell(row, shipCol), deliveredDate: cell(row, deliveredCol), repEmail: cell(row, repCol).toLowerCase(), fallback: cell(row, fallbackCol).toLowerCase(), timestamp: cell(row, tsCol) });
   }
   return { claimed, orders };
 }
@@ -126,14 +129,24 @@ export function giftPageAllowsManyClaims(blocks: unknown, pageVariables: unknown
   return !["email", "first_name", "rep_email"].some((k) => String(vars[k] ?? "").trim() !== "");
 }
 
+/** The order already on the sheet for any of these email addresses, if there is one. */
+export function orderForEmails(orders: GiftOrderRow[], emails: string[]): GiftOrderRow | null {
+  const mine = new Set(emails.map((e) => e.trim().toLowerCase()).filter((e) => e.includes("@")));
+  if (!mine.size) return null;
+  return orders.find((o) => !!o.email && mine.has(o.email)) ?? null;
+}
+
 /**
- * Submit-time guard for a gift claim: a page that already has an order can't
+ * Submit-time guard for a gift claim: one gift per person per sheet, a page that already has an order can't
  * place another, and a gift that has sold out since the page loaded can't be
  * claimed. Null when the claim may go ahead.
  */
-export function decideGiftClaim(data: GiftSheetData, slug: string, gift: string, opts: { manyClaims?: boolean } = {}): { code: "already_ordered" | "gift_sold_out"; gift: string } | null {
+export function decideGiftClaim(data: GiftSheetData, slug: string, gift: string, opts: { manyClaims?: boolean; emails?: string[] } = {}): { code: "already_ordered" | "gift_sold_out"; gift: string } | null {
   const status = orderStatusForSlug(data.orders, slug);
   if (status.ordered && !opts.manyClaims) return { code: "already_ordered", gift: status.gift };
+  // One gift per person on this sheet (one campaign), whichever page they claim from.
+  const earlier = orderForEmails(data.orders, opts.emails ?? []);
+  if (earlier) return { code: "already_ordered", gift: earlier.gift };
   if (soldOutGifts(data.stock, data.claimed, [gift]).length > 0) return { code: "gift_sold_out", gift };
   return null;
 }
