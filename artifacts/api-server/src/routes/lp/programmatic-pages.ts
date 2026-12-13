@@ -10,7 +10,7 @@ import { requirePlanFeature } from "../../middleware/requirePlanFeature";
 import { userCanPublish } from "./pages";
 import { generatePagesFromTemplate } from "../../lib/bulkGeneratePages";
 import { marketoService } from "../../lib/marketo-service";
-import { loadGiftRequests, saveGiftRequests, runGiftRequests, sheetIdFrom, sheetsAccount, SHOWN_REQUEST_TABS, SEND_VIA, MARKETO_KEYS, MARKETO_LIST_KEYS, type GiftRequestsConfig, type SendVia } from "../../lib/giftRequestsSheet";
+import { loadGiftRequests, saveGiftRequests, runGiftRequests, baselineRecipientAlerts, sheetIdFrom, sheetsAccount, SHOWN_REQUEST_TABS, SEND_VIA, MARKETO_KEYS, MARKETO_LIST_KEYS, type GiftRequestsConfig, type SendVia } from "../../lib/giftRequestsSheet";
 import { REQUEST_TIERS, type RequestTier } from "../../lib/giftRequestRows";
 import { existingGiftRecipients } from "../../lib/giftPagesSheetRows";
 import { loadSheet } from "./gift-status";
@@ -317,6 +317,7 @@ async function giftRequestsView(tenantId: number, state: { config: GiftRequestsC
     sendVia: c.sendVia,
     sendPerRun: c.sendPerRun,
     repAlerts: c.repAlerts,
+    recipientAlerts: c.recipientAlerts,
     marketo: c.marketo,
     marketoConnected: !!(await marketoService.getFormSyncCredentials(tenantId).catch(() => null)),
     shareWith: account?.email ?? null,
@@ -350,7 +351,7 @@ router.put("/lp/programmatic/gift-requests", async (req, res): Promise<void> => 
     const tenantId = getTenantId(req, res);
     if (tenantId === null) return;
     if (!req.authUser?.isAdmin) { res.status(403).json({ error: "Only workspace admins can set up sheet requests." }); return; }
-    const body = (req.body ?? {}) as { sheetUrl?: unknown; enabled?: unknown; defaultTier?: unknown; sendEnabled?: unknown; sendVia?: unknown; marketo?: unknown; dayLimit?: unknown; repDayLimit?: unknown; repAlerts?: unknown };
+    const body = (req.body ?? {}) as { sheetUrl?: unknown; enabled?: unknown; defaultTier?: unknown; sendEnabled?: unknown; sendVia?: unknown; marketo?: unknown; dayLimit?: unknown; repDayLimit?: unknown; repAlerts?: unknown; recipientAlerts?: unknown };
     const patch: Partial<GiftRequestsConfig> = {};
     if (typeof body.sheetUrl === "string") {
       const id = body.sheetUrl.trim() ? sheetIdFrom(body.sheetUrl) : "";
@@ -362,6 +363,19 @@ router.put("/lp/programmatic/gift-requests", async (req, res): Promise<void> => 
     if (typeof body.sendEnabled === "boolean") patch.sendVia = body.sendEnabled ? "email" : "off";
     if (SEND_VIA.includes(body.sendVia as SendVia)) patch.sendVia = body.sendVia as SendVia;
     if (typeof body.repAlerts === "boolean") patch.repAlerts = body.repAlerts;
+    if (typeof body.recipientAlerts === "boolean") {
+      // Turning it on: gifts already shipped or delivered are recorded as told first, so no customer gets old news.
+      // If that can't be done (the sheet can't be read, say), it stays off.
+      if (body.recipientAlerts && !(await loadGiftRequests(tenantId)).config.recipientAlerts) {
+        try { await baselineRecipientAlerts(tenantId); }
+        catch (err) {
+          console.error("gift-requests: recipient alert baseline failed:", err);
+          res.status(409).json({ error: "Couldn't read the gifting sheet to see what has already shipped, so recipient emails were left off. Try again." });
+          return;
+        }
+      }
+      patch.recipientAlerts = body.recipientAlerts;
+    }
     if (body.marketo && typeof body.marketo === "object") {
       const m = body.marketo as Record<string, unknown>;
       const next = { ...(await loadGiftRequests(tenantId)).config.marketo };

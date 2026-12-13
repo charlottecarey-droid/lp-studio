@@ -30,6 +30,7 @@ import { checkGiftLink, sendGiftRequestEmail, sheetEmailsInLastDay } from "./gif
 import { marketoService } from "./marketo-service";
 import { sendGiftRepAlertEmail, syncLinksToMarketoStaticList } from "./notifications";
 import { ALERT_KINDS, loadRepTold, markRepTold, repAlertEmail, repDigests, type RepAlertItem } from "./giftRepAlerts";
+import { blockedRecipients, giftBrandName, recipientAlertEmail, recipientAlerts, sendRecipientAlert } from "./giftRecipientAlerts";
 import { loadTeamClaims, loadTrackPages, markTeamClaims, markTracked, teamClaimBatch, trackingBatch, trackingExtra, withTeamDates, type TeamClaim, type TrackKind } from "./giftMarketoTracking";
 import { parseNoteOptions, makeLimiter, marketoLeads, marketoOutcomes, parseRequestsTab, planRequests, planSends, sendWritesFor, writesFor, REQUEST_TIERS, type CellNote, type CreateRequest, type RequestAudience, type RequestTier, type RequestsTab } from "./giftRequestRows";
 
@@ -94,6 +95,8 @@ export interface GiftRequestsRun {
   newInMarketo?: string[];
   /** Gifts a rep was emailed about (shipped or delivered) in this check. */
   repAlerts?: number;
+  /** Recipients emailed that their gift shipped or was delivered in this check. */
+  recipientAlerts?: number;
   problems: string[];
 }
 
@@ -111,6 +114,8 @@ export interface GiftRequestsConfig {
   sendPerRun: number;
   /** Email the rep who sent a gift when it ships and when it's delivered. */
   repAlerts: boolean;
+  /** Email the person receiving a gift when it ships and when it's delivered (customer-facing). */
+  recipientAlerts: boolean;
   /** The Marketo static list and the lead fields (REST API names) the link and rep go on. */
   marketo: MarketoTarget;
   /** Site address links are built on, saved whenever someone opens the setup. */
@@ -137,6 +142,54 @@ export const MARKETO_LIST_KEYS: ReadonlyArray<(typeof MARKETO_KEYS)[number]> = [
 const MARKETO_PER_RUN = 300;
 /** Most gifts reps are told about (shipped, and again delivered) in one check. */
 const REP_ALERTS_PER_RUN = 200;
+/** Most recipients emailed about shipping or delivery in one check. */
+const RECIPIENT_ALERTS_PER_RUN = 100;
+
+/** Every gift someone could be told about: one per single-person page, one per person on a team page. */
+function alertItems(tracked: Awaited<ReturnType<typeof loadTrackPages>>, teamClaims: TeamClaim[]): RepAlertItem[] {
+  return [
+    ...tracked.map((p) => ({
+      pageId: p.id, recipientEmail: p.email, repEmail: p.repEmail ?? "", name: [p.firstName, p.lastName].filter(Boolean).join(" "), firstName: p.firstName, company: p.company, gift: p.gift ?? "", link: p.link,
+      shipped: !!p.shipped, delivered: !!p.delivered, shippedOn: p.shippedOn ?? "", deliveredOn: p.deliveredOn ?? "",
+    })),
+    ...teamClaims.map((c) => ({
+      pageId: c.pageId, recipientEmail: c.email, repEmail: c.repEmail ?? "", name: [c.firstName, c.lastName].filter(Boolean).join(" "), firstName: c.firstName, company: c.company, gift: c.gift, link: "",
+      shipped: !!c.shipped, delivered: !!c.delivered, shippedOn: c.shippedOn ?? "", deliveredOn: c.deliveredOn ?? "",
+    })),
+  ];
+}
+
+/** This campaign's gift pages (test pages left out) with ship and delivered dates, and the people on its team pages. */
+async function loadGiftState(tenantId: number, origin: string): Promise<{ tracked: Awaited<ReturnType<typeof loadTrackPages>>; teamClaims: TeamClaim[] }> {
+  const all = (await campaignGiftPages(tenantId, origin)).pages.filter((p) => !isTestGiftPage(p));
+  // Ship and delivered dates live on the gifting sheet, not in LP Studio.
+  const teamDates = await addShipStatus(tenantId, all);
+  const tracked = await loadTrackPages(tenantId, all);
+  const repOf = new Map(all.map((p) => [p.id, (p.repEmail ?? "").trim().toLowerCase()]));
+  const teamClaims = withTeamDates(await loadTeamClaims(tenantId, all), new Map(all.map((p) => [p.id, p.slug])), teamDates).map((c) => ({ ...c, repEmail: repOf.get(c.pageId) ?? "" }));
+  return { tracked, teamClaims };
+}
+
+/**
+ * Turning recipient emails on: every gift that has already shipped or been
+ * delivered is recorded as told, with nothing sent, so customers only ever
+ * hear about dates entered from now on. Returns how many gifts that covered.
+ */
+export async function baselineRecipientAlerts(tenantId: number): Promise<number> {
+  const { config } = await loadGiftRequests(tenantId);
+  const { tracked, teamClaims } = await loadGiftState(tenantId, config.origin);
+  const items = alertItems(tracked, teamClaims);
+  let covered = 0;
+  for (const kind of ALERT_KINDS) {
+    const due = items.filter((it) => (kind === "shipped" ? it.shipped : it.delivered));
+    if (!due.length) continue;
+    const told = await loadRepTold(tenantId, kind, due.map((it) => it.pageId), "recipient");
+    const fresh = due.filter((it) => !told.get(it.pageId)?.has(it.recipientEmail));
+    await markRepTold(tenantId, kind, fresh, "recipient");
+    covered += fresh.length;
+  }
+  return covered;
+}
 
 const num = (v: unknown, fallback: number, max: number): number => {
   const n = Number(v);
@@ -172,6 +225,7 @@ export function readGiftRequestsConfig(raw: unknown): GiftRequestsConfig {
     marketo: Object.fromEntries(MARKETO_KEYS.map((k) => [k, typeof (c.marketo as Record<string, unknown> | undefined)?.[k] === "string" ? String((c.marketo as Record<string, unknown>)[k]).trim().slice(0, 80) : ""])) as unknown as MarketoTarget,
     sendPerRun: num(c.sendPerRun, 25, 100),
     repAlerts: c.repAlerts === true,
+    recipientAlerts: c.recipientAlerts === true,
     origin: typeof c.origin === "string" ? c.origin.replace(/\/+$/, "") : "",
     presets,
     lastRun: c.lastRun && typeof c.lastRun === "object" ? (c.lastRun as GiftRequestsRun) : null,
@@ -385,6 +439,7 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
   if (!tabsRead && !run.problems.length) run.problems.push(`The sheet has no ${SHOWN_REQUEST_TABS.map((t) => `"${t}"`).join(" or ")} tab.`);
   await trackInMarketo();
   await alertReps();
+  await alertRecipients();
   return run;
 
   /**
@@ -394,16 +449,10 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
    */
   function giftState(): Promise<{ tracked: Awaited<ReturnType<typeof loadTrackPages>>; teamClaims: TeamClaim[] }> {
     return (loadedState ??= (async () => {
-      // Read again: this check's new pages count too.
-      const all = (await campaignGiftPages(tenantId, cfg.origin)).pages.filter((p) => !isTestGiftPage(p));
-      // Ship and delivered dates live on the gifting sheet, not in LP Studio.
-      const teamDates = await addShipStatus(tenantId, all);
+      // Read now, not at the start: this check's new pages count too.
+      const state = await loadGiftState(tenantId, cfg.origin);
       const repName = (email: string | undefined): string => (email ? reps.get(email)?.name ?? "" : "");
-      const tracked = (await loadTrackPages(tenantId, all)).map((p) => ({ ...p, repName: repName(p.repEmail) }));
-      const repOf = new Map(all.map((p) => [p.id, (p.repEmail ?? "").trim().toLowerCase()]));
-      const teamClaims = withTeamDates(await loadTeamClaims(tenantId, all), new Map(all.map((p) => [p.id, p.slug])), teamDates)
-        .map((c) => ({ ...c, repEmail: repOf.get(c.pageId) ?? "", repName: repName(repOf.get(c.pageId)) }));
-      return { tracked, teamClaims };
+      return { tracked: state.tracked.map((p) => ({ ...p, repName: repName(p.repEmail) })), teamClaims: state.teamClaims.map((c) => ({ ...c, repName: repName(c.repEmail) })) };
     })());
   }
 
@@ -484,16 +533,7 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
     if (!cfg.repAlerts) return;
     try {
       const { tracked, teamClaims } = await giftState();
-      const items: RepAlertItem[] = [
-        ...tracked.map((p) => ({
-          pageId: p.id, recipientEmail: p.email, repEmail: p.repEmail ?? "", name: [p.firstName, p.lastName].filter(Boolean).join(" "), company: p.company, gift: p.gift ?? "", link: p.link,
-          shipped: !!p.shipped, delivered: !!p.delivered, shippedOn: p.shippedOn ?? "", deliveredOn: p.deliveredOn ?? "",
-        })),
-        ...teamClaims.map((c) => ({
-          pageId: c.pageId, recipientEmail: c.email, repEmail: c.repEmail ?? "", name: [c.firstName, c.lastName].filter(Boolean).join(" "), company: c.company, gift: c.gift, link: "",
-          shipped: !!c.shipped, delivered: !!c.delivered, shippedOn: c.shippedOn ?? "", deliveredOn: c.deliveredOn ?? "",
-        })),
-      ];
+      const items = alertItems(tracked, teamClaims);
       for (const kind of ALERT_KINDS) {
         const due = items.filter((it) => (kind === "shipped" ? it.shipped : it.delivered));
         if (!due.length) continue;
@@ -511,6 +551,38 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
       }
     } catch (err) {
       run.problems.push(`Rep shipping emails: ${err instanceof Error ? err.message : "couldn't be sent"}`);
+    }
+  }
+
+  /**
+   * The person receiving a gift hears when it ships and when it's delivered.
+   * Only when the admin has turned it on; never for gifts that had already
+   * shipped or arrived then (the switch records those as told).
+   */
+  async function alertRecipients(): Promise<void> {
+    if (!cfg.recipientAlerts) return;
+    try {
+      const { tracked, teamClaims } = await giftState();
+      // A customer is only told on a real date: a cell saying "pending" or "yes" emails nobody.
+      const items = alertItems(tracked, teamClaims)
+        .map((it) => ({ ...it, shipped: it.shipped && !!it.shippedOn, delivered: it.delivered && !!it.deliveredOn }))
+        .filter((it) => it.shipped || it.delivered);
+      if (!items.length) return;
+      const ids = items.map((it) => it.pageId);
+      const told = { shipped: await loadRepTold(tenantId, "shipped", ids, "recipient"), delivered: await loadRepTold(tenantId, "delivered", ids, "recipient") };
+      const { send } = recipientAlerts(items, told, await blockedRecipients(tenantId, items.map((it) => it.recipientEmail)), RECIPIENT_ALERTS_PER_RUN);
+      let failed = 0, why = "";
+      const brand = send.length ? await giftBrandName(tenantId) : "";
+      for (const a of send) {
+        const result = await sendRecipientAlert(tenantId, a.item.recipientEmail, recipientAlertEmail(a, brand), brand, reps.get(a.item.repEmail)?.email ?? "");
+        if (!result.ok) { failed++; why ||= result.error; continue; }
+        await markRepTold(tenantId, a.kind, [a.item], "recipient");
+        if (a.skipsShipped) await markRepTold(tenantId, "shipped", [a.item], "recipient");
+        run.recipientAlerts = (run.recipientAlerts ?? 0) + 1;
+      }
+      if (failed) run.problems.push(`Couldn't email ${failed} ${failed === 1 ? "recipient" : "recipients"} about shipping or delivery (${why}); it will be tried again.`);
+    } catch (err) {
+      run.problems.push(`Recipient shipping emails: ${err instanceof Error ? err.message : "couldn't be sent"}`);
     }
   }
 

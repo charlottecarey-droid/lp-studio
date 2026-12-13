@@ -15,12 +15,17 @@ import { escapeHtml } from "./emailRender";
 
 export type AlertKind = "shipped" | "delivered";
 export const ALERT_KINDS: AlertKind[] = ["shipped", "delivered"];
-const ALERT_MARK: Record<AlertKind, string> = { shipped: "rep_alert_shipped", delivered: "rep_alert_delivered" };
+/** Who was told: the sending rep, or the person receiving the gift (see giftRecipientAlerts). */
+export type AlertAudience = "rep" | "recipient";
+const ALERT_MARK: Record<AlertAudience, Record<AlertKind, string>> = {
+  rep: { shipped: "rep_alert_shipped", delivered: "rep_alert_delivered" },
+  recipient: { shipped: "recipient_alert_shipped", delivered: "recipient_alert_delivered" },
+};
 
 /** One gift a rep could be told about. `on` is YYYY-MM-DD, or "" when the sheet's date isn't one. */
 export interface RepAlertItem {
   pageId: number; recipientEmail: string; repEmail: string;
-  name: string; company: string; gift: string; link: string;
+  name: string; firstName: string; company: string; gift: string; link: string;
   shipped: boolean; delivered: boolean; shippedOn: string; deliveredOn: string;
 }
 
@@ -85,21 +90,21 @@ export function repAlertEmail(d: RepDigest, repFirstName: string): { subject: st
 }
 
 /** Per page, the recipient emails whose rep has already been told (for this kind). */
-export async function loadRepTold(tenantId: number, kind: AlertKind, pageIds: number[]): Promise<Map<number, Set<string>>> {
+export async function loadRepTold(tenantId: number, kind: AlertKind, pageIds: number[], audience: AlertAudience = "rep"): Promise<Map<number, Set<string>>> {
   const out = new Map<number, Set<string>>();
   const ids = [...new Set(pageIds)];
   if (!ids.length) return out;
-  const rows = await db.select({ id: lpPagesTable.id, told: sql<unknown>`${lpPagesTable.pageVariables}->${ALERT_MARK[kind]}` })
+  const rows = await db.select({ id: lpPagesTable.id, told: sql<unknown>`${lpPagesTable.pageVariables}->${ALERT_MARK[audience][kind]}` })
     .from(lpPagesTable).where(and(eq(lpPagesTable.tenantId, tenantId), inArray(lpPagesTable.id, ids)));
   for (const r of rows) out.set(r.id, new Set(Array.isArray(r.told) ? r.told.filter((e): e is string => typeof e === "string") : []));
   return out;
 }
 
 /** Remember that the rep has been told about these gifts. */
-export async function markRepTold(tenantId: number, kind: AlertKind, items: Array<Pick<RepAlertItem, "pageId" | "recipientEmail">>): Promise<void> {
+export async function markRepTold(tenantId: number, kind: AlertKind, items: Array<Pick<RepAlertItem, "pageId" | "recipientEmail">>, audience: AlertAudience = "rep"): Promise<void> {
   const byPage = new Map<number, string[]>();
   for (const it of items) byPage.set(it.pageId, [...(byPage.get(it.pageId) ?? []), it.recipientEmail]);
-  const key = ALERT_MARK[kind];
+  const key = ALERT_MARK[audience][kind];
   for (const [pageId, emails] of byPage) {
     await db.update(lpPagesTable)
       .set({ pageVariables: sql`jsonb_set(coalesce(${lpPagesTable.pageVariables}, '{}'::jsonb), ARRAY[${key}]::text[], coalesce(${lpPagesTable.pageVariables}->${key}, '[]'::jsonb) || ${JSON.stringify(emails)}::jsonb)` })

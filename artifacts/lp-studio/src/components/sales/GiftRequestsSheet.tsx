@@ -12,9 +12,9 @@ import { allGifts, buildGiftProps, composeSource, giftBrandOf, type GiftAudience
 const API = "/api/lp/programmatic/gift-requests";
 const TIERS: Array<{ id: GiftTierId; label: string }> = [{ id: "premium", label: "Premium" }, { id: "mid", label: "Mid" }, { id: "swag", label: "Swag" }];
 
-interface Run { at: string; created: number; linked: number; flagged: number; waiting: number; sent?: number; notSent?: number; pushed?: number; tracked?: number; trackedClaims?: number; trackedShipped?: number; trackedDelivered?: number; newInMarketo?: string[]; repAlerts?: number; problems: string[] }
+interface Run { at: string; created: number; linked: number; flagged: number; waiting: number; sent?: number; notSent?: number; pushed?: number; tracked?: number; trackedClaims?: number; trackedShipped?: number; trackedDelivered?: number; newInMarketo?: string[]; repAlerts?: number; recipientAlerts?: number; problems: string[] }
 interface Setup {
-  enabled: boolean; sheetUrl: string; tabs: string[]; defaultTier: GiftTierId; perRun: number; dayLimit: number; repDayLimit: number; sendVia: SendVia; sendPerRun: number; repAlerts?: boolean; marketo: MarketoTarget; marketoConnected: boolean; shareWith: string | null;
+  enabled: boolean; sheetUrl: string; tabs: string[]; defaultTier: GiftTierId; perRun: number; dayLimit: number; repDayLimit: number; sendVia: SendVia; sendPerRun: number; repAlerts?: boolean; recipientAlerts?: boolean; marketo: MarketoTarget; marketoConnected: boolean; shareWith: string | null;
   presets: Record<GiftTierId, { gifts: string[]; savedBy: string | null; savedAt: string } | null>;
   lastRun: Run | null;
 }
@@ -64,6 +64,7 @@ function runLine(r: Run): string {
   if (r.trackedShipped) parts.push(`${plural(r.trackedShipped, "person", "people")} added to the Marketo "shipped" list`);
   if (r.trackedDelivered) parts.push(`${plural(r.trackedDelivered, "person", "people")} added to the Marketo "delivered" list`);
   if (r.repAlerts) parts.push(`reps emailed about ${plural(r.repAlerts, "gift", "gifts")} that shipped or arrived`);
+  if (r.recipientAlerts) parts.push(`${plural(r.recipientAlerts, "recipient", "recipients")} emailed that their gift shipped or arrived`);
   if (r.newInMarketo?.length) parts.push(`${plural(r.newInMarketo.length, "person", "people")} weren't in Marketo and were added as new (${r.newInMarketo.slice(0, 5).join(", ")}${r.newInMarketo.length > 5 ? "…" : ""})`);
   if (r.notSent) parts.push(`${plural(r.notSent, "row")} not sent (see the sheet's Email sent column)`);
   if (r.waiting) parts.push(`${r.waiting} waiting for the next check`);
@@ -344,6 +345,12 @@ function GiftRequestsSetup() {
               <p className="text-sm">{setup.repAlerts ? "On. Reps are emailed when their gifts ship and when they're delivered." : "Off. Reps hear about redemptions only."}</p>
               <p className="text-sm text-muted-foreground">One email per rep covers everything new since the last check. Only reps in the Sales Reps library are emailed.</p>
               <Button variant="outline" disabled={busy !== null} onClick={() => { if (setup.repAlerts || window.confirm("Turn on shipped and delivered emails to reps? At the next check, each rep gets one email listing every gift of theirs that has already shipped, and one for those already delivered.")) void call("repAlerts", "", "PUT", { repAlerts: !setup.repAlerts }); }}>{spin("repAlerts")}{setup.repAlerts ? "Turn off" : "Turn on"}</Button>
+            </Section>
+
+            <Section title="Tell the recipient" hint="An email to the person receiving the gift when it ships, and another when it's delivered, using the dates on the gifting sheet. It's an automated, branded email from your workspace's sending address, not from the rep. Replies go to the rep.">
+              <p className="text-sm">{setup.recipientAlerts ? "On. Recipients are emailed when their gift ships and when it's delivered." : "Off. Recipients aren't emailed about shipping."}</p>
+              <p className="text-sm text-muted-foreground">Only dates entered after this is turned on send an email: gifts already shipped or delivered are skipped. People who unsubscribed or whose email bounced are never written to. The cell has to hold a real date: a note like "pending" emails nobody.</p>
+              <Button variant="outline" disabled={busy !== null} onClick={() => { if (setup.recipientAlerts || window.confirm("Turn on shipped and delivered emails to gift recipients? These go to customers. From now on, entering a ship or delivered date on the gifting sheet emails that person within a few minutes. Gifts that already have a date are skipped.")) void call("recipientAlerts", "", "PUT", { recipientAlerts: !setup.recipientAlerts }); }}>{spin("recipientAlerts")}{setup.recipientAlerts ? "Turn off" : "Turn on"}</Button>
             </Section>
 
             <Section title="Track in Marketo" hint="Optional, and separate from sending. LP Studio adds people to these static lists by itself; a Marketo campaign triggered by each list can add them to a Salesforce campaign. No email is sent from here.">

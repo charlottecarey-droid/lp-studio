@@ -3,7 +3,7 @@ vi.mock("@workspace/db", () => ({ db: {}, lpPagesTable: {} }));
 import { niceDate, repAlertEmail, repDigests, type RepAlertItem } from "./giftRepAlerts";
 
 const item = (pageId: number, recipientEmail: string, over: Partial<RepAlertItem> = {}): RepAlertItem => ({
-  pageId, recipientEmail, repEmail: "rep@dandy.test", name: "Amy Lee", company: "Acme Dental", gift: "Candle set", link: "https://x.test/p/1",
+  pageId, recipientEmail, repEmail: "rep@dandy.test", name: "Amy Lee", firstName: "Amy", company: "Acme Dental", gift: "Candle set", link: "https://x.test/p/1",
   shipped: true, delivered: false, shippedOn: "2026-12-10", deliveredOn: "", ...over,
 });
 const isRep = (e: string): boolean => e.endsWith("@dandy.test");
