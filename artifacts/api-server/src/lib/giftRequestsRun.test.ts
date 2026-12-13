@@ -14,6 +14,7 @@ const h = vi.hoisted(() => {
     writeFails: null as null | { code: number; message: string },
     emails: [] as Array<{ email: string; link: string; rep: string }>,
     teamDates: new Map<string, { shipDate: string; deliveredDate: string }>(),
+    marketoNew: new Set<string>(),
     teamClaims: [] as Array<{ pageId: number; email: string; firstName: string; lastName: string; company: string; gift: string; claimedOn: string }>,
     marketo: [] as Array<{ listId: string; linkFieldName: string; rows: Array<{ email: string; link: string; extra?: Record<string, string> }> }>,
     marketoRejects: new Set<string>(),
@@ -88,7 +89,7 @@ vi.mock("./notifications", () => ({
     if (args.linkFieldName === "noSuchField") throw new Error('Marketo has no lead field named "noSuchField".');
     h.state.marketo.push(args);
     const listed = args.rows.map((r) => r.email).filter((e) => !h.state.marketoRejects.has(e));
-    return { created: listed.length, failed: args.rows.length - listed.length, addedToList: listed.length, reasons: [], listed, rejected: Object.fromEntries([...h.state.marketoRejects].map((e) => [e, "Invalid email"])) };
+    return { created: listed.length, failed: args.rows.length - listed.length, addedToList: listed.length, reasons: [], listed, rejected: Object.fromEntries([...h.state.marketoRejects].map((e) => [e, "Invalid email"])), newPeople: listed.filter((e) => h.state.marketoNew.has(e)) };
   },
 }));
 vi.mock("./giftMarketoTracking", async () => ({
@@ -125,7 +126,7 @@ const setup = (config: Record<string, unknown> = {}) => {
 };
 
 beforeEach(() => {
-  Object.assign(h.state, { tabs: {}, integrations: {}, pages: [], locked: true, writeFails: null, emails: [], marketo: [], teamClaims: [], teamDates: new Map(), created: [], seq: 0 });
+  Object.assign(h.state, { tabs: {}, integrations: {}, pages: [], locked: true, writeFails: null, emails: [], marketo: [], teamClaims: [], teamDates: new Map(), marketoNew: new Set(), created: [], seq: 0 });
   h.state.marketoRejects.clear(); h.state.blocked.clear(); h.state.marks.clear();
   setup();
 });
@@ -445,6 +446,17 @@ describe("campaigns", () => {
     setup({ marketo: { claimedListId: "", shippedListId: "", deliveredListId: "", pageListId: "700" } });
     await runGiftRequests(1);
     expect(h.state.marketo).toEqual([]);
+  });
+  it("tracking uses each person's existing Marketo record, passes their Salesforce id, and says who was new", async () => {
+    h.state.integrations.marketo = { enabled: true, config: {} };
+    h.state.tabs[PICK] = [HEADER];
+    h.state.pages = [{ id: 50, recipientEmail: "old@acme.com", url: "https://gifts.test/p/old" }, { id: 51, recipientEmail: "brand-new@acme.com", url: "https://gifts.test/p/new" }];
+    h.state.marketoNew = new Set(["brand-new@acme.com"]);
+    setup({ marketo: { pageListId: "700", claimedListId: "", shippedListId: "", deliveredListId: "" } });
+    const run = await runGiftRequests(1);
+    expect(h.state.marketo[0]).toMatchObject({ listId: "700", preferExisting: true });
+    expect(run?.newInMarketo).toEqual(["brand-new@acme.com"]);
+    expect(run?.problems).toEqual([]);
   });
   it("leaves Marketo alone when no tracking list is set, and says so when Marketo isn't connected", async () => {
     h.state.pages = [{ id: 50, recipientEmail: "old@acme.com", url: "https://gifts.test/p/old" }];

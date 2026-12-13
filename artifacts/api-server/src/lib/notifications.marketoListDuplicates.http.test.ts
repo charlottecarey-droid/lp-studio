@@ -39,7 +39,7 @@ beforeEach(() => {
     if (body?.action === "createOrUpdate") {
       return json({ success: true, result: body.input.map((x: { email: string }, i: number) => x.email.startsWith("dup")
         ? { status: "skipped", reasons: [{ code: "1005", message: "Multiple lead match lookup criteria" }] }
-        : x.email.startsWith("bad") ? { status: "skipped", reasons: [{ code: "1003", message: "Invalid email" }] } : { id: 100 + i, status: "updated" }) });
+        : x.email.startsWith("bad") ? { status: "skipped", reasons: [{ code: "1003", message: "Invalid email" }] } : { id: 100 + i, status: lookup.length ? "updated" : "created" }) });
     }
     return json({ success: true });
   }) as typeof fetch;
@@ -84,4 +84,34 @@ describe.skipIf(!dbAvailable)("Marketo list push: people Marketo holds more than
     const out = await syncLinksToMarketoStaticList(config(), { rows: [row("dup@acme.com")], listId: "77", linkFieldName: "giftLink" });
     expect(out).toMatchObject({ created: 0, failed: 1, listed: [], rejected: { "dup@acme.com": "Lead not found" } });
   });
+
+  describe("existing records first (tracking lists)", () => {
+    const by = (field: string) => calls.filter((c) => c.method === "GET" && c.url.includes("/v1/leads.json") && new URL(c.url).searchParams.get("filterType") === field);
+    it("finds a Salesforce contact by its id, not its email, and never asks Marketo to create them", async () => {
+      // Marketo holds the contact under a record the email lookup would miss or duplicate.
+      lookup = [{ id: 12, email: "will@sga.com", sfdcContactId: "0035d00007I9QACAA3" }];
+      const out = await syncLinksToMarketoStaticList(config(), { rows: [{ ...row("will@sga.com"), sfdcId: "0035d00007I9QAC" }], listId: "77", linkFieldName: "giftLink", preferExisting: true });
+      expect(by("sfdcContactId").map((c) => new URL(c.url).searchParams.get("filterValues"))).toEqual(["0035d00007I9QACAA3"]);
+      expect(by("email")).toEqual([]);
+      expect(calls.some((c) => c.body?.action === "createOrUpdate")).toBe(false);
+      // Only the link is written: the record's name and company stay as Marketo has them.
+      expect(calls.find((c) => c.body?.action === "updateOnly")?.body.input).toEqual([{ id: 12, giftLink: "https://x.test/p/will@sga.com" }]);
+      expect(out).toMatchObject({ created: 1, failed: 0, listed: ["will@sga.com"], newPeople: [] });
+    });
+    it("falls back to email when there is no Salesforce id, or Marketo has no record under it", async () => {
+      lookup = [{ id: 30, email: "jo@acme.com" }];
+      const out = await syncLinksToMarketoStaticList(config(), { rows: [row("jo@acme.com")], listId: "77", linkFieldName: "giftLink", preferExisting: true });
+      expect(by("email")).toHaveLength(1);
+      expect(calls.some((c) => c.body?.action === "createOrUpdate")).toBe(false);
+      expect(out.listed).toEqual(["jo@acme.com"]);
+    });
+    it("creates only the people Marketo has no record for, and says who they were", async () => {
+      lookup = [];
+      const out = await syncLinksToMarketoStaticList(config(), { rows: [{ ...row("one@acme.com"), sfdcId: "0035d00007I9QAC" }], listId: "77", linkFieldName: "giftLink", preferExisting: true });
+      const create = calls.find((c) => c.body?.action === "createOrUpdate")!;
+      expect(create.body.input.map((x: { email: string }) => x.email)).toEqual(["one@acme.com"]);
+      expect(out).toMatchObject({ created: 1, failed: 0, listed: ["one@acme.com"], newPeople: ["one@acme.com"] });
+    });
+  });
 });
+

@@ -89,6 +89,8 @@ export interface GiftRequestsRun {
   /** People added to the Marketo "shipped" and "delivered" tracking lists. */
   trackedShipped?: number;
   trackedDelivered?: number;
+  /** Emails Marketo had no record for and created during tracking (new leads in Salesforce). */
+  newInMarketo?: string[];
   problems: string[];
 }
 
@@ -404,6 +406,8 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
       run.problems.push(`Marketo tracking: ${err instanceof Error ? err.message : "the push failed"}`);
       return;
     }
+    /** People Marketo had no record for, so it made one (they reach Salesforce as new leads). */
+    const newPeople: string[] = [];
     // One list failing (a mistyped field name, say) doesn't hold up the others.
     for (const [kind, listId, label] of lists) {
       if (!listId) continue;
@@ -411,9 +415,10 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
         const batch = trackingBatch(tracked, kind, MARKETO_PER_RUN, withDetails);
         if (!batch.leads.length) continue;
         const result = await syncLinksToMarketoStaticList(creds, {
-          listId, linkFieldName: m.linkField, allowNoLink: true,
-          rows: batch.leads.map((l) => ({ email: l.email, firstName: l.firstName, lastName: l.lastName, company: l.company, link: l.link, extra: trackingExtra(l, kind, m) })),
+          listId, linkFieldName: m.linkField, allowNoLink: true, preferExisting: true,
+          rows: batch.leads.map((l) => ({ email: l.email, firstName: l.firstName, lastName: l.lastName, company: l.company, link: l.link, extra: trackingExtra(l, kind, m), sfdcId: l.sfdcId })),
         });
+        newPeople.push(...result.newPeople);
         await markTracked(tenantId, kind, batch.pagesFor(result.listed), withDetails);
         const n = result.listed.length;
         if (kind === "page") run.tracked = n; else if (kind === "claimed") run.trackedClaims = n; else if (kind === "shipped") run.trackedShipped = n; else run.trackedDelivered = n;
@@ -431,9 +436,10 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
         const batch = teamClaimBatch(teamClaims, kind, MARKETO_PER_RUN);
         if (!batch.leads.length) continue;
         const result = await syncLinksToMarketoStaticList(creds, {
-          listId, linkFieldName: "", allowNoLink: true,
+          listId, linkFieldName: "", allowNoLink: true, preferExisting: true,
           rows: batch.leads.map((c) => ({ email: c.email, firstName: c.firstName, lastName: c.lastName, company: c.company, link: "", extra: trackingExtra(c, kind, m) })),
         });
+        newPeople.push(...result.newPeople);
         await markTeamClaims(tenantId, kind, batch.marksFor(result.listed));
         const n = result.listed.length;
         if (kind === "claimed") run.trackedClaims = (run.trackedClaims ?? 0) + n; else if (kind === "shipped") run.trackedShipped = (run.trackedShipped ?? 0) + n; else run.trackedDelivered = (run.trackedDelivered ?? 0) + n;
@@ -442,6 +448,7 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
         run.problems.push(`Marketo tracking (team pages, ${label} list): ${err instanceof Error ? err.message : "the push failed"}`);
       }
     }
+    if (newPeople.length) run.newInMarketo = [...new Set(newPeople)].slice(0, 50);
   }
 
   /** Approved rows with a link go onto the Marketo list, link and rep on the lead; Marketo sends. */

@@ -12,7 +12,7 @@ import { allGifts, buildGiftProps, composeSource, giftBrandOf, type GiftAudience
 const API = "/api/lp/programmatic/gift-requests";
 const TIERS: Array<{ id: GiftTierId; label: string }> = [{ id: "premium", label: "Premium" }, { id: "mid", label: "Mid" }, { id: "swag", label: "Swag" }];
 
-interface Run { at: string; created: number; linked: number; flagged: number; waiting: number; sent?: number; notSent?: number; pushed?: number; tracked?: number; trackedClaims?: number; trackedShipped?: number; trackedDelivered?: number; problems: string[] }
+interface Run { at: string; created: number; linked: number; flagged: number; waiting: number; sent?: number; notSent?: number; pushed?: number; tracked?: number; trackedClaims?: number; trackedShipped?: number; trackedDelivered?: number; newInMarketo?: string[]; problems: string[] }
 interface Setup {
   enabled: boolean; sheetUrl: string; tabs: string[]; defaultTier: GiftTierId; perRun: number; dayLimit: number; repDayLimit: number; sendVia: SendVia; sendPerRun: number; marketo: MarketoTarget; marketoConnected: boolean; shareWith: string | null;
   presets: Record<GiftTierId, { gifts: string[]; savedBy: string | null; savedAt: string } | null>;
@@ -61,6 +61,7 @@ function runLine(r: Run): string {
   if (r.trackedClaims) parts.push(`${plural(r.trackedClaims, "person", "people")} added to the Marketo "claimed" list`);
   if (r.trackedShipped) parts.push(`${plural(r.trackedShipped, "person", "people")} added to the Marketo "shipped" list`);
   if (r.trackedDelivered) parts.push(`${plural(r.trackedDelivered, "person", "people")} added to the Marketo "delivered" list`);
+  if (r.newInMarketo?.length) parts.push(`${plural(r.newInMarketo.length, "person", "people")} weren't in Marketo and were added as new (${r.newInMarketo.slice(0, 5).join(", ")}${r.newInMarketo.length > 5 ? "…" : ""})`);
   if (r.notSent) parts.push(`${plural(r.notSent, "row")} not sent (see the sheet's Email sent column)`);
   if (r.waiting) parts.push(`${r.waiting} waiting for the next check`);
   return parts.join(" · ");

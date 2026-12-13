@@ -13,7 +13,7 @@
  * person is pushed once however the page was made.
  */
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { db, lpPagesTable, lpLeadsTable } from "@workspace/db";
+import { db, lpPagesTable, lpLeadsTable, salesContactsTable } from "@workspace/db";
 import { giftPageAllowsManyClaims } from "./gift-sheet-status";
 import { isEmail } from "./giftRequestRows";
 
@@ -32,6 +32,8 @@ export interface TrackPage {
   shipped?: boolean; delivered?: boolean; shippedOn?: string; deliveredOn?: string;
   /** The gift and claimed date have already gone to Marketo. */
   detailed?: boolean;
+  /** The recipient's Salesforce contact or lead id, when LP Studio has a contact with that email. Used to find their Marketo record. */
+  sfdcId?: string;
 }
 
 /** The lead fields (REST API names) the details go in; any may be blank. */
@@ -88,6 +90,7 @@ export async function loadTrackPages(tenantId: number, pages: TrackSource[]): Pr
     detailed: sql<string | null>`${lpPagesTable.pageVariables}->>${DETAIL_MARK}`,
   }).from(lpPagesTable).where(and(eq(lpPagesTable.tenantId, tenantId), inArray(lpPagesTable.id, usable.map((p) => p.id))));
   const byId = new Map(rows.map((r) => [r.id, r]));
+  const sfdc = await sfdcIdsByEmail(tenantId, usable.map((p) => String(p.recipientEmail)));
   return usable.flatMap((p) => {
     const v = byId.get(p.id);
     if (!v) return [];
@@ -98,8 +101,26 @@ export async function loadTrackPages(tenantId: number, pages: TrackSource[]): Pr
       shipped: !!(p.shipDate ?? "").trim(), delivered: !!(p.deliveredDate ?? "").trim(),
       shippedOn: marketoDate(p.shipDate), deliveredOn: marketoDate(p.deliveredDate),
       detailed: !!v.detailed,
+      sfdcId: sfdc.get(String(p.recipientEmail).toLowerCase()) ?? "",
     }];
   });
+}
+
+/** Salesforce id per email (lowercased), from LP Studio's contacts. A contact id (003…) wins over a lead id. */
+export async function sfdcIdsByEmail(tenantId: number, emails: string[]): Promise<Map<string, string>> {
+  const wanted = [...new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean))];
+  const out = new Map<string, string>();
+  if (!wanted.length) return out;
+  const rows = await db.select({ email: sql<string>`lower(${salesContactsTable.email})`, id: salesContactsTable.salesforceId })
+    .from(salesContactsTable)
+    .where(and(eq(salesContactsTable.tenantId, tenantId), inArray(sql`lower(${salesContactsTable.email})`, wanted), sql`coalesce(${salesContactsTable.salesforceId}, '') <> ''`));
+  for (const r of rows) {
+    const id = String(r.id ?? "").trim();
+    if (!id) continue;
+    const have = out.get(r.email);
+    if (!have || (id.startsWith("003") && !have.startsWith("003"))) out.set(r.email, id);
+  }
+  return out;
 }
 
 /** Remember that these pages' people are on the list (and, for claims, that their gift details went too). */

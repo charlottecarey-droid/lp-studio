@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isDuplicateRefusal, pickMarketoDuplicate } from "./marketoDuplicates";
+import { isDuplicateRefusal, pickMarketoDuplicate, sfdcId18 } from "./marketoDuplicates";
 
 describe("someone Marketo holds more than once", () => {
   it("uses the Salesforce contact, then the Salesforce lead", () => {
@@ -26,3 +26,17 @@ describe("someone Marketo holds more than once", () => {
     expect(isDuplicateRefusal(undefined)).toBe(false);
   });
 });
+
+describe("Salesforce ids", () => {
+  it("turns a 15-character id into the 18-character one Marketo stores", () => {
+    expect(sfdcId18("0035d00007I9QAC")).toHaveLength(18);
+    expect(sfdcId18("0035d00007I9QAC").slice(0, 15)).toBe("0035d00007I9QAC");
+    // Salesforce's published example.
+    expect(sfdcId18("001A0000006Vm9u")).toBe("001A0000006Vm9uIAC");
+  });
+  it("leaves an 18-character id alone and rejects anything else", () => {
+    expect(sfdcId18(" 001A0000006Vm9uIAC ")).toBe("001A0000006Vm9uIAC");
+    for (const v of ["", "12345", "not an id at all!", null, undefined]) expect(sfdcId18(v)).toBe("");
+  });
+});
+

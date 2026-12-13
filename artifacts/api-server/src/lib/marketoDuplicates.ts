@@ -17,3 +17,22 @@ export function pickMarketoDuplicate(records: MarketoDuplicate[]): MarketoDuplic
 /** Marketo's refusal to createOrUpdate by email because several records share it (error 1005). */
 export const isDuplicateRefusal = (reasons: Array<{ code?: string; message?: string }> | undefined): boolean =>
   (reasons ?? []).some((x) => String(x.code) === "1005" || /multiple lead match/i.test(x.message ?? ""));
+
+/**
+ * A Salesforce id in its 18-character form (Marketo stores that one; LP Studio
+ * often holds the 15-character one). "" for anything that isn't an id.
+ */
+export function sfdcId18(raw: string | null | undefined): string {
+  const id = String(raw ?? "").trim();
+  if (/^[A-Za-z0-9]{18}$/.test(id)) return id;
+  if (!/^[A-Za-z0-9]{15}$/.test(id)) return "";
+  const ALPHA = "ABCDEFGHIJKLMNOPQRSTUVWXYZ012345";
+  let suffix = "";
+  for (let i = 0; i < 3; i++) {
+    let bits = 0;
+    for (let j = 0; j < 5; j++) { const c = id[i * 5 + j]; if (c >= "A" && c <= "Z") bits |= 1 << j; }
+    suffix += ALPHA[bits];
+  }
+  return id + suffix;
+}
+
