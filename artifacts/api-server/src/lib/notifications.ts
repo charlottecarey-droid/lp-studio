@@ -1,4 +1,5 @@
 import { roomActionEmailBody } from "./partnerRoomEmail";
+import { pickMarketoDuplicate, isDuplicateRefusal, type MarketoDuplicate } from "./marketoDuplicates";
 import { logger } from "./logger";
 import { renderEmail, expandEmailVars } from "./emailRender";
 import { getNotificationTemplate } from "./notificationTemplates";
@@ -1362,6 +1363,8 @@ export async function syncLinksToMarketoStaticList(
   const emailOfLead = new Map<number, string>();
   const listed: string[] = [];
   const rejected: Record<string, string> = {};
+  /** Rows Marketo refused because several of its records share the email; settled below. */
+  const duplicated: MarketoLinkLead[] = [];
 
   // createOrUpdate in batches (Marketo caps at 300 records per request).
   const BATCH = 300;
@@ -1397,6 +1400,8 @@ export async function syncLinksToMarketoStaticList(
           created++;
           syncedLeadIds.push(rec.id);
           if (slice[j]) emailOfLead.set(rec.id, slice[j].email.toLowerCase());
+        } else if (slice[j] && isDuplicateRefusal(rec.reasons)) {
+          duplicated.push(slice[j]);
         } else {
           failed++;
           for (const reason of rec.reasons ?? []) reasons.push(reason.message);
@@ -1411,6 +1416,61 @@ export async function syncLinksToMarketoStaticList(
       failed += slice.length;
       reasons.push(err instanceof Error ? err.message : String(err));
       for (const r of slice) rejected[r.email.toLowerCase()] = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  // People Marketo holds more than once: createOrUpdate by email won't choose
+  // between the records, so look them up, choose one (see pickMarketoDuplicate),
+  // write the link to that record by id and add it to the list with the rest.
+  const DUP_CHUNK = 50;
+  const wanted = ["id", "email", "updatedAt", ...["sfdcContactId", "sfdcLeadId"].filter((f) => validFields.has(f))];
+  for (let i = 0; i < duplicated.length; i += DUP_CHUNK) {
+    const slice = duplicated.slice(i, i + DUP_CHUNK);
+    const giveUp = (why: string): void => {
+      failed += slice.length; reasons.push(why);
+      for (const r of slice) rejected[r.email.toLowerCase()] = why;
+    };
+    try {
+      const qs = new URLSearchParams({ filterType: "email", filterValues: slice.map((r) => r.email).join(","), fields: wanted.join(","), batchSize: "300" });
+      const found: MarketoDuplicate[] = [];
+      let next = "";
+      for (let page = 0; page < 20; page++) {
+        const res = await retryFetch(`${marketoRestBase(config)}/v1/leads.json?${qs}${next ? `&nextPageToken=${encodeURIComponent(next)}` : ""}`, { headers: { "Authorization": `Bearer ${token}` } });
+        const body = await res.json().catch(() => null) as { success?: boolean; errors?: Array<{ message: string }>; result?: MarketoDuplicate[]; nextPageToken?: string } | null;
+        if (!body || body.success === false) throw new Error(`Marketo lead lookup failed: ${body?.errors?.map((e) => e.message).join("; ") || "unknown error"}`);
+        found.push(...(body.result ?? []));
+        if (!body.nextPageToken) break;
+        next = body.nextPageToken;
+      }
+      const chosen: Array<{ row: MarketoLinkLead; id: number }> = [];
+      for (const row of slice) {
+        const pick = pickMarketoDuplicate(found.filter((f) => String(f.email ?? "").toLowerCase() === row.email.toLowerCase()));
+        if (pick) chosen.push({ row, id: pick.id });
+        else { failed++; rejected[row.email.toLowerCase()] = "Marketo has this email more than once and none of the records could be read"; reasons.push(rejected[row.email.toLowerCase()]); }
+      }
+      // Only the link and the extra fields go on the chosen record; its name and company stay as Marketo has them.
+      const input = chosen.map(({ row, id }) => ({ id, ...Object.fromEntries(Object.entries(row.extra ?? {}).filter(([, v]) => v)), ...(linkField ? { [linkField]: row.link } : {}) }));
+      const refused = new Set<number>();
+      if (input.some((x) => Object.keys(x).length > 1)) {
+        const res = await retryFetch(`${marketoRestBase(config)}/v1/leads.json`, {
+          method: "POST", headers: { "Authorization": `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "updateOnly", lookupField: "id", input }),
+        });
+        const body = await res.json().catch(() => null) as { success?: boolean; errors?: Array<{ message: string }>; result?: Array<{ id?: number; reasons?: Array<{ message: string }> }> } | null;
+        if (!body || body.success === false) throw new Error(`Marketo leads API failed: ${body?.errors?.map((e) => e.message).join("; ") || "Marketo rejected the request"}`);
+        (body.result ?? []).forEach((rec, j) => {
+          if (!rec.reasons?.length || !chosen[j]) return;
+          refused.add(chosen[j].id); failed++;
+          const why = rec.reasons.map((x) => x.message).join("; ");
+          reasons.push(why); rejected[chosen[j].row.email.toLowerCase()] = why;
+        });
+      }
+      for (const { row, id } of chosen) {
+        if (refused.has(id)) continue;
+        created++; syncedLeadIds.push(id); emailOfLead.set(id, row.email.toLowerCase());
+      }
+    } catch (err) {
+      giveUp(err instanceof Error ? err.message : String(err));
     }
   }
 
