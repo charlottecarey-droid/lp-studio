@@ -90,7 +90,8 @@ vi.mock("./notifications", () => ({
 }));
 vi.mock("./logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 
-import { runGiftRequests, saveGiftRequests, loadGiftRequests } from "./giftRequestsSheet";
+import { runGiftRequests, saveGiftRequests, loadGiftRequests, SEND_PACING } from "./giftRequestsSheet";
+SEND_PACING.gapMs = [0, 0];
 
 const HEADER = ["First name", "Company", "Email", "Rep email", "SF account ID", "Last name", "Title", "Gift tier", "Email template (pick one or write your own)", "Personal note", "Create page?", "Approved to send?", "LP Studio status", "Gift link", "Email sent", "SF contact ID", "Page created"];
 const COL = Object.fromEntries(HEADER.map((n, i) => [n, i])) as Record<string, number>;
@@ -342,5 +343,24 @@ describe("campaigns", () => {
     const run = await runGiftRequests(1);
     expect(h.state.created[0].personal_note).toBe("Customer who hosted you");
     expect(run?.problems).toEqual([]);
+  });
+
+  it("sends a rep's approved rows a few per check, across both tabs, until all have gone", async () => {
+    const linked = (n: number, rep?: string) => { const r = person(`P${n}`, `p${n}@acme.com`, { approved: "Yes", rep }); r[COL["Gift link"]] = `https://gifts.test/p/token${n}`; return r; };
+    h.state.tabs[PICK] = [HEADER, linked(1), linked(2), linked(3), linked(4), linked(9, "other@dandy.test")];
+    h.state.tabs["Add new recipients"] = [HEADER, linked(5), linked(6)];
+    h.state.pages = [1, 2, 3, 4, 5, 6, 9].map((n) => ({ recipientEmail: `p${n}@acme.com`, url: `https://gifts.test/p/token${n}` }));
+    setup({ sendVia: "email" });
+    const first = await runGiftRequests(1);
+    expect(h.state.emails.map((e) => e.email)).toEqual(["p1@acme.com", "p2@acme.com", "p3@acme.com", "p9@acme.com"]);
+    expect(first?.sent).toBe(4);
+    expect(first?.waiting).toBe(3);
+    expect(cellOf(PICK, 4, "Email sent")).toMatch(/^Queued: emails go out a few at a time/);
+    expect(cellOf("Add new recipients", 1, "Email sent")).toMatch(/^Queued: emails go out a few at a time/);
+    await runGiftRequests(1);
+    expect(h.state.emails.map((e) => e.email).slice(4)).toEqual(["p4@acme.com", "p5@acme.com", "p6@acme.com"]);
+    expect(cellOf(PICK, 4, "Email sent")).toMatch(/^Sent /);
+    await runGiftRequests(1);
+    expect(h.state.emails).toHaveLength(7);
   });
 });

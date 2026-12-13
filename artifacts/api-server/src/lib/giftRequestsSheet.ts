@@ -40,6 +40,16 @@ export const DEFAULT_REQUEST_TABS = ["Pick existing contacts", "Add new recipien
 /** The tab names to show people. */
 export const SHOWN_REQUEST_TABS = DEFAULT_REQUEST_TABS.slice(0, 2);
 export const EMAIL_TEMPLATES_TAB = "Email templates";
+/**
+ * How emails are spread out. Mailbox providers read a burst of near-identical
+ * messages from one sender as bulk mail, so each rep sends a few per check
+ * (checks are 5 minutes apart: about one email every 100 seconds at most) and
+ * no two emails leave in the same moment. The gap is kept short because the
+ * "Check now" button waits for the check to finish.
+ */
+export const SEND_PACING = { repPerCheck: 3, gapMs: [1000, 3000] as [number, number] };
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
 /** Ready-made personal notes: the note in column A, its short name in column B. Optional. */
 export const NOTE_OPTIONS_TAB = "Note options";
 const MAX_NOTE = 600;
@@ -292,6 +302,8 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
   try { notes = parseNoteOptions(await readTabValues(sheet, NOTE_OPTIONS_TAB)); }
   catch (err) { if (!isMissingTab(err)) run.problems.push(sheetError(err, account.email, NOTE_OPTIONS_TAB)); }
 
+  const sentThisCheck = new Map<string, number>();
+  let emailsTried = 0;
   let tabsRead = 0;
   for (const tabName of cfg.tabs) {
     let tab: RequestsTab | string;
@@ -314,13 +326,17 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
       // Read again: pages made a moment ago have their links on the tab now.
       const fresh = parseRequestsTab(await readTabValues(sheet, tabName));
       if (typeof fresh === "string") continue;
-      const sends = planSends(fresh.rows, { limit: sendLimits.limit, dayLeft: sendLimits.dayLeft, repLeft: sendLimits.repLeft });
+      const sends = planSends(fresh.rows, { limit: sendLimits.limit, dayLeft: sendLimits.dayLeft, repLeft: sendLimits.repLeft, repCheckLeft: (rep) => Math.max(0, SEND_PACING.repPerCheck - (sentThisCheck.get(rep) ?? 0)) });
       run.waiting += sends.waiting;
       if (!sends.send.length && !sends.queued.size) continue;
       // The column name first, for the same reason as with pages.
       await writeCells(sheet, tabName, fresh.addHeaders.names.map((value, i) => ({ row: 1, col: fresh.addHeaders.startCol + i, value })));
       const outcomes = new Map<string, string>(sends.queued);
       for (const s of sends.send) {
+        // Never two in the same second: a short, uneven gap between one email and the next.
+        if (emailsTried++) await sleep(SEND_PACING.gapMs[0] + Math.random() * (SEND_PACING.gapMs[1] - SEND_PACING.gapMs[0]));
+        // Counted whether or not it goes, so a rep's failures can't turn into a burst either.
+        sentThisCheck.set(s.rep_email, (sentThisCheck.get(s.rep_email) ?? 0) + 1);
         const r = await sendGiftRequestEmail(tenantId, s, { templates, reps, today }).catch((err) => {
           logger.error({ err, tenantId }, "gift requests: send failed");
           return { sent: false, text: "Not sent: LP Studio hit an error. It will try again on the next check." };

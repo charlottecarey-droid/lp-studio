@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseNoteOptions, resolveNote, isEmail, makeLimiter, marketoLeads, marketoOutcomes, QUEUED_REP, QUEUED_WORKSPACE, audienceOf, parseRequestsTab, planRequests, planSends, sendWritesFor, sf15, tierOf, writesFor, OWNED_COLUMNS, STATUS_CREATED, STATUS_EXISTING, type PlanContext, type RequestsTab } from "./giftRequestRows";
+import { QUEUED_PACED, parseNoteOptions, resolveNote, isEmail, makeLimiter, marketoLeads, marketoOutcomes, QUEUED_REP, QUEUED_WORKSPACE, audienceOf, parseRequestsTab, planRequests, planSends, sendWritesFor, sf15, tierOf, writesFor, OWNED_COLUMNS, STATUS_CREATED, STATUS_EXISTING, type PlanContext, type RequestsTab } from "./giftRequestRows";
 
 const HEADER = ["Send?", "First name", "Company", "Email", "Rep email", "SF account ID", "SF contact ID", "Last name", "Title", "Gift tier", "Email template (pick one or write your own)", "Personal note"];
 const row = (send: string, first: string, company: string, email: string, rep = "rep@dandy.test", extra: Partial<Record<"tier" | "template" | "note" | "acct" | "contact", string>> = {}) =>
@@ -285,5 +285,26 @@ describe("ready-made notes picked by name", () => {
     expect(resolveNote("Thanks for lunch, Jo", notes)).toBe("Thanks for lunch, Jo");
     expect(resolveNote("Thank you so much for hosting us!", notes)).toBe("Thank you so much for hosting us!");
     expect(resolveNote("Cold prospect", undefined)).toBe("Cold prospect");
+  });
+});
+
+describe("pacing a rep's emails", () => {
+  const head = ["First name", "Company", "Email", "Rep email", "Create page?", "Approved to send?", "Gift link", "Email sent"];
+  const row = (n: number, rep: string, sent = "") => [`P${n}`, "Acme", `p${n}@acme.com`, rep, "", "Yes", `https://x.test/p/token${n}`, sent];
+  const tab = (rows: string[][]) => { const t = parseRequestsTab([head, ...rows]); if (typeof t === "string") throw new Error(t); return t; };
+  it("sends a rep's first few and queues the rest with a note, without holding up another rep", () => {
+    const t = tab([row(1, "a@dandy.test"), row(2, "a@dandy.test"), row(3, "a@dandy.test"), row(4, "a@dandy.test"), row(5, "b@dandy.test")]);
+    const plan = planSends(t.rows, { limit: 25, dayLeft: 1000, repLeft: () => 1000, repCheckLeft: () => 2 });
+    expect(plan.send.map((s) => s.email)).toEqual(["p1@acme.com", "p2@acme.com", "p5@acme.com"]);
+    expect(plan.waiting).toBe(2);
+    expect([...plan.queued]).toEqual([["https://x.test/p/token3", QUEUED_PACED], ["https://x.test/p/token4", QUEUED_PACED]]);
+  });
+  it("picks a queued row up on a later check", () => {
+    const t = tab([row(1, "a@dandy.test", "Sent 2026-12-12 as A"), row(2, "a@dandy.test", QUEUED_PACED)]);
+    expect(planSends(t.rows, { limit: 25, dayLeft: 1000, repLeft: () => 1000, repCheckLeft: () => 2 }).send.map((s) => s.email)).toEqual(["p2@acme.com"]);
+  });
+  it("doesn't pace when no pacing is given (the Marketo push)", () => {
+    const t = tab([row(1, "a@dandy.test"), row(2, "a@dandy.test"), row(3, "a@dandy.test")]);
+    expect(planSends(t.rows, 300).send).toHaveLength(3);
   });
 });

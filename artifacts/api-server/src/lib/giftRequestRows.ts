@@ -27,6 +27,7 @@ export const STATUS_CREATED = "Page created";
 export const STATUS_EXISTING = "Already had a gift page";
 export const QUEUED_WORKSPACE = "Queued: today's limit for the workspace is reached. LP Studio will do this automatically when there's room.";
 export const QUEUED_REP = "Queued: this rep's limit for today is reached. LP Studio will do this automatically when there's room.";
+export const QUEUED_PACED = "Queued: emails go out a few at a time so they land in the inbox. This one will send by itself, usually within a few hours.";
 
 /** "First Name" / "Send?" / "Email template (pick one…)" → "first_name" / "send" / "email_template_pick_one". */
 export function headerKey(h: unknown): string {
@@ -289,7 +290,13 @@ export interface SendRequest {
 /** Done either way: emailed by LP Studio, or handed to Marketo to send. */
 export const isSent = (cellText: string): boolean => /^(sent|added to marketo)\b/i.test(cellText.trim());
 
-export interface SendLimits { limit: number; dayLeft: number; repLeft: (repEmail: string) => number }
+export interface SendLimits {
+  limit: number;
+  dayLeft: number;
+  repLeft: (repEmail: string) => number;
+  /** Emails this rep may still send in this check; the rest wait for the next one. Unset: no pacing. */
+  repCheckLeft?: (repEmail: string) => number;
+}
 
 /**
  * Rows to email: approved, with a gift link, not sent yet. One email per link
@@ -311,6 +318,8 @@ export function planSends(rows: RequestRow[], limits: number | SendLimits): { se
     if (send.length >= l.dayLeft) { waiting++; queued.set(r.link, QUEUED_WORKSPACE); continue; }
     const repUsed = usedByRep.get(r.rep_email) ?? 0;
     if (repUsed >= l.repLeft(r.rep_email)) { waiting++; queued.set(r.link, QUEUED_REP); continue; }
+    // A rep's emails go a few per check, not all at once: a burst from one mailbox is what spam filters look for.
+    if (l.repCheckLeft && repUsed >= l.repCheckLeft(r.rep_email)) { waiting++; queued.set(r.link, QUEUED_PACED); continue; }
     if (send.length >= l.limit) { waiting++; continue; }
     usedByRep.set(r.rep_email, repUsed + 1);
     send.push({ link: r.link, email: r.email, first_name: r.first_name, last_name: r.last_name, gift_tier: r.gift_tier, company: r.company, rep_email: r.rep_email, template: r.email_template });
