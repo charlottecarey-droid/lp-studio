@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { AlertCircle, CheckCircle2, ExternalLink, Loader2, RefreshCw, Sheet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useAuth } from "@/context/AuthContext";
 import { useBrandConfig } from "@/context/BrandConfigContext";
@@ -46,6 +48,32 @@ function runLine(r: Run): string {
   return parts.join(" · ");
 }
 
+const SEND_OPTIONS: Array<{ id: SendVia; title: string; blurb: string }> = [
+  { id: "off", title: "Don't send", blurb: "Pages and links only. Approved rows wait until you choose a way to send." },
+  { id: "email", title: "Email from LP Studio", blurb: "From the rep's own Gmail when connected, otherwise under their name with replies going to them." },
+  { id: "marketo", title: "Push to Marketo", blurb: "Adds each person to a static list with their link. A Marketo campaign sends the email." },
+];
+const LOOK_KEY = "lp.giftRequests.look";
+const readLook = (): { layout: GiftLayoutChoice; envelope: boolean } => {
+  try {
+    const v = JSON.parse(localStorage.getItem(LOOK_KEY) ?? "null") as { layout?: unknown; envelope?: unknown } | null;
+    return { layout: v?.layout === "atelier" ? "atelier" : "classic", envelope: v?.envelope === true };
+  } catch { return { layout: "classic", envelope: false }; }
+};
+const sameSet = (a: string[], b: string[]): boolean => a.length === b.length && a.every((x) => b.includes(x));
+
+function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <section className="space-y-3">
+      <div>
+        <h3 className="text-sm font-semibold">{title}</h3>
+        {hint && <p className="text-sm text-muted-foreground mt-0.5">{hint}</p>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 type GiftSources = Partial<Record<GiftTierId, { pageId: number; title: string; blocks: GiftSourceBlocks }>>;
 
 /**
@@ -67,8 +95,11 @@ function GiftRequestsSetup() {
   const [open, setOpen] = useState(false);
   const [setup, setSetup] = useState<Setup | null>(null);
   const [sources, setSources] = useState<GiftSources | null>(null);
-  const [layout, setLayout] = useState<GiftLayoutChoice>("classic");
-  const [envelope, setEnvelope] = useState(false);
+  const [layout, setLayout] = useState<GiftLayoutChoice>(() => readLook().layout);
+  const [envelope, setEnvelope] = useState(() => readLook().envelope);
+  /** Gift names ticked for each tier; null until the saved setup and the gift pages have both loaded. */
+  const [picks, setPicks] = useState<Record<GiftTierId, string[]> | null>(null);
+  const [lookChanged, setLookChanged] = useState(false);
   const [url, setUrl] = useState("");
   const [limits, setLimits] = useState({ rep: "", day: "" });
   const [mk, setMk] = useState<MarketoTarget>(NO_MARKETO);
@@ -81,6 +112,18 @@ function GiftRequestsSetup() {
     fetch(API).then((r) => (r.ok ? r.json() : null)).then((s: Setup | null) => { if (s) take(s); }).catch(() => {});
     fetch("/api/lp/programmatic/gift-sources").then((r) => (r.ok ? r.json() : {})).then((d: GiftSources) => setSources(d && typeof d === "object" ? d : {})).catch(() => setSources({}));
   }, [open]);
+  useEffect(() => { try { localStorage.setItem(LOOK_KEY, JSON.stringify({ layout, envelope })); } catch { /* private mode */ } }, [layout, envelope]);
+  // Start from what's saved for each tier; a tier with nothing saved starts with all its gifts.
+  useEffect(() => {
+    if (!open) { setPicks(null); setLookChanged(false); return; }
+    if (picks || !setup || !sources) return;
+    const all = allGifts(sources);
+    setPicks(Object.fromEntries(TIERS.map((t) => {
+      const names = all.filter((g) => g.tier === t.id).map((g) => g.name);
+      const saved = (setup.presets[t.id]?.gifts ?? []).filter((n) => names.includes(n));
+      return [t.id, saved.length ? saved : names];
+    })) as Record<GiftTierId, string[]>);
+  }, [open, setup, sources, picks]);
 
   const call = async (what: string, path: string, method: "PUT" | "POST", body?: unknown): Promise<boolean> => {
     setBusy(what); setError(null);
@@ -100,14 +143,20 @@ function GiftRequestsSetup() {
 
   const gifts = allGifts(sources);
   const tiersWithGifts = TIERS.filter((t) => sources?.[t.id] && gifts.some((g) => g.tier === t.id));
-  /** Every tier at once: each tier's whole set of gifts, in the look chosen here, for both audiences. */
-  const saveAllTiers = async () => {
-    for (const t of tiersWithGifts) {
-      const picked = gifts.filter((g) => g.tier === t.id);
+  const pickedFor = (tier: GiftTierId) => gifts.filter((g) => g.tier === tier && (picks?.[tier] ?? []).includes(g.name));
+  const tierChanged = (tier: GiftTierId): boolean => !!picks && !sameSet(picks[tier], setup?.presets[tier]?.gifts ?? []);
+  const toSave = tiersWithGifts.filter((t) => lookChanged || tierChanged(t.id));
+  const emptyTier = tiersWithGifts.find((t) => pickedFor(t.id).length === 0);
+  const toggleGift = (tier: GiftTierId, name: string) => setPicks((p) => (p ? { ...p, [tier]: p[tier].includes(name) ? p[tier].filter((n) => n !== name) : [...p[tier], name] } : p));
+  /** Save each changed tier's ticked gifts, in the look chosen here, for both audiences. */
+  const saveGifts = async () => {
+    for (const t of toSave) {
+      const picked = pickedFor(t.id);
       const design = (audience: GiftAudience) => buildGiftProps(composeSource(sources ?? {}, picked, t.id, giftBrand), { tier: t.id, audience, layout, envelope, brand: giftBrand });
       const ok = await call("preset", `/presets/${t.id}`, "PUT", { templateId: sources![t.id]!.pageId, customer: design("customer"), prospect: design("prospect"), gifts: picked.map((g) => g.name) });
       if (!ok) return;
     }
+    setLookChanged(false);
   };
 
   const trigger = <DialogTrigger asChild><Button size="sm" variant="outline" className="gap-1.5"><Sheet className="h-3.5 w-3.5" />Sheet requests</Button></DialogTrigger>;
@@ -115,103 +164,160 @@ function GiftRequestsSetup() {
   const ready = TIERS.filter((t) => setup.presets[t.id]);
   const run = setup.lastRun;
 
+  const limitsChanged = limits.rep !== String(setup.repDayLimit) || limits.day !== String(setup.dayLimit);
+  const marketoChanged = !MARKETO_FIELDS.every(([k]) => mk[k].trim() === (setup.marketo?.[k] ?? ""));
+  const spin = (what: string) => busy === what && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />;
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       {trigger}
-      <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto text-sm space-y-3">
-        <DialogHeader>
-          <DialogTitle>Requests from a Google Sheet</DialogTitle>
-          <DialogDescription>Reps set "Create page?" to Yes on the shared sheet. Every 5 minutes LP Studio makes a published gift page for each of those rows and writes the link on the row. It never makes a second page for the same email. Emailing the link is a separate switch below.</DialogDescription>
+      <DialogContent className="max-w-3xl max-h-[88vh] overflow-y-auto p-0 gap-0">
+        <DialogHeader className="px-7 pt-7 pb-5">
+          <DialogTitle className="text-lg">Requests from a Google Sheet</DialogTitle>
+          <DialogDescription>Reps tick "Create page?" on the shared sheet. LP Studio makes each person's gift page and writes the link on their row.</DialogDescription>
         </DialogHeader>
-      <div className="space-y-1.5">
-        <div className="text-xs font-medium">1. Link the sheet</div>
-        <div className="flex gap-2">
-          <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Paste the Google Sheets link" className="h-8 text-xs" />
-          <Button size="sm" variant="outline" disabled={busy !== null || url.trim() === setup.sheetUrl} onClick={() => call("link", "", "PUT", { sheetUrl: url })}>{busy === "link" && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />}Save</Button>
-          {setup.sheetUrl && <Button size="sm" variant="ghost" asChild><a href={setup.sheetUrl} target="_blank" rel="noreferrer"><ExternalLink className="w-3.5 h-3.5" /></a></Button>}
-        </div>
-        {setup.shareWith
-          ? <p className="text-xs text-muted-foreground">Share the sheet with <span className="font-mono select-all">{setup.shareWith}</span> as an Editor. LP Studio reads the {setup.tabs.map((t) => `"${t}"`).join(" and ")} tab{setup.tabs.length === 1 ? "" : "s"} and only writes four columns it adds on the right: LP Studio status, Gift link, Page created and Email sent.</p>
-          : <p className="text-xs text-amber-700">Google Sheets isn't connected for this workspace yet (Settings → Integrations).</p>}
-      </div>
 
-      <div className="space-y-1.5">
-        <div className="text-xs font-medium">2. Save the gifts for each tier</div>
-        <ul className="text-xs space-y-0.5">
-          {TIERS.map((t) => {
-            const p = setup.presets[t.id];
-            return <li key={t.id} className="flex items-start gap-1.5">{p ? <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 shrink-0 text-green-600" /> : <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0 text-amber-600" />}<span><span className="font-medium">{t.label}:</span> {p ? `${p.gifts.join(", ") || "saved"} (saved ${when(p.savedAt)}${p.savedBy ? ` by ${p.savedBy}` : ""})` : "not saved yet, so rows asking for this tier wait"}</span></li>;
-          })}
-        </ul>
-        <div className="flex flex-wrap items-center gap-3 text-xs">
-          <label className="flex items-center gap-1.5">Look
-            <select className="h-7 rounded border bg-background px-1.5 text-xs" value={layout} onChange={(e) => setLayout(e.target.value as GiftLayoutChoice)}>
-              <option value="classic">Dark</option>
-              <option value="atelier">Atelier</option>
-            </select>
-          </label>
-          <label className="flex items-center gap-1.5"><input type="checkbox" checked={envelope} onChange={(e) => setEnvelope(e.target.checked)} />Open on an envelope</label>
-          <Button size="sm" variant="outline" disabled={busy !== null || tiersWithGifts.length === 0} onClick={() => void saveAllTiers()}>
-            {busy === "preset" && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />}Save gifts for {tiersWithGifts.length === TIERS.length ? "all three tiers" : tiersWithGifts.map((t) => t.label).join(" and ") || "each tier"}
-          </Button>
+        <div className="mx-7 rounded-lg border bg-muted/40 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <label className="flex items-center gap-3">
+              <Switch checked={setup.enabled} disabled={busy !== null || !setup.sheetUrl} onCheckedChange={(v) => void call("toggle", "", "PUT", { enabled: v })} />
+              <span>
+                <span className="block text-sm font-medium">{setup.enabled ? "On: checking the sheet every 5 minutes" : "Off: the sheet isn't being checked"}</span>
+                <span className="block text-sm text-muted-foreground">{run ? `Last check ${when(run.at)}: ${runLine(run)}` : "No check has run yet."}</span>
+              </span>
+            </label>
+            <Button variant="outline" className="gap-2" disabled={busy !== null || !setup.sheetUrl || ready.length === 0} onClick={() => call("run", "/run", "POST")}>
+              {busy === "run" ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}Check now
+            </Button>
+          </div>
+          {run?.problems.map((p, i) => <p key={i} className="text-sm text-red-700 flex items-start gap-2"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />{p}</p>)}
+          {error && <p className="text-sm text-red-700 flex items-start gap-2"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />{error}</p>}
         </div>
-        <p className="text-xs text-muted-foreground">Saves each tier's full set of gifts as they are on its gift page now, in the look chosen here. Save again after changing a tier's gifts or to change the look.</p>
-        <label className="flex items-center gap-2 text-xs">
-          Rows with no gift tier get
-          <select className="h-7 rounded border bg-background px-1.5 text-xs" value={setup.defaultTier} disabled={busy !== null} onChange={(e) => call("tier", "", "PUT", { defaultTier: e.target.value })}>
-            {TIERS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-          </select>
-        </label>
-      </div>
 
-      <div className="space-y-1.5">
-        <div className="text-xs font-medium">3. Switch it on</div>
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-xs">
-            <input type="checkbox" checked={setup.enabled} disabled={busy !== null || !setup.sheetUrl} onChange={(e) => call("toggle", "", "PUT", { enabled: e.target.checked })} />
-            Check the sheet every 5 minutes
-          </label>
-          <Button size="sm" variant="outline" className="gap-1.5" disabled={busy !== null || !setup.sheetUrl || ready.length === 0} onClick={() => call("run", "/run", "POST")}>
-            {busy === "run" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}Check now
-          </Button>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span>Daily limits:</span>
-          <label className="flex items-center gap-1.5"><Input type="number" min={1} max={5000} value={limits.rep} onChange={(e) => setLimits({ ...limits, rep: e.target.value })} className="h-7 w-20 text-xs" />per rep</label>
-          <label className="flex items-center gap-1.5"><Input type="number" min={1} max={5000} value={limits.day} onChange={(e) => setLimits({ ...limits, day: e.target.value })} className="h-7 w-20 text-xs" />for the workspace</label>
-          <Button size="sm" variant="outline" disabled={busy !== null || (limits.rep === String(setup.repDayLimit) && limits.day === String(setup.dayLimit))} onClick={() => call("limits", "", "PUT", { repDayLimit: Number(limits.rep), dayLimit: Number(limits.day) })}>{busy === "limits" && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />}Save</Button>
-        </div>
-        <p className="text-xs text-muted-foreground">Counted over the last 24 hours, for pages and (separately) for emails. Rows over a daily limit say "Queued" on the sheet and are done automatically when there's room. Each check does up to {setup.perRun}.</p>
-        <div className="space-y-1.5 text-xs">
-          <label className="flex flex-wrap items-center gap-2">
-            <span>When "Approved to send?" is Yes:</span>
-            <select className="h-7 rounded border bg-background px-1.5 text-xs" value={setup.sendVia} disabled={busy !== null || !setup.sheetUrl}
-              onChange={(e) => { const v = e.target.value as SendVia; if (v === "off" || window.confirm(SEND_CONFIRM[v])) void call("send", "", "PUT", { sendVia: v }); }}>
-              <option value="off">Don't send (pages and links only)</option>
-              <option value="email">Email from LP Studio</option>
-              <option value="marketo">Push to Marketo</option>
-            </select>
-          </label>
-          {setup.sendVia === "off" && <p className="text-muted-foreground">Approved rows wait. Choose a way to send and they go out on the next check.</p>}
-          {setup.sendVia === "email" && <p className="text-muted-foreground">The gift link is emailed from the rep's own Gmail when they've connected it with sending on (Settings → Gmail); otherwise from this workspace's sending address under the rep's name, with replies going to the rep. The wording comes from the sheet's "Email templates" tab. The daily limits above apply to emails too.</p>}
-          {setup.sendVia === "marketo" && <p className="text-muted-foreground">Each approved person is created or updated in Marketo with their gift link, then added to the static list. LP Studio sends no email: a Marketo campaign triggered by the list does. The sheet's email template and personal note aren't passed on.</p>}
-          {setup.sendVia === "marketo" && !setup.marketoConnected && <p className="text-red-700 flex items-start gap-1.5"><AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />Marketo isn't connected for this workspace.</p>}
-          {setup.sendVia === "marketo" && (!setup.marketo.listId || !setup.marketo.linkField) && <p className="text-amber-700 flex items-start gap-1.5"><AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />Nothing is pushed until the list ID and the gift link field are filled in below.</p>}
-          <details open={setup.sendVia === "marketo"}>
-            <summary className="cursor-pointer text-muted-foreground">Marketo list and fields</summary>
-            <div className="mt-1.5 space-y-1.5">
-              {MARKETO_FIELDS.map(([k, label, hint]) => (
-                <label key={k} className="flex items-center gap-2"><span className="w-56 shrink-0">{label}</span><Input value={mk[k]} placeholder={hint} onChange={(e) => setMk({ ...mk, [k]: e.target.value })} className="h-7 text-xs" /></label>
-              ))}
-              <p className="text-muted-foreground">Fields are the REST API names from Marketo's field management, not the labels.</p>
-              <Button size="sm" variant="outline" disabled={busy !== null || MARKETO_FIELDS.every(([k]) => mk[k].trim() === (setup.marketo?.[k] ?? ""))} onClick={() => call("marketo", "", "PUT", { marketo: mk })}>{busy === "marketo" && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />}Save</Button>
+        <Tabs defaultValue={setup.sheetUrl ? "gifts" : "sheet"} className="px-7 pt-5 pb-7">
+          <TabsList className="grid w-full grid-cols-3">
+            <TabsTrigger value="sheet">Sheet</TabsTrigger>
+            <TabsTrigger value="gifts">Gifts</TabsTrigger>
+            <TabsTrigger value="sending">Sending</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="sheet" className="pt-6 space-y-8">
+            <Section title="The reps' sheet" hint="Paste the link to the Google Sheet reps fill in.">
+              <div className="flex gap-2">
+                <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://docs.google.com/spreadsheets/d/…" />
+                <Button variant="outline" disabled={busy !== null || url.trim() === setup.sheetUrl} onClick={() => call("link", "", "PUT", { sheetUrl: url })}>{spin("link")}Save</Button>
+                {setup.sheetUrl && <Button variant="ghost" asChild><a href={setup.sheetUrl} target="_blank" rel="noreferrer" aria-label="Open the sheet"><ExternalLink className="w-4 h-4" /></a></Button>}
+              </div>
+              {setup.shareWith
+                ? <div className="rounded-md border p-3 text-sm space-y-1"><p>Share the sheet as an <span className="font-medium">Editor</span> with:</p><p className="font-mono text-xs select-all break-all">{setup.shareWith}</p></div>
+                : <p className="text-sm text-amber-700 flex items-start gap-2"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />Google Sheets isn't connected for this workspace yet (Settings → Integrations).</p>}
+              <p className="text-sm text-muted-foreground">LP Studio reads the {setup.tabs.map((t) => `"${t}"`).join(" and ")} tab{setup.tabs.length === 1 ? "" : "s"}. It only writes in its own four columns: LP Studio status, Gift link, Page created and Email sent.</p>
+            </Section>
+
+            <Section title="Daily limits" hint='Counted over the last 24 hours, for pages and separately for emails. Rows over a limit say "Queued" on the sheet and are done when there is room.'>
+              <div className="flex flex-wrap items-end gap-4">
+                <label className="space-y-1.5 text-sm"><span className="block">Per rep</span><Input type="number" min={1} max={5000} value={limits.rep} onChange={(e) => setLimits({ ...limits, rep: e.target.value })} className="w-28" /></label>
+                <label className="space-y-1.5 text-sm"><span className="block">Whole workspace</span><Input type="number" min={1} max={5000} value={limits.day} onChange={(e) => setLimits({ ...limits, day: e.target.value })} className="w-28" /></label>
+                <Button variant="outline" disabled={busy !== null || !limitsChanged} onClick={() => call("limits", "", "PUT", { repDayLimit: Number(limits.rep), dayLimit: Number(limits.day) })}>{spin("limits")}Save limits</Button>
+              </div>
+            </Section>
+          </TabsContent>
+
+          <TabsContent value="gifts" className="pt-6 space-y-8">
+            <Section title="Gifts on each tier's pages" hint="Tick the gifts a recipient can choose from. Pages already made keep the gifts they were made with.">
+              {sources === null || !picks
+                ? <p className="text-sm text-muted-foreground flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" />Loading the gifts…</p>
+                : <div className="grid gap-4 sm:grid-cols-3">
+                    {TIERS.map((t) => {
+                      const saved = setup.presets[t.id];
+                      const tierGifts = gifts.filter((g) => g.tier === t.id);
+                      return (
+                        <div key={t.id} className="rounded-lg border p-4 space-y-3">
+                          <div>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-medium">{t.label}</span>
+                              {!saved ? <span className="text-xs text-amber-700">Not saved</span> : tierChanged(t.id) ? <span className="text-xs text-amber-700">Unsaved changes</span> : <CheckCircle2 className="w-4 h-4 text-green-600" aria-label="Saved" />}
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-0.5">{saved ? `Saved ${when(saved.savedAt)}` : "Rows asking for this tier wait until it is saved."}</p>
+                          </div>
+                          {tierGifts.length === 0
+                            ? <p className="text-sm text-muted-foreground">This tier's gift page has no gifts on it.</p>
+                            : <ul className="space-y-2.5">
+                                {tierGifts.map((g) => (
+                                  <li key={g.key}>
+                                    <label className="flex items-center gap-2.5 text-sm cursor-pointer">
+                                      <input type="checkbox" className="h-4 w-4 shrink-0" checked={picks[t.id].includes(g.name)} onChange={() => toggleGift(t.id, g.name)} />
+                                      {g.imageUrl && <img src={g.imageUrl} alt="" className="h-9 w-9 shrink-0 rounded object-cover bg-muted" />}
+                                      <span className="leading-snug">{g.name}</span>
+                                    </label>
+                                  </li>
+                                ))}
+                              </ul>}
+                        </div>
+                      );
+                    })}
+                  </div>}
+              <p className="text-sm text-muted-foreground">To add a gift that isn't listed, or change a gift's name or photo, edit that tier's gift page in the builder, then come back and save here.</p>
+            </Section>
+
+            <Section title="How the pages look">
+              <div className="flex flex-wrap items-center gap-x-8 gap-y-3 text-sm">
+                <label className="flex items-center gap-2.5">Look
+                  <select className="h-9 rounded-md border bg-background px-2.5 text-sm" value={layout} onChange={(e) => { setLayout(e.target.value as GiftLayoutChoice); setLookChanged(true); }}>
+                    <option value="classic">Dark</option>
+                    <option value="atelier">Atelier</option>
+                  </select>
+                </label>
+                <label className="flex items-center gap-2.5 cursor-pointer"><input type="checkbox" className="h-4 w-4" checked={envelope} onChange={(e) => { setEnvelope(e.target.checked); setLookChanged(true); }} />Open on an envelope</label>
+                <label className="flex items-center gap-2.5">Rows with no gift tier get
+                  <select className="h-9 rounded-md border bg-background px-2.5 text-sm" value={setup.defaultTier} disabled={busy !== null} onChange={(e) => call("tier", "", "PUT", { defaultTier: e.target.value })}>
+                    {TIERS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                  </select>
+                </label>
+              </div>
+            </Section>
+
+            <div className="flex flex-wrap items-center gap-3 border-t pt-5">
+              <Button disabled={busy !== null || !picks || toSave.length === 0 || !!emptyTier} onClick={() => void saveGifts()}>{spin("preset")}Save gifts</Button>
+              <span className="text-sm text-muted-foreground">
+                {emptyTier ? `Tick at least one ${emptyTier.label} gift.` : toSave.length === 0 ? "Everything is saved." : `Will save ${toSave.map((t) => t.label).join(", ")}${lookChanged ? " with the new look" : ""}.`}
+              </span>
             </div>
-          </details>
-        </div>
-        {run && <p className="text-xs">Last check {when(run.at)}: {runLine(run)}</p>}
-        {run?.problems.map((p, i) => <p key={i} className="text-xs text-red-700 flex items-start gap-1.5"><AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />{p}</p>)}
-        {error && <p className="text-xs text-red-700">{error}</p>}
-      </div>
+          </TabsContent>
+
+          <TabsContent value="sending" className="pt-6 space-y-8">
+            <Section title={'When a row says "Approved to send?" = Yes'} hint="Changing this applies from the next check, including to rows approved earlier.">
+              <div className="grid gap-3 sm:grid-cols-3">
+                {SEND_OPTIONS.map((o) => {
+                  const on = setup.sendVia === o.id;
+                  return (
+                    <button key={o.id} type="button" aria-pressed={on} disabled={busy !== null || !setup.sheetUrl}
+                      onClick={() => { if (!on && (o.id === "off" || window.confirm(SEND_CONFIRM[o.id]))) void call("send", "", "PUT", { sendVia: o.id }); }}
+                      className={`rounded-lg border p-4 text-left transition-colors disabled:opacity-60 ${on ? "border-primary ring-1 ring-primary bg-primary/5" : "hover:bg-muted/50"}`}>
+                      <span className="flex items-center justify-between gap-2 font-medium text-sm">{o.title}{on && <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />}</span>
+                      <span className="block text-sm text-muted-foreground mt-1.5">{o.blurb}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {setup.sendVia === "email" && <p className="text-sm text-muted-foreground">The wording comes from the sheet's "Email templates" tab. Reps connect Gmail under Settings → Gmail. The daily limits apply to emails too.</p>}
+              {setup.sendVia === "marketo" && <p className="text-sm text-muted-foreground">LP Studio sends no email in this mode. The sheet's email template and personal note aren't passed to Marketo.</p>}
+            </Section>
+
+            {setup.sendVia === "marketo" && (
+              <Section title="Marketo list and fields" hint="Field names are the REST API names from Marketo's field management, not the labels.">
+                {!setup.marketoConnected && <p className="text-sm text-red-700 flex items-start gap-2"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />Marketo isn't connected for this workspace.</p>}
+                {(!setup.marketo.listId || !setup.marketo.linkField) && <p className="text-sm text-amber-700 flex items-start gap-2"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />Nothing is pushed until the list ID and the gift link field are saved.</p>}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {MARKETO_FIELDS.map(([k, label, hint]) => (
+                    <label key={k} className="space-y-1.5 text-sm"><span className="block">{label}</span><Input value={mk[k]} placeholder={hint} onChange={(e) => setMk({ ...mk, [k]: e.target.value })} /></label>
+                  ))}
+                </div>
+                <Button variant="outline" disabled={busy !== null || !marketoChanged} onClick={() => call("marketo", "", "PUT", { marketo: mk })}>{spin("marketo")}Save Marketo settings</Button>
+              </Section>
+            )}
+          </TabsContent>
+        </Tabs>
       </DialogContent>
     </Dialog>
   );
