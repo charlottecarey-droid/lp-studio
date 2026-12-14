@@ -28,7 +28,16 @@ import { critiqueAndRewriteBlocks, type CritiqueAnnotation } from "../../lib/ai-
 import { normalizeHeadingsToSentenceCase, collectAuthoredStrings } from "../../lib/ai-prompts/sentence-case-normalizer";
 import { resolveDeadGeneratedLinks } from "../../lib/ai-prompts/dead-links";
 import { normalizeCopyrightYears } from "../../lib/ai-prompts/copyright-year";
-import { ensureLeadCaptureForm } from "../../lib/ai-prompts/lead-form-fallback";
+import { ensureLeadCaptureForm, LEAD_FORM_BLOCK_ID } from "../../lib/ai-prompts/lead-form-fallback";
+import {
+  buildExactStructureDirective,
+  detectExactStructureRequest,
+  dropCtaAboveLeadForm,
+  dropUnrequestedChrome,
+  pruneEmptyFooterColumns,
+  requestedChromeKinds,
+  type ChromeKind,
+} from "../../lib/ai-prompts/exact-structure";
 import { collectKnownQuotes, restoreVerbatimQuotes, type KnownQuote } from "../../lib/ai-prompts/verbatim-quotes";
 import { applySafePhraseSwaps } from "../../lib/ai-prompts/banned-phrase-validator";
 import { resolveGenerationModel, samplingParams } from "../../lib/generation-model";
@@ -9651,6 +9660,9 @@ export const generatePageHandler = async (req: Request, res: Response): Promise<
       } catch (linkErr) {
         logger.warn({ err: linkErr, tenantId }, "[generate-page] dead-link resolution skipped");
       }
+      // Footer columns the dead-link pass emptied would render as a heading
+      // with nothing under it.
+      pruneEmptyFooterColumns(mergedBlocks as unknown[]);
       // Footer copyright year: the model writes whatever year it believes it
       // is ("© 2023 Testa", Oct 2026). Deterministic, before the normalizer.
       try {
@@ -10413,6 +10425,17 @@ export const generatePageHandler = async (req: Request, res: Response): Promise<
         detail: "The section-planning pass failed — the page was generated in a single pass instead.",
       });
     }
+  }
+
+  // Exact-structure requests ("these blocks and that's it"): tell the model to
+  // emit only the named blocks. Placed last so it outranks the recipe, the
+  // block-count rule and the nav/CTA rules. An authored outline already fixes
+  // the structure, so it takes precedence. The matching post-parse guards
+  // (no injected hero / nav / CTA / form) live further down.
+  const exactStructure = !outlineActive && detectExactStructureRequest(prompt);
+  const exactRequestedChrome = requestedChromeKinds(prompt);
+  if (exactStructure) {
+    userPromptParts.push(buildExactStructureDirective(exactRequestedChrome));
   }
 
   const userPrompt = userPromptParts.join("\n\n");
@@ -11203,6 +11226,37 @@ export const generatePageHandler = async (req: Request, res: Response): Promise<
     // the chrome already baked into the block. See isSingleFullPageBlock.
     const isSingleFullPage = isSingleFullPageBlock(blocks);
 
+    // Exact-structure request: the user listed their blocks and said to add
+    // nothing else. Drop any hero / nav / CTA / form / footer the model added
+    // anyway and that the request never named, and (below) skip the guards
+    // that would inject them.
+    if (exactStructure && !isSingleFullPage) {
+      const CHROME_BY_ROLE: Partial<Record<BlockRoleTag, ChromeKind>> = {
+        hero: "hero", header: "nav", cta: "cta", form: "form", footer: "footer",
+      };
+      const pruned = dropUnrequestedChrome(blocks, exactRequestedChrome, (b) => {
+        const type = typeof b.type === "string" ? b.type : "";
+        if (!type) return null;
+        if (NAV_TYPES.has(type)) return ["nav"];
+        const roles = resolveBlockTags(type, dbTagsByType.get(type)).filter((r) => r !== "layout");
+        const kinds: ChromeKind[] = [];
+        for (const r of roles) {
+          const kind = CHROME_BY_ROLE[r];
+          if (!kind) return null;
+          kinds.push(kind);
+        }
+        return kinds;
+      });
+      if (pruned.dropped.length > 0) {
+        logger.info(
+          { event: "ai_exact_structure_pruned", tenantId, promptPath, dropped: pruned.dropped },
+          "[generate-page] exact-structure request — dropped blocks the request did not name",
+        );
+        blocks.length = 0;
+        blocks.push(...pruned.blocks);
+      }
+    }
+
     // 1. Nav header — prepend if missing.
     // Defensive strip: the prompt forbids prepending a standalone nav before a
     // self-nav hero, but if the model ignores that and emits e.g.
@@ -11211,7 +11265,7 @@ export const generatePageHandler = async (req: Request, res: Response): Promise<
     // stripRedundantLeadingNav.
     stripRedundantLeadingNav(blocks);
     const hasNav = blocks.some(b => NAV_TYPES.has(b.type as string) || SELF_NAV_TYPES.has(b.type as string));
-    if (!hasNav && !isSingleFullPage) {
+    if (!hasNav && !isSingleFullPage && !exactStructure) {
       if (useDsoPractices) {
         // DSO practices get the co-branded sticky practice nav
         blocks.unshift({
@@ -11272,7 +11326,7 @@ export const generatePageHandler = async (req: Request, res: Response): Promise<
     const hasFinalCta =
       blocks.some(b => FINAL_CTA_TYPES.has(b.type as string)) ||
       (lastContentBlock != null && CTA_ROLE_BLOCK_TYPES.has(lastContentBlock.type as string));
-    if (!hasFinalCta && !isSingleFullPage) {
+    if (!hasFinalCta && !isSingleFullPage && !exactStructure) {
       const footerIdx = blocks.findIndex(b => b.type === "footer");
       const insertAt = footerIdx !== -1 ? footerIdx : blocks.length;
       const brandNameForCta = (brand.brandName ?? "").trim();
@@ -11336,7 +11390,7 @@ export const generatePageHandler = async (req: Request, res: Response): Promise<
     for (const b of blocks) deBrandFooterColors(b as { type?: string; props?: Record<string, unknown> });
 
     const hasFooter = blocks.some(b => b.type === "footer");
-    if (!hasFooter && !isSingleFullPage) {
+    if (!hasFooter && !isSingleFullPage && (!exactStructure || exactRequestedChrome.has("footer"))) {
       const year = new Date().getFullYear();
       const brandNameRaw = (brand.brandName ?? "").trim();
       // Subject-company name leak guard (task #863): the hardcoded
@@ -11484,7 +11538,7 @@ export const generatePageHandler = async (req: Request, res: Response): Promise<
     // (Chrome — nav/footer/final-CTA — is still added by the idempotent guards
     // below, since the outline resolver does not emit chrome and a public LP
     // page must always carry it.)
-    if (!isSingleFullPage && !outlineActive) {
+    if (!isSingleFullPage && !outlineActive && !exactStructure) {
       enforceRequiredRoles(blocks, {
         dbTagsByType,
         brandName: brand.brandName,
@@ -11497,6 +11551,10 @@ export const generatePageHandler = async (req: Request, res: Response): Promise<
           detail: `The model omitted a ${role} section, so a generic ${blockType} was added — its copy is a template, not personalized.`,
         }),
       });
+      // The default hero renders its own navbar. When it was just injected
+      // behind a standalone nav the page would ship two stacked navbars — the
+      // earlier strip ran before the hero existed, so run it again.
+      stripRedundantLeadingNav(blocks);
     }
 
     // No stacked CTAs (June 2026): collapse ADJACENT CTA-role blocks (keep
@@ -11724,11 +11782,29 @@ export const generatePageHandler = async (req: Request, res: Response): Promise<
     // before the normalizer so that stays the last copy mutation.
     // Lead-form fallback (Oct 2026) — see the template path above.
     try {
-      const lead = ensureLeadCaptureForm(parsed.blocks as Parameters<typeof ensureLeadCaptureForm>[0], {
-        brand,
-        isSingleFullPage,
-      });
+      // An exact-structure request that never named a form gets none: its
+      // buttons are cleared by the dead-link pass instead ("empty beats dead").
+      const skipLeadForm = exactStructure && !exactRequestedChrome.has("form");
+      const lead = skipLeadForm
+        ? { injected: false as const }
+        : ensureLeadCaptureForm(parsed.blocks as Parameters<typeof ensureLeadCaptureForm>[0], {
+            brand,
+            isSingleFullPage,
+          });
       if (lead.injected) {
+        // The form is the page's closer. A plain call-to-action section
+        // directly above it would be a second one, so drop it.
+        const droppedCta = dropCtaAboveLeadForm(
+          parsed.blocks as Parameters<typeof dropCtaAboveLeadForm>[0],
+          LEAD_FORM_BLOCK_ID,
+          (b) => CTA_ROLE_BLOCK_TYPES.has(String(b?.type ?? "")) && !isFormBearingBlock(b),
+        );
+        if (droppedCta) {
+          logger.info(
+            { event: "ai_cta_above_lead_form_dropped", tenantId, droppedType: droppedCta },
+            "[generate-page] dropped the call-to-action section above the injected lead form",
+          );
+        }
         logger.info({ event: "ai_lead_form_injected", tenantId, path: "freeform" }, "[generate-page] no CTA destination — lead-capture form added");
         degradations.push({
           code: "lead_form_injected",
@@ -11753,6 +11829,9 @@ export const generatePageHandler = async (req: Request, res: Response): Promise<
     } catch (linkErr) {
       logger.warn({ err: linkErr, tenantId }, "[generate-page] dead-link resolution skipped");
     }
+    // Footer columns the dead-link pass emptied would render as a heading with
+    // nothing under it.
+    pruneEmptyFooterColumns(parsed.blocks as unknown[]);
     // Footer copyright year (see the template path above).
     try {
       const yearFixes = normalizeCopyrightYears(parsed.blocks as unknown[]);
