@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The DSO Briefing Room — Coming soon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #141414; --soft: #3b3a36; --muted: #6b6962; --rule: #d8d4c8; --red: #b3261e;
+    --serif: "Newsreader", "Iowan Old Style", "Times New Roman", Georgia, serif;
+    --sans: "Libre Franklin", "Helvetica Neue", Arial, sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: var(--ink); font-family: var(--serif); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  main { max-width: 640px; margin: 0 auto; padding: 150px 24px 170px; text-align: center; }
+  .wordmark { font-weight: 600; line-height: .9; font-size: clamp(26px, 7.2vw, 56px); letter-spacing: -.035em; white-space: nowrap; font-variation-settings: "opsz" 72; }
+  .wordmark i { font-weight: 500; color: var(--red); letter-spacing: -.035em; }
+  .tagline { margin-top: 12px; font-family: var(--sans); font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); }
+  .rule { margin: 44px auto 0; border-top: 1px solid var(--ink); border-bottom: 3px double var(--ink); height: 7px; }
+  h1 { margin: 40px 0 12px; font-size: clamp(30px, 5.5vw, 40px); font-weight: 400; font-style: italic; letter-spacing: -.015em; line-height: 1.1; }
+  p { margin: 0 auto; max-width: 30em; font-size: 19px; line-height: 1.5; color: var(--soft); }
+  form { margin: 32px auto 0; max-width: 440px; display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  input { width: 100%; font-family: var(--sans); font-size: 14px; padding: 12px; border: 1px solid #c9c5b8; border-radius: 2px; background: #fff; color: var(--ink); }
+  input:focus { outline: 2px solid var(--red); outline-offset: 1px; }
+  button { font-family: var(--sans); font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: 12px 20px; border: 1px solid var(--ink); border-radius: 2px; background: var(--ink); color: #fff; cursor: pointer; transition: background .15s, border-color .15s; }
+  button:hover { background: var(--red); border-color: var(--red); }
+  .note { margin-top: 10px; min-height: 18px; font-family: var(--sans); font-size: 12px; color: var(--muted); }
+  footer { margin-top: 64px; font-family: var(--sans); font-size: 11.5px; color: var(--muted); }
+  @media (max-width: 520px) { main { padding: 96px 20px 110px; } form { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="wordmark" role="img" aria-label="The DSO Briefing Room">The DSO <i>Briefing Room</i></div>
+  <div class="tagline">Dental economics at scale</div>
+  <div class="rule"></div>
+  <h1>Coming soon.</h1>
+  <p>Reporting and analysis for the people who run dental groups. Leave your email and we’ll let you know when we launch.</p>
+  <form id="notify" novalidate>
+    <input type="email" name="email" placeholder="Work email" aria-label="Work email" autocomplete="email" required>
+    <button type="submit">Notify me</button>
+  </form>
+  <div class="note" id="note" aria-live="polite"></div>
+  <footer>© <span id="year">2026</span> The DSO Briefing Room</footer>
+</main>
+<script>
+(function () {
+  document.getElementById("year").textContent = new Date().getFullYear();
+  var form = document.getElementById("notify"), note = document.getElementById("note");
+  var EMAIL = /^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i;
+  // Hand a lead to LP Studio. Current versions store it and answer; older
+  // ones ignore the message, so no answer means "open the lead-form pop-up".
+  var leadWaiting = {}, leadSeq = 0;
+  window.addEventListener("message", function (e) {
+    if (e.source !== window.parent) return;
+    var r = e.data && e.data.__lpLeadResult;
+    if (!r || !leadWaiting[r.requestId]) return;
+    leadWaiting[r.requestId](r.ok === true);
+  });
+  function sendLead(email, cb) {
+    var id = "s" + (++leadSeq) + "-" + Date.now(), done = false;
+    leadWaiting[id] = function (ok) { if (done) return; done = true; delete leadWaiting[id]; cb(ok); };
+    window.parent.postMessage({ __lpSubmitLead: { email: email, requestId: id } }, "*");
+    setTimeout(function () { if (leadWaiting[id]) leadWaiting[id](false); }, 4000);
+  }
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var email = (form.elements.email.value || "").trim();
+    if (!EMAIL.test(email)) { note.textContent = "Enter a valid work email."; form.elements.email.focus(); return; }
+    if (!(window.parent && window.parent !== window)) { note.textContent = "Thanks. We’ll be in touch."; return; }
+    var btn = form.querySelector("button");
+    if (btn) btn.disabled = true;
+    note.textContent = "Sending…";
+    sendLead(email, function (ok) {
+      if (btn) btn.disabled = false;
+      if (ok) { form.reset(); note.textContent = "Thanks. We’ll let you know when we launch."; }
+      else { note.textContent = ""; window.parent.postMessage({ __lpOpenCta: { mode: "form", email: email } }, "*"); }
+    });
+  });
+})();
+</script>
+</body>
+</html>
