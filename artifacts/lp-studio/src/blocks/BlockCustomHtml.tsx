@@ -4,12 +4,19 @@ import type { BrandConfig } from "@/lib/brand-config";
 import { EmailCaptureModal } from "@/components/EmailCaptureModal";
 import { usePageContext } from "@/lib/page-context";
 import { resolveCtaConfig } from "@/lib/cta/ctaConfig";
-import { parseLpCtaMessage, resolveLpCtaAction } from "@/lib/custom-html-cta";
+import { parseLpCtaMessage, parseLpLeadMessage, resolveLpCtaAction, type LpLeadRequest } from "@/lib/custom-html-cta";
 
 interface Props {
   props: CustomHtmlBlockProps;
   brand: BrandConfig;
 }
+
+/**
+ * Most leads one mounted block will store for its frame. A signup form needs
+ * one or two; the cap keeps a looping or hostile embed from flooding the list
+ * (the API rate-limits as well).
+ */
+const MAX_FRAME_LEADS = 5;
 
 /**
  * Injected into the sandboxed iframe so it can report its own content height
@@ -136,14 +143,47 @@ export function BlockCustomHtml({ props, brand }: Props) {
     [ctx.tenantDefaultCta, ctx.pageCta],
   );
   // Read inside the message handler without re-subscribing on every render.
-  const latest = useRef({ cta, brandCp: brand?.chilipiperUrl });
-  latest.current = { cta, brandCp: brand?.chilipiperUrl };
+  const latest = useRef({ cta, brandCp: brand?.chilipiperUrl, pageId: ctx.pageId, variantId: ctx.variantId, sessionId: ctx.sessionId });
+  latest.current = { cta, brandCp: brand?.chilipiperUrl, pageId: ctx.pageId, variantId: ctx.variantId, sessionId: ctx.sessionId };
+  // Leads the frame has handed over since mount (see MAX_FRAME_LEADS).
+  const leadsSent = useRef(0);
 
   // The frame is origin-isolated (no `allow-same-origin`), so we can't read its
   // contentDocument to size it. Listen for the height it posts back instead.
   useEffect(() => {
     const iframe = iframeRef.current;
     if (!iframe) return;
+    // Store a lead for THIS page on the frame's behalf, then tell the frame how
+    // it went. The frame only supplies contact details: page, variant, session
+    // and source are ours, so author markup can't file leads against another
+    // page or spoof where they came from.
+    const submitFrameLead = async (req: LpLeadRequest, frame: HTMLIFrameElement) => {
+      const reply = (ok: boolean, reason?: string) =>
+        frame.contentWindow?.postMessage(
+          { __lpLeadResult: { ok, ...(req.requestId ? { requestId: req.requestId } : {}), ...(reason ? { reason } : {}) } },
+          "*",
+        );
+      const { pageId, variantId, sessionId } = latest.current;
+      // Editor canvas and previews have no page to attribute the lead to.
+      if (!pageId) return reply(false, "preview");
+      if (leadsSent.current >= MAX_FRAME_LEADS) return reply(false, "limit");
+      leadsSent.current += 1;
+      try {
+        const resp = await fetch("/api/lp/leads", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            pageId,
+            variantId,
+            ...(sessionId ? { sessionId } : {}),
+            fields: { ...req.fields, email: req.email, source: "custom-html" },
+          }),
+        });
+        reply(resp.ok, resp.ok ? undefined : "rejected");
+      } catch {
+        reply(false, "network");
+      }
+    };
     const onMessage = (e: MessageEvent) => {
       if (e.source !== iframe.contentWindow) return;
       // The frame asking to open LP Studio's own CTA modal (Chili Piper, form…).
@@ -154,6 +194,12 @@ export function BlockCustomHtml({ props, brand }: Props) {
         else if (action.kind === "form") setModal({ mode: "form", email: action.email });
         else if (action.kind === "navigate") window.location.assign(action.url);
         else console.warn("[custom-html] __lpOpenCta ignored:", action.reason);
+        return;
+      }
+      // The frame handing over a lead it collected in its own UI.
+      const leadReq = parseLpLeadMessage(e.data);
+      if (leadReq) {
+        void submitFrameLead(leadReq, iframe);
         return;
       }
       const data = e.data as { __lpCustomHtmlHeight?: unknown } | null;
