@@ -297,6 +297,20 @@
   .a-body h2 { font-size: 26px; font-weight: 600; letter-spacing: -.012em; line-height: 1.16; margin: 1.7em 0 .5em; }
   .a-body b { font-weight: 600; }
   .a-body blockquote { margin: 1.7em 0; padding-top: 18px; border-top: 3px solid var(--red); font-size: 28px; line-height: 1.22; font-style: italic; letter-spacing: -.01em; }
+  .a-body a { text-decoration: underline; text-decoration-color: var(--red); text-underline-offset: 3px; }
+  .a-body a:hover { color: var(--red); }
+  .exhibit { margin: 1.9em 0; padding: 16px 0 0; border-top: 3px solid var(--ink); }
+  .exhibit figcaption { font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; margin-bottom: 10px; }
+  .exhibit table { width: 100%; border-collapse: collapse; font-family: var(--sans); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .exhibit th { text-align: left; font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 6px 0; border-bottom: 1px solid var(--ink); }
+  .exhibit td { padding: 9px 0; border-bottom: 1px solid var(--hair); }
+  .exhibit th:last-child, .exhibit td:last-child { text-align: right; }
+  .exhibit td:last-child { font-weight: 600; }
+  .a-body .exhibit .src { margin: 10px 0 0; font-family: var(--sans); font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  .sources { margin-top: 2em; padding-top: 16px; border-top: 1px solid var(--ink); font-family: var(--sans); }
+  .sources h3 { font-size: 12px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; margin-bottom: 8px; }
+  .sources ol { margin: 0; padding-left: 1.4em; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+  .sources li { margin: .5em 0; overflow-wrap: anywhere; }
   .take { margin-top: 2.2em; background: var(--tint); border-top: 3px solid var(--ink); padding: 20px 24px 16px; }
   .take h3 { font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; margin-bottom: 8px; }
   .take ul { margin: 0; padding-left: 1.1em; font-size: 17.5px; line-height: 1.5; }
@@ -718,28 +732,61 @@
 
 <!-- ══ STORIES (shown by the reader) ══ -->
 <div id="stories" hidden>
-<article data-slug="margin-era" data-kicker="The Big Idea" data-desk="DSO Now Analysis">
+<article data-slug="margin-era" data-kicker="The Big Idea" data-desk="DSO Now Analysis" data-note="Every figure in this article comes from a published source listed at the end. Vendor and company data are identified as such where they appear.">
 <h1>The margin era: why same-store growth is the new DSO scorecard</h1>
 <p class="dek">As dealmaking cools from its peak, the groups pulling ahead are the ones compounding performance inside the practices they already own. A field guide to the operating levers that matter now.</p>
-<p>For most of the last decade, the simplest way to describe a dental support organization’s strategy was a single number: locations. Growth meant acquisition, acquisition meant scale, and scale was assumed to bring its own rewards. Boards asked how many practices had closed this quarter. Lenders asked how many were in the pipeline.</p>
-<p>That shorthand is losing its usefulness. Capital costs more than it did, sellers’ expectations have been slow to adjust, and the easiest consolidation targets in many markets are already spoken for. None of this means deals have stopped. It means the deal is no longer the whole story, and the groups that treated integration as an afterthought are discovering how much value was left inside practices they have owned for years.</p>
-<h2>From buying growth to earning it</h2>
-<p>Same-store growth is an unglamorous measure. It asks what happened to revenue and profit in the practices you owned a year ago, with acquisitions stripped out. That makes it hard to flatter. A group can add twenty locations and still be shrinking where it counts.</p>
-<p>It is also the measure that sophisticated buyers and lenders now reach for first, because it answers the question they care about: does this platform make practices better, or does it only collect them? A group that can show steady same-store improvement has evidence of an operating system. A group that cannot has a portfolio.</p>
-<blockquote>A group that can show steady same-store improvement has evidence of an operating system. A group that cannot has a portfolio.</blockquote>
-<h2>Four levers, in the order they usually pay</h2>
-<p><b>Capacity you already own.</b> The first lever is almost always the schedule. Unfilled hygiene blocks, late cancellations that are never backfilled and recall lists that go unworked are revenue the group has already paid the fixed costs to produce. Fixing them requires discipline and visibility, not capital.</p>
-<p><b>Mix.</b> The second is what happens inside the visit. Practices in the same group, with similar patient populations, often show strikingly different patterns of diagnosis and treatment acceptance. Closing that gap is a clinical-leadership project before it is a financial one, and it only works when clinicians trust the data and the intent behind it.</p>
-<p><b>Cost to serve.</b> Third comes the cost base: lab, supplies, and the administrative work that can be standardized or centralized. These savings are real, but they are finite. A group can only renegotiate a contract so many times.</p>
-<p><b>Retention.</b> The fourth lever is the one that protects the other three. Every departure of a productive clinician or an experienced office manager resets a practice’s performance. Groups that measure turnover as an operating metric, rather than an HR statistic, tend to find it is their largest hidden cost.</p>
-<h2>What the scorecard should look like</h2>
-<p>If same-store performance is the goal, the monthly review has to change with it. A useful scorecard is short and comparable across every practice: visits per provider day, hygiene reappointment, case acceptance, collections against production, lab and supply cost as a share of revenue, and clinician and staff turnover. Each number should arrive early enough in the month to act on, with the same definition in every location.</p>
-<p>That last condition is where many groups stall. Practices acquired at different times run different systems and count differently. Harmonizing definitions is slow, political work. It is also the precondition for everything else: a leadership team cannot manage a difference it cannot see.</p>
-<h2>The harder shift is cultural</h2>
-<p>An acquisition-led organization rewards the people who find and close deals. An operations-led one has to reward regional leaders and clinical directors for improvements that arrive a point at a time. Compensation, promotion and the agenda of the leadership meeting all signal which game the company is playing.</p>
-<p>The groups that make this transition well tend to share a habit: they pick a small number of practices, prove a change works there, and let the results create demand elsewhere. Mandates produce compliance. Evidence produces adoption, and adoption is what shows up in the numbers a year later.</p>
-<p>Acquisitions will return to favor, as they always do. When they do, the groups with a working operating system will be able to pay more for the same practice, because they know what they can do with it. That is the real prize of the margin era.</p>
-<div class="take"><h3>The short version</h3><ul><li>Same-store growth shows whether a platform improves practices or merely owns them.</li><li>The levers usually pay in this order: capacity, mix, cost to serve, retention.</li><li>Common definitions across practices come before any of it.</li><li>Prove changes in a few practices and let results pull adoption through.</li></ul></div>
+<p>For most of the past decade, a dental support organization could be summarized in one number: its location count. Practices were bought at one multiple of earnings and folded into a platform valued at a higher one, and cheap debt did much of the rest. Boards asked how many acquisitions had closed in the quarter. Few asked what had happened to the practices bought three years earlier.</p>
+<p>That question is now the one that matters. The conditions that made acquisition a sufficient strategy have changed, and the evidence that has accumulated over the past two years points in one direction. The groups that will be worth most at their next transaction are the ones that can show, practice by practice, that what they own is growing faster than what it costs to run.</p>
+<h2>The arithmetic of the deal has changed</h2>
+<p>Begin with the investor’s side of the table. In its 2026 Global Private Equity Report, Bain &amp; Company calculates that during the era of low rates and rising multiples, a typical buyout needed only about 5% annual growth in EBITDA to return 2.5 times invested capital over five years. With less leverage available and no help from rising multiples, Bain puts the requirement today at roughly 10% to 12% a year. Average holding periods, the firm notes, have drifted toward seven years.</p>
+<p>Dental has felt this directly. Mergermarket counted 126 DSO transactions in North America in 2023 and 67 in 2025, with sponsor-backed buyouts and add-ons falling from 83 to 46. PitchBook, as reported by Becker’s Dental Review, recorded a 37.2% decline in dental deal activity in 2025. “It is less that deals are falling apart than that they are not coming together,” Vince Nardone, a partner at the law firm Benesch, told Mergermarket this spring, describing sellers still anchored to 2021 prices and buyers pricing for a costlier, riskier market. Mergermarket’s data show activity recovering in 2026, but on different terms: less cash at close and more of the price made contingent on performance.</p>
+<p>Put those facts together and the implication is plain. A sponsor that must double the rate of earnings growth, over a longer hold, with fewer acquisitions available at sensible prices, has one place left to find it. Consolidation itself still has room to run. The ADA Health Policy Institute estimates that 16% of U.S. dentists were affiliated with a DSO in 2024, up from 10.4% in 2019. What has changed is the price of relying on it.</p>
+<h2>The squeeze inside the practice</h2>
+<p>If growth has to come from existing practices, it helps to be honest about how hard that is. The Health Policy Institute’s income data, published in August, compared two five-year periods. Between 2016–20 and 2021–25, revenue per general dentist owner rose 1.4%. Expenses rose 4.9%. The institute describes the result as a fiscal squeeze, with reimbursement failing to keep pace with costs, and reports that general practitioners’ inflation-adjusted income has been falling for about 15 years.</p>
+<p>Those figures describe practice owners, not DSOs, but DSOs buy those practices and inherit their economics. The lesson for a leadership team is that the hurdle for same-store growth is not zero. It is the growth rate of the cost base. A practice whose revenue rises 3% while its labor, supply and occupancy costs rise 5% has grown and become less valuable in the same year.</p>
+<blockquote>The hurdle for same-store growth is not zero. It is the growth rate of the cost base.</blockquote>
+<h2>What the public numbers show</h2>
+<p>Most DSOs are private, so audited same-store figures are scarce. The clearest window is Park Dental Partners, a Minnesota-based group that listed on Nasdaq in late 2025 and reports same-practice revenue growth every quarter. Its record is instructive mainly for how much it moves.</p>
+<figure class="exhibit">
+<figcaption>Same-practice revenue growth at Park Dental Partners</figcaption>
+<table>
+<tr><th>Period</th><th>Growth on prior year</th></tr>
+<tr><td>Full year 2023</td><td>6.3%</td></tr>
+<tr><td>Full year 2024</td><td>1.6%</td></tr>
+<tr><td>Full year 2025</td><td>5.8%</td></tr>
+<tr><td>First quarter 2026</td><td>4.1%</td></tr>
+<tr><td>Second quarter 2026</td><td>2.3%</td></tr>
+<tr><td>Third quarter 2026</td><td>3.2%</td></tr>
+</table>
+<p class="src">Source: Park Dental Partners Form S-1 and quarterly results, as reported. The company supported 88 affiliated practices at September 30, 2026.</p>
+</figure>
+<p>Two things stand out. First, a well-regarded operator with 90% patient retention can swing between under 2% and over 6% from one year to the next, which should make any board wary of a single good year. Second, the squeeze is visible in the accounts. In the third quarter of 2026, same-practice revenue grew 3.2% and total revenue grew 6%, yet adjusted EBITDA fell to 7.7% of revenue from 8.7% a year earlier. Growth of three percent did not clear the cost line.</p>
+<h2>The spread matters more than the average</h2>
+<p>The broadest private data set comes from Planet DDS, a practice-management software company, whose 2026 industry reports draw on more than 8,500 practices. This is vendor data, it measures production and not collected revenue, and it covers only the company’s own customers. With those cautions, its findings are consistent with everything above.</p>
+<p>In its sample, 63% of practices grew year over year. More than a third grew by over 10%, and nearly 14% shrank by the same margin. An average taken across that range tells an executive very little. The same report found that groups of 26 to 50 offices grew at roughly a third of the rate of both smaller and larger groups, which suggests a stage at which the central team has become expensive but the systems that justify it are not yet working. It also found that the constraint on production was less often patients declining treatment than accepted treatment never being completed.</p>
+<h2>Four levers, in the order the evidence suggests</h2>
+<p><b>Capacity.</b> The first constraint in most practices is chair time that cannot be staffed or is not filled. The Health Policy Institute reported in April that only 60% of dentists say they have enough dental hygienists. A group that fixes hygiene staffing and backfills cancellations is selling capacity whose fixed costs it has already paid.</p>
+<p><b>Completion.</b> Case acceptance is the number most groups track. The Planet DDS finding implies the better number is the share of accepted treatment that is scheduled and delivered. The gap between the two is revenue a clinician has already diagnosed and a patient has already agreed to.</p>
+<p><b>Collection.</b> Production that is not collected is not growth. Claims denied, written off or collected late are a same-store problem that sits in a central office, which is why revenue cycle is among the few levers a DSO can pull without asking anything of a practice.</p>
+<p><b>Continuity.</b> Each of the first three depends on people who stay. A departing hygienist removes capacity, a departing dentist takes patients, and a departing office manager takes the routines that got treatment scheduled and claims paid. Turnover belongs on the operating scorecard, next to the numbers it drives.</p>
+<h2>Measure it so that it cannot flatter you</h2>
+<p>Same-store growth is only useful if it is defined in a way that resists optimism. Four rules follow from the evidence.</p>
+<p><b>Fix the cohort.</b> Count only practices owned for the full period in both years, and say what was excluded. A definition that changes each quarter can produce any answer.</p>
+<p><b>Count cash.</b> Report collected revenue. Production figures overstate growth wherever write-offs are rising.</p>
+<p><b>Show the distribution.</b> Report the share of practices growing, flat and shrinking alongside the average. The Planet DDS data show how much an average can hide.</p>
+<p><b>Set it against cost.</b> Publish same-store cost growth beside same-store revenue growth. The difference between them is the number an acquirer will eventually calculate for itself.</p>
+<p>None of this argues against acquisition. Deals are returning, and a group that knows what it can do with a practice can afford to pay more for one. But buyers and lenders have learned to ask for same-store performance first, because it answers the question that location counts never could: does this platform improve practices, or does it only collect them?</p>
+<div class="take"><h3>The short version</h3><ul><li>Bain estimates buyouts now need 10% to 12% annual EBITDA growth to hit the returns that 5% once delivered.</li><li>North American DSO deals fell from 126 in 2023 to 67 in 2025, so more of that growth must come from practices already owned.</li><li>Practice costs have been rising faster than revenue. Same-store growth has to beat cost growth, not zero.</li><li>Work the levers in order: capacity, completion, collection, continuity.</li><li>Define same-store on a fixed cohort, in collected revenue, with the distribution and the cost line shown.</li></ul></div>
+<div class="sources"><h3>Sources</h3><ol>
+<li>Bain &amp; Company, <a href="https://www.bain.com/insights/welcome-to-a-new-era-global-private-equity-report-2026/" target="_blank" rel="noopener">Global Private Equity Report 2026</a>.</li>
+<li>Mergermarket, <a href="https://ionanalytics.com/insights/mergermarket/pulling-teeth-why-dental-deals-are-getting-harder-to-close-dealspeak-north-america/" target="_blank" rel="noopener">“Pulling teeth: why dental deals are getting harder to close,”</a> April 2026.</li>
+<li>Becker’s Dental Review, <a href="https://www.beckersdental.com/?p=26458" target="_blank" rel="noopener">“Inside dentistry’s shifting M&amp;A landscape,”</a> citing PitchBook’s Q4 2025 Healthcare Services PE Update.</li>
+<li>ADA Health Policy Institute, <a href="https://www.ada.org/resources/research/health-policy-institute/dental-practice-research/how-big-are-dental-service-organizations" target="_blank" rel="noopener">“How big are dental service organizations?”</a></li>
+<li>ADA News, <a href="https://adanews.ada.org/new-dentist/2026/august/hpi-dental-practice-expenses-outpace-revenue-for-general-dentist-owners/" target="_blank" rel="noopener">“HPI: Dental practice expenses outpace revenue for general dentist owners,”</a> August 2026.</li>
+<li>ADA Health Policy Institute, <a href="https://www.ada.org/resources/research/health-policy-institute/dentist-workforce/dental-hygienist-shortage" target="_blank" rel="noopener">dental hygienist shortage analysis</a>, April 2026.</li>
+<li>Park Dental Partners, <a href="https://www.sec.gov/Archives/edgar/data/2069604/000110465925086768/tm2514579-4_s1.htm" target="_blank" rel="noopener">Form S-1</a>, September 2025, and quarterly results through the third quarter of 2026.</li>
+<li>Planet DDS, <a href="https://www.planetdds.com/wp-content/uploads/2026/05/PDDS-2026-DSO-Outlook-DeepDive-051526.pdf" target="_blank" rel="noopener">2026 Dental Industry Outlook: Deep Dive</a>, May 2026.</li>
+</ol></div>
 </article>
 
 <article data-slug="pricing-pressure" data-kicker="Analysis" data-desk="DSO Now Editors">
