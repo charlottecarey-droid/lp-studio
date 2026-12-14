@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isChiliPiperUrl, parseLpCtaMessage, resolveLpCtaAction } from "./custom-html-cta";
+import { isChiliPiperUrl, parseLpCtaMessage, parseLpLeadMessage, resolveLpCtaAction } from "./custom-html-cta";
 
 describe("parseLpCtaMessage", () => {
   it("accepts a valid request and cleans the email", () => {
@@ -39,5 +39,23 @@ describe("resolveLpCtaAction", () => {
     expect(resolveLpCtaAction({ mode: "cta", email: "" }, { action: "url", url: "https://x.example" })).toEqual({ kind: "navigate", url: "https://x.example" });
     expect(resolveLpCtaAction({ mode: "cta", email: "" }, { action: "url", url: "javascript:x" }).kind).toBe("none");
     expect(resolveLpCtaAction({ mode: "cta", email: "" }, { action: "modal-chilipiper", modalChilipiperUrl: cp }).kind).toBe("chilipiper");
+  });
+});
+
+describe("parseLpLeadMessage", () => {
+  it("accepts an email, cleans it and echoes a well-formed request id", () => {
+    expect(parseLpLeadMessage({ __lpSubmitLead: { email: " a@b.co ", requestId: "f1-2" } })).toEqual({ email: "a@b.co", fields: {}, requestId: "f1-2" });
+  });
+  it("is null without a usable email, and for other messages", () => {
+    expect(parseLpLeadMessage({ __lpSubmitLead: { email: "nope" } })).toBeNull();
+    expect(parseLpLeadMessage({ __lpSubmitLead: {} })).toBeNull();
+    expect(parseLpLeadMessage({ __lpOpenCta: { mode: "form", email: "a@b.co" } })).toBeNull();
+    expect(parseLpLeadMessage(null)).toBeNull();
+  });
+  it("keeps only the known contact fields, trimmed and capped", () => {
+    const got = parseLpLeadMessage({
+      __lpSubmitLead: { email: "a@b.co", firstName: " Ada ", company: "x".repeat(500), phone: 5, pageId: 99, source: "spoof", requestId: "bad id!" },
+    });
+    expect(got).toEqual({ email: "a@b.co", fields: { firstName: "Ada", company: "x".repeat(200) } });
   });
 });

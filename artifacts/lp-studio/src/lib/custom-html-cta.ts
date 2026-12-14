@@ -13,6 +13,14 @@
  * url:   optional Chili Piper URL (https, *.chilipiper.com only); otherwise the
  *        page CTA's, then the workspace's, Chili Piper URL is used.
  *
+ * It can also hand over a lead without opening anything, for embeds that
+ * collect the email in their own UI (a newsletter signup, say):
+ *
+ *   window.parent.postMessage({ __lpSubmitLead: { email, requestId } }, "*")
+ *
+ * The page stores the lead against itself (never a page the frame names) and
+ * answers the frame with `{ __lpLeadResult: { ok, requestId, reason? } }`.
+ *
  * This module only validates the message and decides what to open. Pure.
  */
 import type { CtaConfig } from "@/lib/cta/ctaConfig";
@@ -67,4 +75,41 @@ export function resolveLpCtaAction(req: LpCtaRequest, cta: CtaConfig, brandChili
     default:
       return { kind: "none", reason: "The page CTA can't be opened from custom HTML." };
   }
+}
+
+/** A lead the frame collected in its own UI, to be stored without a modal. */
+export type LpLeadRequest = {
+  email: string;
+  /** Optional contact fields, trimmed and length-capped. */
+  fields: { firstName?: string; lastName?: string; company?: string; phone?: string };
+  /** Echoed back in the reply so the frame can match it to its form. */
+  requestId?: string;
+};
+
+const LEAD_TEXT_FIELDS = ["firstName", "lastName", "company", "phone"] as const;
+const LEAD_FIELD_MAX = 200;
+const REQUEST_ID_RE = /^[\w-]{1,64}$/;
+
+/**
+ * The `__lpSubmitLead` payload of a message, validated, or null when it isn't
+ * one or carries no usable email. Only a fixed set of contact fields is kept:
+ * the frame is author-supplied markup, so it never chooses the page, the
+ * source label or arbitrary field names.
+ */
+export function parseLpLeadMessage(data: unknown): LpLeadRequest | null {
+  if (!data || typeof data !== "object") return null;
+  const req = (data as { __lpSubmitLead?: unknown }).__lpSubmitLead;
+  if (!req || typeof req !== "object") return null;
+  const r = req as Record<string, unknown>;
+  const email = typeof r.email === "string" && EMAIL_RE.test(r.email.trim()) ? r.email.trim() : "";
+  if (!email) return null;
+  const fields: LpLeadRequest["fields"] = {};
+  for (const key of LEAD_TEXT_FIELDS) {
+    const v = r[key];
+    if (typeof v !== "string") continue;
+    const t = v.trim().slice(0, LEAD_FIELD_MAX);
+    if (t) fields[key] = t;
+  }
+  const requestId = typeof r.requestId === "string" && REQUEST_ID_RE.test(r.requestId) ? r.requestId : undefined;
+  return { email, fields, ...(requestId ? { requestId } : {}) };
 }

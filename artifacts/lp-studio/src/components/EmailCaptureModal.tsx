@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Calendar, Check, Loader2, X } from "lucide-react";
 import { MarketoForm } from "@/components/MarketoForm";
 import { BlockForm } from "@/blocks/BlockForm";
-import type { BrandConfig } from "@/lib/brand-config";
+import { contrastTextColor, getBrandStyleVars, pickContrastingColor, type BrandConfig } from "@/lib/brand-config";
 import type { FormBlockProps, ChiliPiperHandoffConfig } from "@/lib/block-types";
 import { buildChiliPiperHandoffUrl } from "@/lib/chili-piper-handoff";
 import { ChiliPiperIframe, useChiliPiperBookingTracking } from "@/blocks/ChiliPiperModal";
@@ -140,6 +140,23 @@ export function EmailCaptureModal({
 
   const primary = primaryColor ?? "var(--brand-primary, #003a30)";
   const accent = accentColor ?? "var(--brand-accent, #c7e738)";
+  // The modal is portaled to <body>, outside the page wrapper that carries the
+  // tenant's brand variables, so without this every tenant's modal fell back
+  // to the Dandy defaults above. Re-declare the brand's variables on the
+  // modal root whenever the caller passed a brand.
+  const brandVars = useMemo(() => (brand ? getBrandStyleVars(brand) : undefined), [brand]);
+  // Submit label on the light theme. It was always `primary`, which reads on
+  // Dandy's lime accent but not on every brand's (dark blue on near-black,
+  // say). Keep primary when it contrasts with the accent, else fall back to
+  // black/white. Explicit color props are left exactly as the caller set them.
+  const lightButtonLabel = useMemo(() => {
+    if (!brandVars || primaryColor || accentColor) return primary;
+    // Read the resolved values, so an invalid stored color is judged as the
+    // default it actually renders with.
+    const v = brandVars as Record<string, string>;
+    const accentHex = v["--brand-accent"];
+    return pickContrastingColor(v["--brand-primary"], accentHex, [contrastTextColor(accentHex)], 4.5);
+  }, [brandVars, primaryColor, accentColor, primary]);
   // Dark-theme surfaces derive from the tenant brand instead of hardcoding
   // Dandy's lime/ink (#C7E738/#061714), which used to leak Dandy's palette
   // onto ANY tenant's dark cinematic page. For Dandy the derivation lands on
@@ -259,6 +276,7 @@ export function EmailCaptureModal({
   return createPortal(
     <div
       className="fixed inset-0 z-[9999] flex items-center justify-center p-4 sm:p-6 bg-black/70 backdrop-blur-sm"
+      style={brandVars}
       onClick={onBackdrop}
     >
       {mode === "chilipiper" ? (
@@ -631,7 +649,7 @@ export function EmailCaptureModal({
                             color: darkInk,
                             boxShadow: darkButtonShadow,
                           }
-                        : { backgroundColor: accent, color: primary }
+                        : { backgroundColor: accent, color: lightButtonLabel }
                     }
                   >
                     {state === "loading" ? <Loader2 className="w-4 h-4 animate-spin" /> : cfg.submitText}
