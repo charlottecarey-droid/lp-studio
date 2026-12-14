@@ -319,6 +319,20 @@
   .bars b { font-size: 13.5px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
   .textlink { display: inline-block; margin-left: 16px; font-family: var(--sans); font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--red); }
   .textlink:hover { color: var(--red); }
+  .reading-grid { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 40px; }
+  .reading-grid .story { padding: 20px 0 22px; border-top: 1px solid var(--rule); }
+  .reading-grid .story:nth-child(-n+3) { border-top: 0; padding-top: 0; }
+  .reading-grid h3 { font-size: 21px; margin: 7px 0 8px; }
+  .reading-grid .dek, .reading-grid .why { font-size: 15px; line-height: 1.45; margin-bottom: 8px; }
+  .reading-grid .why b { font-family: var(--sans); font-size: 12.5px; font-weight: 600; }
+  .reading-grid .out { font-weight: 600; color: var(--ink); border-bottom: 1px solid var(--red); white-space: nowrap; }
+  .reading-grid .out:hover { color: var(--red); }
+  .reading-note { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--hair); font-family: var(--sans); font-size: 12px; color: var(--muted); }
+  @media (max-width: 900px) {
+    .reading-grid { grid-template-columns: 1fr; }
+    .reading-grid .story:nth-child(-n+3) { border-top: 1px solid var(--rule); padding-top: 20px; }
+    .reading-grid .story:first-child { border-top: 0; padding-top: 0; }
+  }
   .take { margin-top: 2.2em; background: var(--tint); border-top: 3px solid var(--ink); padding: 20px 24px 16px; }
   .take h3 { font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; margin-bottom: 8px; }
   .take ul { margin: 0; padding-left: 1.1em; font-size: 17.5px; line-height: 1.5; }
@@ -631,6 +645,58 @@
           <article class="story"><h3><a href="#" data-story="monday-report">The one report your chief clinical officer needs every Monday</a></h3><p class="dek">A single page that shows where clinical attention is needed this week.</p><span class="meta"><span data-rt="monday-report"></span></span></article>
         </div>
       </div>
+    </div>
+  </section>
+
+  <!-- ══ WHAT WE'RE READING ══ -->
+  <section id="reading" class="home-only">
+    <div class="wrap">
+      <div class="sec-head"><h2>What we’re reading</h2><span>Reports and articles worth an operator’s time, in brief</span></div>
+      <div class="reading-grid">
+        <article class="story">
+          <span class="kicker dark">Bain &amp; Company</span>
+          <h3><a href="https://www.bain.com/insights/welcome-to-a-new-era-global-private-equity-report-2026/" target="_blank" rel="noopener">Buyouts now need twice the earnings growth they used to</a></h3>
+          <p class="dek">Bain’s 2026 private equity report estimates that a typical deal needs 10% to 12% annual EBITDA growth to reach the returns that about 5% once produced, and that holding periods are drifting toward seven years.</p>
+          <p class="why"><b>Why it matters:</b> It explains why sponsors are asking portfolio DSOs about same-store performance before deal pipeline.</p>
+          <span class="meta">Global Private Equity Report 2026 · <a class="out" href="https://www.bain.com/insights/welcome-to-a-new-era-global-private-equity-report-2026/" target="_blank" rel="noopener">Read the original →</a></span>
+        </article>
+        <article class="story">
+          <span class="kicker dark">Mergermarket</span>
+          <h3><a href="https://ionanalytics.com/insights/mergermarket/pulling-teeth-why-dental-deals-are-getting-harder-to-close-dealspeak-north-america/" target="_blank" rel="noopener">Why dental deals are getting harder to close</a></h3>
+          <p class="dek">North American DSO transactions fell from 126 in 2023 to 67 in 2025. Advisers quoted in the piece describe sellers anchored to 2021 prices and buyers offering less cash at close and more contingent payment.</p>
+          <p class="why"><b>Why it matters:</b> Anyone preparing a sale should plan for structure, not only price, to be negotiated.</p>
+          <span class="meta">Dealspeak North America, April 2026 · <a class="out" href="https://ionanalytics.com/insights/mergermarket/pulling-teeth-why-dental-deals-are-getting-harder-to-close-dealspeak-north-america/" target="_blank" rel="noopener">Read the original →</a></span>
+        </article>
+        <article class="story">
+          <span class="kicker dark">ADA Health Policy Institute</span>
+          <h3><a href="https://adanews.ada.org/new-dentist/2026/august/hpi-dental-practice-expenses-outpace-revenue-for-general-dentist-owners/" target="_blank" rel="noopener">Practice expenses are outrunning revenue</a></h3>
+          <p class="dek">Comparing 2016–20 with 2021–25, revenue per general dentist owner rose 1.4% while expenses rose 4.9%, according to the institute’s income data as reported by ADA News.</p>
+          <p class="why"><b>Why it matters:</b> These are the economics a group inherits with each practice it buys.</p>
+          <span class="meta">ADA News, August 2026 · <a class="out" href="https://adanews.ada.org/new-dentist/2026/august/hpi-dental-practice-expenses-outpace-revenue-for-general-dentist-owners/" target="_blank" rel="noopener">Read the original →</a></span>
+        </article>
+        <article class="story">
+          <span class="kicker dark">ADA Health Policy Institute</span>
+          <h3><a href="https://www.ada.org/resources/research/health-policy-institute/dentist-workforce/dental-hygienist-shortage" target="_blank" rel="noopener">Four in ten dentists say they are short of hygienists</a></h3>
+          <p class="dek">The institute’s April analysis found that only 60% of dentists report having enough dental hygienists on staff.</p>
+          <p class="why"><b>Why it matters:</b> Hygiene capacity is the first constraint on same-store growth in most practices, and it is a staffing problem before it is a scheduling one.</p>
+          <span class="meta">HPI analysis, April 2026 · <a class="out" href="https://www.ada.org/resources/research/health-policy-institute/dentist-workforce/dental-hygienist-shortage" target="_blank" rel="noopener">Read the original →</a></span>
+        </article>
+        <article class="story">
+          <span class="kicker dark">Planet DDS</span>
+          <h3><a href="https://www.planetdds.com/wp-content/uploads/2026/05/PDDS-2026-DSO-Outlook-DeepDive-051526.pdf" target="_blank" rel="noopener">Mid-sized groups grow slowest</a></h3>
+          <p class="dek">In the software company’s data on more than 8,500 practices, 63% grew year over year, and groups of 26 to 50 offices grew at about a third of the rate of smaller and larger ones. This is vendor data covering its own customers.</p>
+          <p class="why"><b>Why it matters:</b> It points to a stage where central overhead has arrived and the systems to justify it have not.</p>
+          <span class="meta">2026 Dental Industry Outlook: Deep Dive · <a class="out" href="https://www.planetdds.com/wp-content/uploads/2026/05/PDDS-2026-DSO-Outlook-DeepDive-051526.pdf" target="_blank" rel="noopener">Read the original →</a></span>
+        </article>
+        <article class="story">
+          <span class="kicker dark">California Attorney General</span>
+          <h3><a href="https://www.oag.ca.gov/news/press-releases/attorney-general-bonta-announces-settlement-aspen-dental-over-corporate-practice" target="_blank" rel="noopener">California settles with Aspen Dental over corporate practice rules</a></h3>
+          <p class="dek">The attorney general announced a settlement in May that includes $2 million in penalties and limits on how a management company may influence clinical decisions and pay. It was subject to court approval when announced.</p>
+          <p class="why"><b>Why it matters:</b> Groups operating in several states should review how compensation and clinical oversight are documented.</p>
+          <span class="meta">Press release, May 2026 · <a class="out" href="https://www.oag.ca.gov/news/press-releases/attorney-general-bonta-announces-settlement-aspen-dental-over-corporate-practice" target="_blank" rel="noopener">Read the original →</a></span>
+        </article>
+      </div>
+      <p class="reading-note">Summaries are written by DSO Now editors. Each item links to the original, which is the authority on its own findings.</p>
     </div>
   </section>
 
