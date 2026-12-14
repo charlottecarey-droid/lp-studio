@@ -311,6 +311,14 @@
   .sources h3 { font-size: 12px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; margin-bottom: 8px; }
   .sources ol { margin: 0; padding-left: 1.4em; font-size: 13.5px; line-height: 1.5; color: var(--muted); }
   .sources li { margin: .5em 0; overflow-wrap: anywhere; }
+  .bars { display: grid; gap: 11px; font-family: var(--sans); }
+  .bars div { display: grid; grid-template-columns: 1fr 44px; column-gap: 10px; row-gap: 4px; align-items: center; }
+  .bars span { grid-column: 1 / -1; font-size: 13.5px; line-height: 1.3; }
+  .bars u { display: block; height: 12px; background: var(--hair); text-decoration: none; }
+  .bars i { display: block; height: 100%; background: var(--navy, #101c30); }
+  .bars b { font-size: 13.5px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+  .textlink { display: inline-block; margin-left: 16px; font-family: var(--sans); font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--red); }
+  .textlink:hover { color: var(--red); }
   .take { margin-top: 2.2em; background: var(--tint); border-top: 3px solid var(--ink); padding: 20px 24px 16px; }
   .take h3 { font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; margin-bottom: 8px; }
   .take ul { margin: 0; padding-left: 1.1em; font-size: 17.5px; line-height: 1.5; }
@@ -467,36 +475,33 @@
   <!-- ══ GROWTH INDEX ══ -->
   <section id="index" class="home-only">
     <div class="wrap">
-      <div class="sec-head"><h2>Research</h2><span>Original data and benchmarks</span></div>
+      <div class="sec-head"><h2>Research</h2><span>Original data and surveys</span></div>
       <div class="index-grid">
         <div>
-          <span class="kicker">The Growth Index</span>
-          <h3>Where the chair-hours went: productivity by region, quarter by quarter</h3>
-          <p class="dek">Visit volume, payer-mix drift and chair-hour productivity across hygiene, endodontics and oral surgery — tracked every quarter and broken out by region.</p>
+          <span class="kicker">Dandy Enterprise Research</span>
+          <h3>The consolidation gap: almost every DSO wants fewer labs, and most are still deciding how</h3>
+          <p class="dek">A survey of 115 lab decision-makers at dental groups with four to 50 locations finds near-universal intent and very little execution. The barrier they name most is not cost.</p>
           <div class="figures">
-            <div><b>108.4<small>▲</small></b><span>Composite index, latest quarter</span></div>
-            <div><b>+3.1%</b><span>Same-store visit volume</span></div>
-            <div><b>−0.8 pt</b><span>Commercial payer mix</span></div>
+            <div><b>96%</b><span>Prioritizing or considering fewer lab vendors</span></div>
+            <div><b>77%</b><span>Still evaluating their options</span></div>
+            <div><b>67%</b><span>Use 11 or more labs</span></div>
           </div>
-          <a class="btn" href="#" data-story="growth-index-method">How the index is built</a>
+          <a class="btn" href="#" data-story="consolidation-gap">Read the findings</a>
+          <a class="textlink" href="https://partners.meetdandy.com/consolidation-gap-report" target="_blank" rel="noopener">Full report from Dandy →</a>
         </div>
         <div class="chart">
-          <h4>Same-store growth is carrying the index</h4>
-          <p class="sub">DSO Now Growth Index, composite vs. acquisition-driven growth (base = 100)</p>
-          <div class="legend"><span><i></i>Composite index</span><span><i class="b"></i>Acquisition-driven</span></div>
-          <svg viewBox="0 0 640 260" role="img" aria-label="Line chart: composite index rising from 100 to 108 over eight quarters while acquisition-driven growth flattens">
-            <g stroke="#e7e3d8" stroke-width="1">
-              <line x1="44" y1="30" x2="630" y2="30"/><line x1="44" y1="80" x2="630" y2="80"/><line x1="44" y1="130" x2="630" y2="130"/><line x1="44" y1="180" x2="630" y2="180"/>
-            </g>
-            <line x1="44" y1="230" x2="630" y2="230" stroke="#141414" stroke-width="1"/>
-            <g text-anchor="end"><text x="36" y="34">110</text><text x="36" y="84">105</text><text x="36" y="134">100</text><text x="36" y="184">95</text><text x="36" y="234">90</text></g>
-            <g text-anchor="middle"><text x="60" y="250">Q1</text><text x="140" y="250">Q2</text><text x="220" y="250">Q3</text><text x="300" y="250">Q4</text><text x="380" y="250">Q1</text><text x="460" y="250">Q2</text><text x="540" y="250">Q3</text><text x="620" y="250">Q4</text></g>
-            <polyline points="60,130 140,118 220,112 300,114 380,120 460,126 540,131 620,134" fill="none" stroke="#8a877d" stroke-width="2" stroke-dasharray="5 4"/>
-            <polyline points="60,130 140,124 220,113 300,104 380,92 460,78 540,61 620,46" fill="none" stroke="#b3261e" stroke-width="2.5"/>
-            <circle cx="620" cy="46" r="4.5" fill="#b3261e"/>
-            <text x="612" y="32" text-anchor="end" style="font-weight:700;fill:#b3261e;font-size:12px">108.4</text>
-          </svg>
-          <p class="src">Illustrative data for prototype. Source line and reporting period appear here on every published chart.</p>
+          <h4>Disruption, not price, is what holds consolidation back</h4>
+          <p class="sub">Share of respondents naming each as a top barrier to lab consolidation</p>
+          <div class="bars">
+            <div><span>Risk of disrupting current operations</span><u><i style="width:71%"></i></u><b>71%</b></div>
+            <div><span>Clinician preference or technician relationships</span><u><i style="width:67%"></i></u><b>67%</b></div>
+            <div><span>Confidence in matching current quality</span><u><i style="width:48%"></i></u><b>48%</b></div>
+            <div><span>Cost of switching</span><u><i style="width:42%"></i></u><b>42%</b></div>
+            <div><span>Lack of alignment among leadership or ownership</span><u><i style="width:28%"></i></u><b>28%</b></div>
+            <div><span>Existing contracts or lock-in periods</span><u><i style="width:17%"></i></u><b>17%</b></div>
+            <div><span>Insufficient time or bandwidth</span><u><i style="width:15%"></i></u><b>15%</b></div>
+          </div>
+          <p class="src">Source: Dandy/Isurus Emerging DSO Survey, August 2026. n=115 senior lab decision-makers at DSOs with 4–50 locations. Respondents chose up to three. Not a representative sample.</p>
         </div>
       </div>
     </div>
@@ -742,6 +747,7 @@
 <p>Begin with the investor’s side of the table. In its 2026 Global Private Equity Report, Bain &amp; Company calculates that during the era of low rates and rising multiples, a typical buyout needed only about 5% annual growth in EBITDA to return 2.5 times invested capital over five years. With less leverage available and no help from rising multiples, Bain puts the requirement today at roughly 10% to 12% a year. Average holding periods, the firm notes, have drifted toward seven years.</p>
 <p>Dental has felt this directly. Mergermarket counted 126 DSO transactions in North America in 2023 and 67 in 2025, with sponsor-backed buyouts and add-ons falling from 83 to 46. PitchBook, as reported by Becker’s Dental Review, recorded a 37.2% decline in dental deal activity in 2025. “It is less that deals are falling apart than that they are not coming together,” Vince Nardone, a partner at the law firm Benesch, told Mergermarket this spring, describing sellers still anchored to 2021 prices and buyers pricing for a costlier, riskier market. Mergermarket’s data show activity recovering in 2026, but on different terms: less cash at close and more of the price made contingent on performance.</p>
 <p>Put those facts together and the implication is plain. A sponsor that must double the rate of earnings growth, over a longer hold, with fewer acquisitions available at sensible prices, has one place left to find it. Consolidation itself still has room to run. The ADA Health Policy Institute estimates that 16% of U.S. dentists were affiliated with a DSO in 2024, up from 10.4% in 2019. What has changed is the price of relying on it.</p>
+<p>Operators appear to have reached the same conclusion. In a survey of 115 senior leaders at DSOs with four to 50 locations, commissioned by Dandy, the publisher of DSO Now, and conducted with Isurus in August 2026, 54% named growing revenue in existing locations among their top three priorities for the year. That was close behind the 62% who named expanding their footprint.</p>
 <h2>The squeeze inside the practice</h2>
 <p>If growth has to come from existing practices, it helps to be honest about how hard that is. The Health Policy Institute’s income data, published in August, compared two five-year periods. Between 2016–20 and 2021–25, revenue per general dentist owner rose 1.4%. Expenses rose 4.9%. The institute describes the result as a fiscal squeeze, with reimbursement failing to keep pace with costs, and reports that general practitioners’ inflation-adjusted income has been falling for about 15 years.</p>
 <p>Those figures describe practice owners, not DSOs, but DSOs buy those practices and inherit their economics. The lesson for a leadership team is that the hurdle for same-store growth is not zero. It is the growth rate of the cost base. A practice whose revenue rises 3% while its labor, supply and occupancy costs rise 5% has grown and become less valuable in the same year.</p>
@@ -787,6 +793,7 @@
 <li>ADA Health Policy Institute, <a href="https://www.ada.org/resources/research/health-policy-institute/dentist-workforce/dental-hygienist-shortage" target="_blank" rel="noopener">dental hygienist shortage analysis</a>, April 2026.</li>
 <li>Park Dental Partners, <a href="https://www.sec.gov/Archives/edgar/data/2069604/000110465925086768/tm2514579-4_s1.htm" target="_blank" rel="noopener">Form S-1</a>, September 2025, and quarterly results through the third quarter of 2026.</li>
 <li>Planet DDS, <a href="https://www.planetdds.com/wp-content/uploads/2026/05/PDDS-2026-DSO-Outlook-DeepDive-051526.pdf" target="_blank" rel="noopener">2026 Dental Industry Outlook: Deep Dive</a>, May 2026.</li>
+<li>Dandy Enterprise Research with Isurus, <a href="#" data-story="consolidation-gap">The Consolidation Gap</a>, survey of August 2026. Not a representative sample.</li>
 </ol></div>
 </article>
 
@@ -835,7 +842,7 @@
 <p>An office that refills only half the time at a lower hourly rate still gains about $10,000. One that refills well gains more than twice that. A group should test its own refill rate before it believes any of the figures above.</p>
 <h2>From one office to a network</h2>
 <p>Clinicians are rarely required to use one lab, so volume moves doctor by doctor. A network figure has to allow for that. If half of the lab volume in a 100-office group moved to a workflow that performed as modeled, the result would be about $1.1 million of EBITDA a year, without a new location.</p>
-<p>Results reported by Dandy customers are in the range the model assumes. Dental Care Alliance reported denture appointments falling from between four and six to two or three. Enable Dental reported about 1.6 fewer appointments per denture in a six-month pilot. Apex Dental Partners reported a 50% reduction in denture appointments and a 29% reduction in its remake rate.</p>
+<p>Results reported by Dandy customers are in the range the model assumes. Dental Care Alliance reported denture appointments falling from between four and six to two or three. Enable Dental reported almost two fewer appointments per denture. Apex Dental Partners reported a 50% reduction in denture appointments and a 29% reduction in its remake rate.</p>
 <h2>What the model leaves out</h2>
 <p><b>Price.</b> Every figure here is before lab pricing. In the base case a denture workflow that saves two visits returns about $335 of EBITDA per case. That is the most a group should be willing to pay in extra lab fees for it.</p>
 <p><b>Weak inputs.</b> Denture volume drives most of the result and is the least well-documented assumption. No U.S. benchmark blends remake rates across every restoration type. Replace both with your own numbers first.</p>
@@ -1016,24 +1023,68 @@
 <div class="take"><h3>The short version</h3><ul><li>Payer mix shifts slowly and shapes revenue more than volume does.</li><li>Watch new-patient plan mix and the collections-to-production ratio.</li><li>Decide network participation by location, on purpose.</li></ul></div>
 </article>
 
-<article data-slug="growth-index-method" data-kicker="The Growth Index" data-desk="DSO Now Research" data-note="DSO Now is a prototype. The index values and chart shown on the front page are illustrative and do not represent collected data.">
-<h1>How the Growth Index is built</h1>
-<p class="dek">The questions our quarterly index is designed to answer, the measures behind it, and the standards we will hold it to.</p>
-<p>The DSO Now Growth Index is intended to answer a question that operators and investors ask constantly and can rarely answer with confidence: are dental groups growing because they are getting better, or because they are getting bigger?</p>
-<h2>What it measures</h2>
-<p>The index tracks performance in practices that have been part of a group for at least twelve months, so that acquisitions do not inflate the result. It combines four families of measures:</p>
-<p><b>Volume.</b> Patient visits per practice, with hygiene, endodontic and oral-surgery visits reported separately.</p>
-<p><b>Productivity.</b> Net revenue per clinical chair-hour.</p>
-<p><b>Mix.</b> The distribution of visits by payer type and how it is moving.</p>
-<p><b>Capacity.</b> The share of available chair-hours that are scheduled and kept.</p>
-<p>Each is expressed relative to a base period set to 100 and reported nationally and by region. A separate line shows growth attributable to acquisitions, so readers can see the two sources side by side.</p>
-<h2>Where the data will come from</h2>
-<p>The index depends on participating groups contributing anonymized, practice-level operating data under a common set of definitions. No group or practice will be identifiable in anything we publish. Participants receive their own results against the benchmark.</p>
-<h2>The standards we will apply</h2>
-<p>Every chart will state its source, its sample size and the period it covers. Definitions will be published in full. Where the sample in a region is too small to be reliable, we will say so and withhold the figure. Revisions will be marked. Contributors and partners have no access to participant data.</p>
-<h2>What it is not</h2>
-<p>An index describes the middle of a distribution. It will not tell any one group what to do. Its value is as a reference point: a way to know whether a good quarter was the market or the management.</p>
-<div class="take"><h3>The short version</h3><ul><li>The index isolates same-store performance from acquisition growth.</li><li>It combines volume, productivity, payer mix and capacity, by region.</li><li>Sources, sample sizes and definitions are published with every release.</li></ul></div>
+<article data-slug="consolidation-gap" data-kicker="Research" data-desk="Dandy Enterprise Research" data-note="Disclosure: DSO Now is published by Dandy, a dental lab. This article summarizes a survey commissioned by Dandy and carried out with Isurus Market Research and Consulting. The sample is not representative of all DSOs. See “How the survey was done” below.">
+<h1>The consolidation gap: almost every DSO wants fewer labs, and most are still deciding how</h1>
+<p class="dek">A survey of 115 lab decision-makers at growing dental groups finds near-universal intent to consolidate and very little execution. The obstacle they name most often is not cost.</p>
+<p>Ask the leaders of a growing dental group whether they work with too many laboratories and almost all of them will say yes. Ask how far they have got in doing something about it and the answer changes.</p>
+<p>In August 2026, Dandy and Isurus Market Research and Consulting surveyed 115 senior decision-makers at dental support organizations with four to 50 locations. Ninety-six percent said that reducing the number of lab vendors was an active priority or under consideration. Of the 110 who described their progress, 77% were still evaluating options, 18% were planning or piloting, and one respondent was carrying out a plan.</p>
+<p>The distance between those two answers is the subject of the report, <i>The Consolidation Gap</i>. Its findings suggest the delay has little to do with indecision and a good deal to do with who bears the cost of the change.</p>
+<h2>How a supplier list gets long</h2>
+<p>Every respondent described their organization as having centralized operational and purchasing decisions. Two-thirds nonetheless use 11 or more labs, and none uses only one. Roughly half of case volume, 49%, goes to local and regional labs.</p>
+<figure class="exhibit">
+<figcaption>Number of lab vendors used across all locations</figcaption>
+<div class="bars">
+<div><span>2–5 labs</span><u><i style="width:8%"></i></u><b>8%</b></div>
+<div><span>6–10 labs</span><u><i style="width:25%"></i></u><b>25%</b></div>
+<div><span>11–25 labs</span><u><i style="width:50%"></i></u><b>50%</b></div>
+<div><span>26–50 labs</span><u><i style="width:17%"></i></u><b>17%</b></div>
+</div>
+<p class="src">Source: Dandy/Isurus Emerging DSO Survey, August 2026. n=115.</p>
+</figure>
+<p>A list of that length is seldom the result of one poor decision. It builds up one acquisition and one clinical relationship at a time, and each relationship usually exists for a sound reason. Nearly three-quarters of respondents, 73%, are adding locations while trying to standardize the ones they already have, which means they keep importing the variation they are trying to reduce.</p>
+<blockquote>“I always call standardization the dirty little word in the DSO space.”<br>Clayton Russell, Dental Care Alliance</blockquote>
+<h2>The barrier is disruption, not price</h2>
+<p>Asked for the top barriers to consolidation, respondents put the risk of disrupting current operations first, at 71%, and clinician preference or technician relationships second, at 67%. The cost of switching came fourth, at 42%.</p>
+<figure class="exhibit">
+<figcaption>Most frequently named barriers to lab consolidation</figcaption>
+<div class="bars">
+<div><span>Risk of disrupting current operations</span><u><i style="width:71%"></i></u><b>71%</b></div>
+<div><span>Clinician preference or technician relationships</span><u><i style="width:67%"></i></u><b>67%</b></div>
+<div><span>Confidence in matching current quality</span><u><i style="width:48%"></i></u><b>48%</b></div>
+<div><span>Cost of switching</span><u><i style="width:42%"></i></u><b>42%</b></div>
+<div><span>Lack of alignment among leadership or ownership</span><u><i style="width:28%"></i></u><b>28%</b></div>
+<div><span>Existing contracts or lock-in periods</span><u><i style="width:17%"></i></u><b>17%</b></div>
+<div><span>Insufficient time or bandwidth</span><u><i style="width:15%"></i></u><b>15%</b></div>
+</div>
+<p class="src">Source: Dandy/Isurus Emerging DSO Survey, August 2026. n=115. Respondents chose up to three.</p>
+</figure>
+<p>That ordering explains why a purchasing decision made at headquarters so often fails to change where cases are sent. A dentist and a technician who have worked together for years hold knowledge that is written down nowhere: how she likes a contour, how she describes a shade, which cases he handles well. Replacing the lab means building that again, during clinic hours, with patients in the chair.</p>
+<p>Dr. Layla Lohmann, co-founder and clinical director of Apex Dental Partners, described the experience of a system change she had herself supported: “I knew it was good for us. I understood the why. I still hated it for weeks.” The people who absorb the inconvenience, the report observes, are often not the people who see the financial benefit.</p>
+<h2>What prompts a second look</h2>
+<p>New technology or lab capabilities were the most common reason respondents gave for rethinking lab partners, ahead of pressure on costs.</p>
+<figure class="exhibit">
+<figcaption>What prompts leaders to reconsider lab partners</figcaption>
+<div class="bars">
+<div><span>Evaluating new technology or lab capabilities</span><u><i style="width:72%"></i></u><b>72%</b></div>
+<div><span>Pressure to cut costs or protect margins</span><u><i style="width:65%"></i></u><b>65%</b></div>
+<div><span>Opening a new location</span><u><i style="width:57%"></i></u><b>57%</b></div>
+<div><span>Contract renewal or renegotiation</span><u><i style="width:47%"></i></u><b>47%</b></div>
+<div><span>Acquiring or integrating a practice</span><u><i style="width:37%"></i></u><b>37%</b></div>
+</div>
+<p class="src">Source: Dandy/Isurus Emerging DSO Survey, August 2026. n=115. Multiple responses permitted; top five shown.</p>
+</figure>
+<p>The equipment is largely in place. Every organization surveyed has intraoral scanners in at least half of its practices, and 28% have them in every location. What differs from practice to practice is how confidently the equipment is used, which is harder to count than the devices themselves.</p>
+<h2>What evaluation cannot tell you</h2>
+<p>With 77% of respondents evaluating, the report’s central argument is that some of the answers leaders are waiting for cannot be reached by more evaluation. A demonstration shows how a workflow is meant to run. It cannot show how a particular group of dentists will take to it. Commercial terms fix the price of a restoration. They do not reveal how much chair time it takes to deliver one.</p>
+<p>Dandy’s recommendation, which is guidance and not a survey finding, is to break the decision into stages: establish a baseline, run a pilot in three to ten practices chosen to be representative and not merely enthusiastic, agree what will be measured before the results are known, and expand only on that evidence. The report includes a scorecard, a business-case worksheet and a readiness diagnostic for doing so.</p>
+<p>The <a href="https://partners.meetdandy.com/consolidation-gap-report" target="_blank" rel="noopener">full report is available from Dandy</a>.</p>
+<h2>How the survey was done</h2>
+<p>Fieldwork ran from August 12 to 25, 2026, online and through expert networks. The 115 respondents were primary decision-makers or significant influencers of lab selection. Sixty-eight percent work at organizations with 11 to 25 locations and 30% at organizations with 26 to 50. Eighty percent are majority private-equity backed, and 58% hold operations roles.</p>
+<p>This is not a probability sample. The findings describe these respondents and should not be generalized to all DSOs, particularly those with more than 50 locations. Answers are self-reported. The question on consolidation stage had 110 respondents, so “one respondent” is just under 1% of that base.</p>
+<div class="take"><h3>The short version</h3><ul><li>96% of surveyed DSO leaders are prioritizing or considering fewer lab vendors; 77% are still evaluating.</li><li>Two-thirds use 11 or more labs despite centralized purchasing.</li><li>Disruption (71%) and clinician relationships (67%) outrank switching cost (42%) as barriers.</li><li>The report argues for a small, representative pilot in place of further evaluation.</li></ul></div>
+<div class="sources"><h3>Source</h3><ol>
+<li>Dandy Enterprise Research with Isurus Market Research and Consulting, <a href="https://partners.meetdandy.com/consolidation-gap-report" target="_blank" rel="noopener">The Consolidation Gap: The 2027 State of Dental Lab Consolidation Report</a>.</li>
+</ol></div>
 </article>
 <article data-slug="integration-costs" data-kicker="Deals" data-desk="DSO Now Editors">
 <h1>What integration really costs in the first 18 months</h1>
