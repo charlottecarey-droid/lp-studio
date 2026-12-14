@@ -1,4 +1,5 @@
--- LP Studio 2026 impact report — metrics export.
+-- LP Studio 2026 impact report — metrics export, Dandy workspaces only
+-- (tenant slugs dandy / dandy-smb, the same rule as isDandyTenant()).
 --
 -- Read-only. Returns ONE row with ONE JSON column holding every number the
 -- report needs (aggregates only: no lead names, emails or IPs).
@@ -14,9 +15,15 @@ WITH y AS (
   SELECT timestamptz '2026-01-01 00:00:00+00' AS s,
          timestamptz '2027-01-01 00:00:00+00' AS e
 ),
+dt AS (SELECT id FROM tenants WHERE lower(slug) IN ('dandy', 'dandy-smb')),
+du AS (
+  SELECT u.* FROM app_users u
+  WHERE u.tenant_id IN (SELECT id FROM dt)
+     OR u.id IN (SELECT user_id FROM tenant_members WHERE tenant_id IN (SELECT id FROM dt) AND accepted_at IS NOT NULL)
+),
 pages AS (
   SELECT p.* FROM lp_pages p, y
-  WHERE p.created_at >= y.s AND p.created_at < y.e
+  WHERE p.tenant_id IN (SELECT id FROM dt) AND p.created_at >= y.s AND p.created_at < y.e
     AND NOT p.is_template AND NOT p.is_global
 ),
 leads AS (
@@ -31,25 +38,25 @@ leads AS (
         ~ '^(test( user)?|testing|john doe|jane doe|asdf+|qwerty|foo( bar)?)$'
     ) AS is_test
   FROM lp_leads l, y
-  WHERE l.created_at >= y.s AND l.created_at < y.e
+  WHERE l.tenant_id IN (SELECT id FROM dt) AND l.created_at >= y.s AND l.created_at < y.e
 ),
 real_leads AS (SELECT * FROM leads WHERE NOT is_test),
 visits AS (
   SELECT v.*, p.tenant_id, p.mode
   FROM lp_page_visits v JOIN lp_pages p ON p.id = v.page_id, y
-  WHERE v.created_at >= y.s AND v.created_at < y.e
+  WHERE p.tenant_id IN (SELECT id FROM dt) AND v.created_at >= y.s AND v.created_at < y.e
 ),
 gens AS (
   SELECT g.* FROM ai_generation_log g, y
-  WHERE g.created_at >= y.s AND g.created_at < y.e
+  WHERE g.tenant_id IN (SELECT id FROM dt) AND g.created_at >= y.s AND g.created_at < y.e
 ),
 sends AS (
-  SELECT s.* FROM sales_email_sends s, y
-  WHERE s.created_at >= y.s AND s.created_at < y.e
+  SELECT s.* FROM sales_email_sends s JOIN sales_contacts c ON c.id = s.contact_id, y
+  WHERE c.tenant_id IN (SELECT id FROM dt) AND s.created_at >= y.s AND s.created_at < y.e
 ),
 signals AS (
   SELECT s.* FROM sales_signals s, y
-  WHERE s.created_at >= y.s AND s.created_at < y.e
+  WHERE s.tenant_id IN (SELECT id FROM dt) AND s.created_at >= y.s AND s.created_at < y.e
 )
 SELECT jsonb_pretty(jsonb_build_object(
   'generated_at', now(),
@@ -64,15 +71,15 @@ SELECT jsonb_pretty(jsonb_build_object(
         (SELECT count(*) FROM visits v WHERE v.tenant_id = t.id) AS visits_2026,
         (SELECT count(*) FROM gens g WHERE g.tenant_id = t.id) AS ai_generations_2026,
         (SELECT count(*) FROM tenant_members m WHERE m.tenant_id = t.id AND m.accepted_at IS NOT NULL) AS members
-      FROM tenants t
+      FROM tenants t WHERE t.id IN (SELECT id FROM dt)
     ) t
   ),
 
   'pages', jsonb_build_object(
     'created', (SELECT count(*) FROM pages),
     'published_now', (SELECT count(*) FROM pages WHERE status = 'published'),
-    'all_time_total', (SELECT count(*) FROM lp_pages WHERE NOT is_template AND NOT is_global),
-    'templates_total', (SELECT count(*) FROM lp_pages WHERE is_template OR is_global),
+    'all_time_total', (SELECT count(*) FROM lp_pages WHERE tenant_id IN (SELECT id FROM dt) AND NOT is_template AND NOT is_global),
+    'templates_total', (SELECT count(*) FROM lp_pages WHERE tenant_id IN (SELECT id FROM dt) AND (is_template OR is_global)),
     'account_microsites', (SELECT count(*) FROM pages WHERE account_id IS NOT NULL OR sfdc_account_id IS NOT NULL),
     'accounts_with_a_page', (SELECT count(DISTINCT coalesce(sfdc_account_id, account_id::text)) FROM pages WHERE account_id IS NOT NULL OR sfdc_account_id IS NOT NULL),
     'distinct_creators', (SELECT count(DISTINCT created_by) FROM pages WHERE created_by IS NOT NULL),
@@ -97,15 +104,15 @@ SELECT jsonb_pretty(jsonb_build_object(
     'by_month', (SELECT coalesce(jsonb_object_agg(m, n), '{}') FROM (SELECT to_char(created_at, 'YYYY-MM') m, count(*) n FROM gens GROUP BY 1) q),
     'by_endpoint', (SELECT coalesce(jsonb_object_agg(k, n), '{}') FROM (SELECT endpoint k, count(*) n FROM gens GROUP BY 1) q),
     'by_prompt_path', (SELECT coalesce(jsonb_object_agg(k, n), '{}') FROM (SELECT coalesce(prompt_path, 'unset') k, count(*) n FROM gens GROUP BY 1) q),
-    'jobs_by_kind_status', (SELECT coalesce(jsonb_agg(q), '[]') FROM (SELECT j.kind, j.status, count(*) AS n FROM lp_generation_jobs j, y WHERE j.created_at >= y.s AND j.created_at < y.e GROUP BY 1, 2 ORDER BY 1, 2) q),
-    'briefings', (SELECT count(*) FROM sales_briefings b, y WHERE b.created_at >= y.s AND b.created_at < y.e)
+    'jobs_by_kind_status', (SELECT coalesce(jsonb_agg(q), '[]') FROM (SELECT j.kind, j.status, count(*) AS n FROM lp_generation_jobs j, y WHERE j.tenant_id IN (SELECT id FROM dt) AND j.created_at >= y.s AND j.created_at < y.e GROUP BY 1, 2 ORDER BY 1, 2) q),
+    'briefings', (SELECT count(*) FROM sales_briefings b, y WHERE b.tenant_id IN (SELECT id FROM dt) AND b.created_at >= y.s AND b.created_at < y.e)
   ),
 
   'leads', jsonb_build_object(
     'total', (SELECT count(*) FROM leads),
     'real', (SELECT count(*) FROM real_leads),
     'test', (SELECT count(*) FROM leads WHERE is_test),
-    'all_time_total', (SELECT count(*) FROM lp_leads),
+    'all_time_total', (SELECT count(*) FROM lp_leads WHERE tenant_id IN (SELECT id FROM dt)),
     'pages_with_a_lead', (SELECT count(DISTINCT page_id) FROM real_leads),
     'by_month', (SELECT coalesce(jsonb_object_agg(m, n), '{}') FROM (SELECT to_char(created_at, 'YYYY-MM') m, count(*) n FROM real_leads GROUP BY 1) q),
     'by_page_mode', (SELECT coalesce(jsonb_object_agg(k, n), '{}') FROM (SELECT p.mode k, count(*) n FROM real_leads l JOIN lp_pages p ON p.id = l.page_id GROUP BY 1) q),
@@ -144,42 +151,42 @@ SELECT jsonb_pretty(jsonb_build_object(
   ),
 
   'testing', jsonb_build_object(
-    'tests_created', (SELECT count(*) FROM lp_tests t, y WHERE t.created_at >= y.s AND t.created_at < y.e),
-    'tests_by_status', (SELECT coalesce(jsonb_object_agg(k, n), '{}') FROM (SELECT t.status k, count(*) n FROM lp_tests t, y WHERE t.created_at >= y.s AND t.created_at < y.e GROUP BY 1) q),
-    'test_sessions', (SELECT count(*) FROM lp_sessions s, y WHERE s.created_at >= y.s AND s.created_at < y.e),
-    'events_by_type', (SELECT coalesce(jsonb_object_agg(k, n), '{}') FROM (SELECT ev.event_type k, count(*) n FROM lp_events ev, y WHERE ev.created_at >= y.s AND ev.created_at < y.e GROUP BY 1) q)
+    'tests_created', (SELECT count(*) FROM lp_tests t, y WHERE t.tenant_id IN (SELECT id FROM dt) AND t.created_at >= y.s AND t.created_at < y.e),
+    'tests_by_status', (SELECT coalesce(jsonb_object_agg(k, n), '{}') FROM (SELECT t.status k, count(*) n FROM lp_tests t, y WHERE t.tenant_id IN (SELECT id FROM dt) AND t.created_at >= y.s AND t.created_at < y.e GROUP BY 1) q),
+    'test_sessions', (SELECT count(*) FROM lp_sessions s JOIN lp_tests t ON t.id = s.test_id, y WHERE t.tenant_id IN (SELECT id FROM dt) AND s.created_at >= y.s AND s.created_at < y.e),
+    'events_by_type', (SELECT coalesce(jsonb_object_agg(k, n), '{}') FROM (SELECT ev.event_type k, count(*) n FROM lp_events ev LEFT JOIN lp_tests t ON t.id = ev.test_id LEFT JOIN lp_pages p ON p.id = ev.page_id, y WHERE coalesce(t.tenant_id, p.tenant_id) IN (SELECT id FROM dt) AND ev.created_at >= y.s AND ev.created_at < y.e GROUP BY 1) q)
   ),
 
   'sales', jsonb_build_object(
-    'accounts_total', (SELECT count(*) FROM sales_accounts),
-    'contacts_total', (SELECT count(*) FROM sales_contacts),
-    'personalized_links_created', (SELECT count(*) FROM sales_hotlinks h, y WHERE h.created_at >= y.s AND h.created_at < y.e),
+    'accounts_total', (SELECT count(*) FROM sales_accounts WHERE tenant_id IN (SELECT id FROM dt)),
+    'contacts_total', (SELECT count(*) FROM sales_contacts WHERE tenant_id IN (SELECT id FROM dt)),
+    'personalized_links_created', (SELECT count(*) FROM sales_hotlinks h, y WHERE h.tenant_id IN (SELECT id FROM dt) AND h.created_at >= y.s AND h.created_at < y.e),
     'emails_sent', (SELECT count(*) FROM sends WHERE sent_at IS NOT NULL),
     'emails_opened', (SELECT count(*) FROM sends WHERE opened_at IS NOT NULL),
     'emails_clicked', (SELECT count(*) FROM sends WHERE clicked_at IS NOT NULL),
     'emails_bounced', (SELECT count(*) FROM sends WHERE bounced_at IS NOT NULL),
     'emails_by_month', (SELECT coalesce(jsonb_object_agg(m, n), '{}') FROM (SELECT to_char(sent_at, 'YYYY-MM') m, count(*) n FROM sends WHERE sent_at IS NOT NULL GROUP BY 1) q),
-    'campaigns', (SELECT count(*) FROM sales_email_campaigns c, y WHERE c.created_at >= y.s AND c.created_at < y.e),
+    'campaigns', (SELECT count(*) FROM sales_email_campaigns c, y WHERE c.tenant_id IN (SELECT id FROM dt) AND c.created_at >= y.s AND c.created_at < y.e),
     'signals', (SELECT count(*) FROM signals),
     'signals_by_type', (SELECT coalesce(jsonb_object_agg(k, n), '{}') FROM (SELECT type k, count(*) n FROM signals GROUP BY 1) q),
     'accounts_with_a_signal', (SELECT count(DISTINCT account_id) FROM signals WHERE account_id IS NOT NULL),
-    'partner_rooms', (SELECT count(*) FROM lp_room_settings r, y WHERE r.created_at >= y.s AND r.created_at < y.e),
-    'partner_room_members', (SELECT count(*) FROM lp_room_members r, y WHERE r.created_at >= y.s AND r.created_at < y.e)
+    'partner_rooms', (SELECT count(*) FROM lp_room_settings r, y WHERE r.tenant_id IN (SELECT id FROM dt) AND r.created_at >= y.s AND r.created_at < y.e),
+    'partner_room_members', (SELECT count(*) FROM lp_room_members r, y WHERE r.tenant_id IN (SELECT id FROM dt) AND r.created_at >= y.s AND r.created_at < y.e)
   ),
 
   'people', jsonb_build_object(
-    'users_total', (SELECT count(*) FROM app_users),
-    'users_added', (SELECT count(*) FROM app_users u, y WHERE u.created_at >= y.s AND u.created_at < y.e),
-    'users_added_by_month', (SELECT coalesce(jsonb_object_agg(m, n), '{}') FROM (SELECT to_char(u.created_at, 'YYYY-MM') m, count(*) n FROM app_users u, y WHERE u.created_at >= y.s AND u.created_at < y.e GROUP BY 1) q),
-    'logged_in_this_year', (SELECT count(*) FROM app_users u, y WHERE u.last_login_at >= y.s),
-    'logged_in_last_30d', (SELECT count(*) FROM app_users WHERE last_login_at >= now() - interval '30 days'),
-    'logged_in_last_90d', (SELECT count(*) FROM app_users WHERE last_login_at >= now() - interval '90 days'),
-    'by_role', (SELECT coalesce(jsonb_object_agg(k, n), '{}') FROM (SELECT role k, count(*) n FROM app_users GROUP BY 1) q)
+    'users_total', (SELECT count(*) FROM du),
+    'users_added', (SELECT count(*) FROM du u, y WHERE u.created_at >= y.s AND u.created_at < y.e),
+    'users_added_by_month', (SELECT coalesce(jsonb_object_agg(m, n), '{}') FROM (SELECT to_char(u.created_at, 'YYYY-MM') m, count(*) n FROM du u, y WHERE u.created_at >= y.s AND u.created_at < y.e GROUP BY 1) q),
+    'logged_in_this_year', (SELECT count(*) FROM du u, y WHERE u.last_login_at >= y.s),
+    'logged_in_last_30d', (SELECT count(*) FROM du WHERE last_login_at >= now() - interval '30 days'),
+    'logged_in_last_90d', (SELECT count(*) FROM du WHERE last_login_at >= now() - interval '90 days'),
+    'by_role', (SELECT coalesce(jsonb_object_agg(k, n), '{}') FROM (SELECT role k, count(*) n FROM du GROUP BY 1) q)
   ),
 
   'library', jsonb_build_object(
-    'forms', (SELECT count(*) FROM lp_forms),
-    'media_assets', (SELECT count(*) FROM lp_media),
-    'media_added', (SELECT count(*) FROM lp_media m, y WHERE m.created_at >= y.s AND m.created_at < y.e)
+    'forms', (SELECT count(*) FROM lp_forms WHERE tenant_id IN (SELECT id FROM dt)),
+    'media_assets', (SELECT count(*) FROM lp_media WHERE tenant_id IN (SELECT id FROM dt)),
+    'media_added', (SELECT count(*) FROM lp_media m, y WHERE m.tenant_id IN (SELECT id FROM dt) AND m.created_at >= y.s AND m.created_at < y.e)
   )
 ));
