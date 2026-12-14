@@ -304,8 +304,8 @@
   .exhibit table { width: 100%; border-collapse: collapse; font-family: var(--sans); font-size: 15px; font-variant-numeric: tabular-nums; }
   .exhibit th { text-align: left; font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 6px 0; border-bottom: 1px solid var(--ink); }
   .exhibit td { padding: 9px 0; border-bottom: 1px solid var(--hair); }
-  .exhibit th:last-child, .exhibit td:last-child { text-align: right; }
-  .exhibit td:last-child { font-weight: 600; }
+  .exhibit th:not(:first-child), .exhibit td:not(:first-child) { text-align: right; padding-left: 10px; }
+  .exhibit td:last-child:nth-child(2) { font-weight: 600; }
   .a-body .exhibit .src { margin: 10px 0 0; font-family: var(--sans); font-size: 12.5px; line-height: 1.5; color: var(--muted); }
   .sources { margin-top: 2em; padding-top: 16px; border-top: 1px solid var(--ink); font-family: var(--sans); }
   .sources h3 { font-size: 12px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; margin-bottom: 8px; }
@@ -616,6 +616,7 @@
           <article class="story"><h3><a href="#" data-story="revenue-cycle">The revenue-cycle handoffs where collections leak</a></h3><p class="dek">Most lost revenue disappears in the gaps between one person and the next.</p><span class="meta"><span data-rt="revenue-cycle"></span></span></article>
           <article class="story"><h3><a href="#" data-story="procurement">Procurement at scale: where standardization pays first</a></h3><p class="dek">Supplies, lab and equipment — ranked by speed to savings.</p><span class="meta"><span data-rt="procurement"></span></span></article>
           <article class="story"><h3><a href="#" data-story="lab-consolidation">Lab consolidation without a mandate</a></h3><p class="dek">Why persuasion outperforms policy.</p><span class="meta"><span data-rt="lab-consolidation"></span></span></article>
+          <article class="story"><span class="kicker dark">From Dandy</span><h3><a href="#" data-story="lab-lever">The same-store lever hiding in the lab bill</a></h3><p class="dek">What fewer visits and fewer remakes are worth, modeled for one office.</p><span class="meta"><span data-rt="lab-lever"></span></span></article>
         </div>
         <div class="desk">
           <h2>Clinical</h2>
@@ -786,6 +787,67 @@
 <li>ADA Health Policy Institute, <a href="https://www.ada.org/resources/research/health-policy-institute/dentist-workforce/dental-hygienist-shortage" target="_blank" rel="noopener">dental hygienist shortage analysis</a>, April 2026.</li>
 <li>Park Dental Partners, <a href="https://www.sec.gov/Archives/edgar/data/2069604/000110465925086768/tm2514579-4_s1.htm" target="_blank" rel="noopener">Form S-1</a>, September 2025, and quarterly results through the third quarter of 2026.</li>
 <li>Planet DDS, <a href="https://www.planetdds.com/wp-content/uploads/2026/05/PDDS-2026-DSO-Outlook-DeepDive-051526.pdf" target="_blank" rel="noopener">2026 Dental Industry Outlook: Deep Dive</a>, May 2026.</li>
+</ol></div>
+</article>
+
+<article data-slug="lab-lever" data-kicker="From Dandy" data-desk="Dandy" data-note="Disclosure: DSO Now is published by Dandy, a dental lab, and this article was written by Dandy. The dollar figures are modeled for a typical office using the assumptions shown, before lab pricing. Customer results were reported by those customers and have not been independently verified.">
+<h1>The same-store lever hiding in the lab bill</h1>
+<p class="dek">Most groups manage the dental lab as a cost to hold down. A simple model suggests its larger effect is on the schedule, and that the chair time it returns is worth more than the invoice.</p>
+<p>When DSO leaders list the levers for same-store growth, the list is familiar: new patients, hygiene recall, case acceptance and completion, the revenue cycle, clinician retention. The dental lab is rarely on it. In most groups the lab is a line on the P&amp;L, managed by negotiating unit prices and steering clinicians toward cheaper options.</p>
+<p>That is a reasonable way to manage an invoice. It measures what a case costs and nothing else. It does not show how many appointments the case took, how often it came back, or how long a chair was tied up as a result. Restorative work is among the largest sources of production in a general practice, and every case passes through a lab. What the lab does to the schedule is therefore a same-store question.</p>
+<p>This article sizes that effect for one typical office, using published benchmarks where they exist and stating every assumption so that a reader can substitute their own.</p>
+<h2>Where the hours go</h2>
+<p>Two things turn a lab case into lost chair time.</p>
+<p><b>Appointments per case.</b> A conventional denture usually takes four to five visits. Digital workflows can bring that down to two. The visits are no shorter. There are simply fewer of them, and each one removed is a slot another patient can use.</p>
+<p><b>Remakes.</b> A restoration that does not fit means a second seating, typically 45 minutes to an hour. The best U.S. benchmark, from the National Dental Practice-Based Research Network, puts the remake rate for single-unit crowns at 3.8%. Rates that count every restoration type, adjustments and retakes run higher, and the model below uses 6%. Many remakes also begin before the lab is involved, with a missed margin or a poor bite at the scan, which is why a lab that reviews the scan while the patient is still in the chair can prevent some of them.</p>
+<h2>A typical office, modeled</h2>
+<figure class="exhibit">
+<figcaption>The assumptions</figcaption>
+<table>
+<tr><th>Input</th><th>Base case</th></tr>
+<tr><td>Dentists</td><td>2</td></tr>
+<tr><td>Single-unit crowns per month</td><td>36</td></tr>
+<tr><td>Denture and partial cases per month</td><td>5</td></tr>
+<tr><td>Denture appointments saved per case</td><td>2, at 45 minutes each</td></tr>
+<tr><td>All-in remake rate today</td><td>6%</td></tr>
+<tr><td>Reduction in remakes</td><td>20%</td></tr>
+<tr><td>Share of opened hours refilled</td><td>80%</td></tr>
+<tr><td>Production per chair hour</td><td>$450</td></tr>
+<tr><td>Flow-through to EBITDA</td><td>62%</td></tr>
+</table>
+<p class="src">Crown volume is based on National Dental PBRN data and production per hour on Planet DDS 2026 data. Denture volume, the blended remake rate, the refill rate and the flow-through are Dandy estimates.</p>
+</figure>
+<p>On those inputs, five denture cases a month at two fewer visits each open about 90 chair hours a year. Roughly 490 lab cases at a 6% remake rate produce about 30 remakes, and a 20% reduction avoids six of them, which returns another six hours. That is about 96 hours a year, or twelve chair days, in an office that has added no staff and no operatories.</p>
+<p>If 80% of those hours are refilled at $450 an hour, the office adds about $34,500 of production and, at 62% flow-through, about $21,400 of EBITDA. Avoided remake fees add roughly $1,500. The total is close to $23,000 per office per year.</p>
+<blockquote>About 96 hours a year, or twelve chair days, in an office that has added no staff and no operatories.</blockquote>
+<h2>The assumption that matters most</h2>
+<p>Opened hours are worth nothing until something fills them. Overdue recall, treatment that was diagnosed and never scheduled, and new patients are the usual sources, and offices differ widely in how much of that demand they have waiting. The table shows how the result moves with the refill rate and with production per hour.</p>
+<figure class="exhibit">
+<figcaption>Annual EBITDA from opened capacity, one office</figcaption>
+<table>
+<tr><th>Hours refilled</th><th>$350 an hour</th><th>$450</th><th>$550</th></tr>
+<tr><td>50%</td><td>$10.4K</td><td>$13.4K</td><td>$16.4K</td></tr>
+<tr><td>65%</td><td>$13.5K</td><td>$17.4K</td><td>$21.3K</td></tr>
+<tr><td>80%</td><td>$16.6K</td><td>$21.4K</td><td>$26.2K</td></tr>
+</table>
+<p class="src">About 96 chair hours opened a year, at 62% flow-through. Before lab pricing and excluding avoided remake fees.</p>
+</figure>
+<p>An office that refills only half the time at a lower hourly rate still gains about $10,000. One that refills well gains more than twice that. A group should test its own refill rate before it believes any of the figures above.</p>
+<h2>From one office to a network</h2>
+<p>Clinicians are rarely required to use one lab, so volume moves doctor by doctor. A network figure has to allow for that. If half of the lab volume in a 100-office group moved to a workflow that performed as modeled, the result would be about $1.1 million of EBITDA a year, without a new location.</p>
+<p>Results reported by Dandy customers are in the range the model assumes. Dental Care Alliance reported denture appointments falling from between four and six to two or three. Enable Dental reported about 1.6 fewer appointments per denture in a six-month pilot. Apex Dental Partners reported a 50% reduction in denture appointments and a 29% reduction in its remake rate.</p>
+<h2>What the model leaves out</h2>
+<p><b>Price.</b> Every figure here is before lab pricing. In the base case a denture workflow that saves two visits returns about $335 of EBITDA per case. That is the most a group should be willing to pay in extra lab fees for it.</p>
+<p><b>Weak inputs.</b> Denture volume drives most of the result and is the least well-documented assumption. No U.S. benchmark blends remake rates across every restoration type. Replace both with your own numbers first.</p>
+<p><b>Production growth.</b> Higher case acceptance, dentures and implants kept in-house, and add-on products such as night guards may be worth more than the capacity effect. They depend too heavily on each group’s own volumes to be modeled for a typical office, and they are not counted here.</p>
+<h2>Five numbers to ask for</h2>
+<p>The model runs on five inputs: the number of offices, denture and partial cases per month, crowns per month, the all-in remake rate including adjustments and retakes, and appointments per denture today. Most labs report on orders and turnaround. Few report appointments per case or remakes by clinician. A group that cannot get those numbers from its lab has learned something useful about how the lab is being managed.</p>
+<div class="take"><h3>The short version</h3><ul><li>Lab strategy is usually managed on invoice price, which ignores what a case does to the schedule.</li><li>Fewer denture visits and fewer remakes open about 96 chair hours a year in a typical two-dentist office.</li><li>Refilled at 80%, that is roughly $23,000 of EBITDA per office, before lab pricing.</li><li>The refill rate and denture volume drive the result. Test both with your own data.</li></ul></div>
+<div class="sources"><h3>Sources</h3><ol>
+<li>McCracken et al., <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC7005880/" target="_blank" rel="noopener">remake rates for single-unit crowns</a>, National Dental PBRN, Journal of Prosthodontics, 2019.</li>
+<li>National Dental PBRN, <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5793929/" target="_blank" rel="noopener">impression evaluation and laboratory use for single-unit crowns</a>.</li>
+<li>Planet DDS, <a href="https://www.planetdds.com/wp-content/uploads/2026/05/PDDS-2026-DSO-Outlook-DeepDive-051526.pdf" target="_blank" rel="noopener">2026 Dental Industry Outlook: Deep Dive</a>.</li>
+<li>Dandy customer case studies: Dental Care Alliance, Enable Dental and Apex Dental Partners.</li>
 </ol></div>
 </article>
 
