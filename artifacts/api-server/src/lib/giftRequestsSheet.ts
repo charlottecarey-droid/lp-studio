@@ -20,7 +20,7 @@ import { db, pool, lpPagesTable, lpIntegrationsTable, salesContactsTable } from 
 import { logger } from "./logger";
 import { getIntegration, upsertIntegration } from "./lpIntegrationsStore";
 import { readTabValues, writeCells, type SheetsConfig } from "./google-sheets";
-import { campaignGiftPages, GIFT_SOURCE_SLUGS } from "./giftPagesSheet";
+import { addShipStatus, campaignGiftPages, GIFT_SOURCE_SLUGS } from "./giftPagesSheet";
 import { isTestGiftPage } from "./giftPagesSheetRows";
 import { loadRepDirectory, sanitizeGiftProps } from "./sales/rep-directory";
 import { generatePagesFromTemplate } from "./bulkGeneratePages";
@@ -28,8 +28,10 @@ import { isUniqueViolation } from "./dbErrors";
 import { parseTemplatesTab, type EmailTemplate } from "./giftRequestEmail";
 import { checkGiftLink, sendGiftRequestEmail, sheetEmailsInLastDay } from "./giftRequestSend";
 import { marketoService } from "./marketo-service";
-import { syncLinksToMarketoStaticList } from "./notifications";
-import { loadTrackPages, markTracked, trackingBatch, type TrackKind } from "./giftMarketoTracking";
+import { sendGiftRepAlertEmail, syncLinksToMarketoStaticList } from "./notifications";
+import { ALERT_KINDS, loadRepTold, markRepTold, repAlertEmail, repDigests, type RepAlertItem } from "./giftRepAlerts";
+import { blockedRecipients, giftBrandName, recipientAlertEmail, recipientAlerts, sendRecipientAlert } from "./giftRecipientAlerts";
+import { loadTeamClaims, loadTrackPages, markTeamClaims, markTracked, teamClaimBatch, trackingBatch, trackingExtra, withTeamDates, type TeamClaim, type TrackKind } from "./giftMarketoTracking";
 import { parseNoteOptions, makeLimiter, marketoLeads, marketoOutcomes, parseRequestsTab, planRequests, planSends, sendWritesFor, writesFor, REQUEST_TIERS, type CellNote, type CreateRequest, type RequestAudience, type RequestTier, type RequestsTab } from "./giftRequestRows";
 
 export const GIFT_REQUESTS_PROVIDER = "gift_requests";
@@ -86,6 +88,15 @@ export interface GiftRequestsRun {
   /** People added to the Marketo "page made" and "claimed" tracking lists. */
   tracked?: number;
   trackedClaims?: number;
+  /** People added to the Marketo "shipped" and "delivered" tracking lists. */
+  trackedShipped?: number;
+  trackedDelivered?: number;
+  /** Emails Marketo had no record for and created during tracking (new leads in Salesforce). */
+  newInMarketo?: string[];
+  /** Gifts a rep was emailed about (shipped or delivered) in this check. */
+  repAlerts?: number;
+  /** Recipients emailed that their gift shipped or was delivered in this check. */
+  recipientAlerts?: number;
   problems: string[];
 }
 
@@ -101,6 +112,10 @@ export interface GiftRequestsConfig {
   /** What happens to rows whose "Approved to send?" says yes: nothing, an email from LP Studio, or a push to Marketo (which sends). */
   sendVia: SendVia;
   sendPerRun: number;
+  /** Email the rep who sent a gift when it ships and when it's delivered. */
+  repAlerts: boolean;
+  /** Email the person receiving a gift when it ships and when it's delivered (customer-facing). */
+  recipientAlerts: boolean;
   /** The Marketo static list and the lead fields (REST API names) the link and rep go on. */
   marketo: MarketoTarget;
   /** Site address links are built on, saved whenever someone opens the setup. */
@@ -111,12 +126,70 @@ export interface GiftRequestsConfig {
 
 export type SendVia = "off" | "email" | "marketo";
 export const SEND_VIA: SendVia[] = ["off", "email", "marketo"];
-/** listId is where approved rows go to be emailed; pageListId and claimedListId are tracking lists (see giftMarketoTracking). */
-export interface MarketoTarget { listId: string; linkField: string; repNameField: string; repEmailField: string; tierField: string; pageListId: string; claimedListId: string }
-export const MARKETO_KEYS = ["listId", "linkField", "repNameField", "repEmailField", "tierField", "pageListId", "claimedListId"] as const;
-export const MARKETO_LIST_KEYS: ReadonlyArray<(typeof MARKETO_KEYS)[number]> = ["listId", "pageListId", "claimedListId"];
+/**
+ * listId is where approved rows go to be emailed. The other four lists are
+ * tracking lists, and the four fields after them carry the gift, the claimed
+ * date and the ship / delivered dates onto the lead (see giftMarketoTracking).
+ */
+export interface MarketoTarget {
+  listId: string; linkField: string; repNameField: string; repEmailField: string; tierField: string;
+  pageListId: string; claimedListId: string; shippedListId: string; deliveredListId: string;
+  giftField: string; claimedDateField: string; shipDateField: string; deliveredDateField: string;
+}
+export const MARKETO_KEYS = ["listId", "linkField", "repNameField", "repEmailField", "tierField", "pageListId", "claimedListId", "shippedListId", "deliveredListId", "giftField", "claimedDateField", "shipDateField", "deliveredDateField"] as const;
+export const MARKETO_LIST_KEYS: ReadonlyArray<(typeof MARKETO_KEYS)[number]> = ["listId", "pageListId", "claimedListId", "shippedListId", "deliveredListId"];
 /** Most rows handed to Marketo in one check (one request's worth). */
 const MARKETO_PER_RUN = 300;
+/** Most gifts reps are told about (shipped, and again delivered) in one check. */
+const REP_ALERTS_PER_RUN = 200;
+/** Most recipients emailed about shipping or delivery in one check. */
+const RECIPIENT_ALERTS_PER_RUN = 100;
+
+/** Every gift someone could be told about: one per single-person page, one per person on a team page. */
+function alertItems(tracked: Awaited<ReturnType<typeof loadTrackPages>>, teamClaims: TeamClaim[]): RepAlertItem[] {
+  return [
+    ...tracked.map((p) => ({
+      pageId: p.id, recipientEmail: p.email, repEmail: p.repEmail ?? "", name: [p.firstName, p.lastName].filter(Boolean).join(" "), firstName: p.firstName, company: p.company, gift: p.gift ?? "", link: p.link,
+      shipped: !!p.shipped, delivered: !!p.delivered, shippedOn: p.shippedOn ?? "", deliveredOn: p.deliveredOn ?? "",
+    })),
+    ...teamClaims.map((c) => ({
+      pageId: c.pageId, recipientEmail: c.email, repEmail: c.repEmail ?? "", name: [c.firstName, c.lastName].filter(Boolean).join(" "), firstName: c.firstName, company: c.company, gift: c.gift, link: "",
+      shipped: !!c.shipped, delivered: !!c.delivered, shippedOn: c.shippedOn ?? "", deliveredOn: c.deliveredOn ?? "",
+    })),
+  ];
+}
+
+/** This campaign's gift pages (test pages left out) with ship and delivered dates, and the people on its team pages. */
+async function loadGiftState(tenantId: number, origin: string): Promise<{ tracked: Awaited<ReturnType<typeof loadTrackPages>>; teamClaims: TeamClaim[] }> {
+  const all = (await campaignGiftPages(tenantId, origin)).pages.filter((p) => !isTestGiftPage(p));
+  // Ship and delivered dates live on the gifting sheet, not in LP Studio.
+  const teamDates = await addShipStatus(tenantId, all);
+  const tracked = await loadTrackPages(tenantId, all);
+  const repOf = new Map(all.map((p) => [p.id, (p.repEmail ?? "").trim().toLowerCase()]));
+  const teamClaims = withTeamDates(await loadTeamClaims(tenantId, all), new Map(all.map((p) => [p.id, p.slug])), teamDates).map((c) => ({ ...c, repEmail: repOf.get(c.pageId) ?? "" }));
+  return { tracked, teamClaims };
+}
+
+/**
+ * Turning recipient emails on: every gift that has already shipped or been
+ * delivered is recorded as told, with nothing sent, so customers only ever
+ * hear about dates entered from now on. Returns how many gifts that covered.
+ */
+export async function baselineRecipientAlerts(tenantId: number): Promise<number> {
+  const { config } = await loadGiftRequests(tenantId);
+  const { tracked, teamClaims } = await loadGiftState(tenantId, config.origin);
+  const items = alertItems(tracked, teamClaims);
+  let covered = 0;
+  for (const kind of ALERT_KINDS) {
+    const due = items.filter((it) => (kind === "shipped" ? it.shipped : it.delivered));
+    if (!due.length) continue;
+    const told = await loadRepTold(tenantId, kind, due.map((it) => it.pageId), "recipient");
+    const fresh = due.filter((it) => !told.get(it.pageId)?.has(it.recipientEmail));
+    await markRepTold(tenantId, kind, fresh, "recipient");
+    covered += fresh.length;
+  }
+  return covered;
+}
 
 const num = (v: unknown, fallback: number, max: number): number => {
   const n = Number(v);
@@ -151,6 +224,8 @@ export function readGiftRequestsConfig(raw: unknown): GiftRequestsConfig {
     sendVia: SEND_VIA.includes(c.sendVia as SendVia) ? (c.sendVia as SendVia) : c.sendEnabled === true ? "email" : "off",
     marketo: Object.fromEntries(MARKETO_KEYS.map((k) => [k, typeof (c.marketo as Record<string, unknown> | undefined)?.[k] === "string" ? String((c.marketo as Record<string, unknown>)[k]).trim().slice(0, 80) : ""])) as unknown as MarketoTarget,
     sendPerRun: num(c.sendPerRun, 25, 100),
+    repAlerts: c.repAlerts === true,
+    recipientAlerts: c.recipientAlerts === true,
     origin: typeof c.origin === "string" ? c.origin.replace(/\/+$/, "") : "",
     presets,
     lastRun: c.lastRun && typeof c.lastRun === "object" ? (c.lastRun as GiftRequestsRun) : null,
@@ -282,6 +357,7 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
   // Newest first: an email's most recent page wins.
   for (const p of pages) if (p.recipientEmail && !existing.has(p.recipientEmail)) existing.set(p.recipientEmail, p.url ?? "");
   const reps = await loadRepDirectory(tenantId);
+  let loadedState: ReturnType<typeof giftState> | null = null;
   const tiersReady = new Set(REQUEST_TIERS.filter((t) => cfg.presets[t]));
   const pageLimits = makeLimiter(cfg.perRun, cfg.dayLimit, cfg.repDayLimit, await sheetPagesInLastDay(tenantId));
   const today = new Date().toISOString().slice(0, 10);
@@ -362,32 +438,151 @@ async function runLocked(tenantId: number): Promise<GiftRequestsRun> {
   }
   if (!tabsRead && !run.problems.length) run.problems.push(`The sheet has no ${SHOWN_REQUEST_TABS.map((t) => `"${t}"`).join(" or ")} tab.`);
   await trackInMarketo();
+  await alertReps();
+  await alertRecipients();
   return run;
 
-  /** Everyone with a gift page, and everyone who claimed, onto their Marketo tracking lists. Whatever the send choice. */
+  /**
+   * This campaign's gift pages with their ship and delivered dates, and the
+   * people who claimed on team pages. Read once per check, after page
+   * creation, for the Marketo lists and the rep emails alike.
+   */
+  function giftState(): Promise<{ tracked: Awaited<ReturnType<typeof loadTrackPages>>; teamClaims: TeamClaim[] }> {
+    return (loadedState ??= (async () => {
+      // Read now, not at the start: this check's new pages count too.
+      const state = await loadGiftState(tenantId, cfg.origin);
+      const repName = (email: string | undefined): string => (email ? reps.get(email)?.name ?? "" : "");
+      return { tracked: state.tracked.map((p) => ({ ...p, repName: repName(p.repEmail) })), teamClaims: state.teamClaims.map((c) => ({ ...c, repName: repName(c.repEmail) })) };
+    })());
+  }
+
+  /**
+   * Everyone with a gift page, everyone who claimed, and everyone whose gift
+   * has shipped or been delivered, onto their Marketo tracking lists, with the
+   * gift, the dates and the sending rep on the lead. Whatever the send choice.
+   */
   async function trackInMarketo(): Promise<void> {
-    const lists: Array<[TrackKind, string]> = [["page", cfg.marketo.pageListId], ["claimed", cfg.marketo.claimedListId]];
+    const m = cfg.marketo;
+    const lists: Array<[TrackKind, string, string]> = [["page", m.pageListId, "page made"], ["claimed", m.claimedListId, "claimed"], ["shipped", m.shippedListId, "shipped"], ["delivered", m.deliveredListId, "delivered"]];
     if (!lists.some(([, id]) => id)) return;
+    const withDetails = !!(m.giftField || m.claimedDateField);
+    const withRep = !!(m.repNameField || m.repEmailField);
+    let tracked: Awaited<ReturnType<typeof loadTrackPages>>;
+    let teamClaims: TeamClaim[] = [];
+    let creds: NonNullable<typeof marketo>;
     try {
-      const creds = marketo ?? (await marketoService.getFormSyncCredentials(tenantId));
-      if (!creds) { run.problems.push("Marketo tracking lists are set, but Marketo isn't connected for this workspace."); return; }
-      // Read again: this check's new pages count too.
-      const fresh = await campaignGiftPages(tenantId, cfg.origin);
-      const tracked = await loadTrackPages(tenantId, fresh.pages.filter((p) => !isTestGiftPage(p)));
-      for (const [kind, listId] of lists) {
-        if (!listId) continue;
-        const batch = trackingBatch(tracked, kind, MARKETO_PER_RUN);
-        if (!batch.leads.length) continue;
-        const result = await syncLinksToMarketoStaticList(creds, {
-          listId, linkFieldName: cfg.marketo.linkField, allowNoLink: true,
-          rows: batch.leads.map((l) => ({ email: l.email, firstName: l.firstName, lastName: l.lastName, company: l.company, link: l.link })),
-        });
-        await markTracked(tenantId, kind, batch.pagesFor(result.listed));
-        if (kind === "page") run.tracked = result.listed.length; else run.trackedClaims = result.listed.length;
-        if (result.failed) run.problems.push(`Marketo turned down ${result.failed} ${result.failed === 1 ? "person" : "people"} for the ${kind === "page" ? "page made" : "claimed"} list${result.reasons[0] ? `: ${result.reasons[0]}` : "."}`);
-      }
+      const got = marketo ?? (await marketoService.getFormSyncCredentials(tenantId));
+      if (!got) { run.problems.push("Marketo tracking lists are set, but Marketo isn't connected for this workspace."); return; }
+      creds = got;
+      ({ tracked, teamClaims } = await giftState());
     } catch (err) {
       run.problems.push(`Marketo tracking: ${err instanceof Error ? err.message : "the push failed"}`);
+      return;
+    }
+    /** People Marketo had no record for, so it made one (they reach Salesforce as new leads). */
+    const newPeople: string[] = [];
+    // One list failing (a mistyped field name, say) doesn't hold up the others.
+    for (const [kind, listId, label] of lists) {
+      if (!listId) continue;
+      try {
+        const batch = trackingBatch(tracked, kind, MARKETO_PER_RUN, withDetails, withRep);
+        if (!batch.leads.length) continue;
+        const result = await syncLinksToMarketoStaticList(creds, {
+          listId, linkFieldName: m.linkField, allowNoLink: true, preferExisting: true,
+          rows: batch.leads.map((l) => ({ email: l.email, firstName: l.firstName, lastName: l.lastName, company: l.company, link: l.link, extra: trackingExtra(l, kind, m), sfdcId: l.sfdcId })),
+        });
+        newPeople.push(...result.newPeople);
+        await markTracked(tenantId, kind, batch.pagesFor(result.listed), withDetails, withRep);
+        const n = result.listed.length;
+        if (kind === "page") run.tracked = n; else if (kind === "claimed") run.trackedClaims = n; else if (kind === "shipped") run.trackedShipped = n; else run.trackedDelivered = n;
+        if (result.failed) run.problems.push(`Marketo turned down ${result.failed} ${result.failed === 1 ? "person" : "people"} for the ${label} list${result.reasons[0] ? `: ${result.reasons[0]}` : "."}`);
+      } catch (err) {
+        run.problems.push(`Marketo tracking (${label} list): ${err instanceof Error ? err.message : "the push failed"}`);
+      }
+    }
+    // Team pages: each person who claimed, under the email they typed, then
+    // again when their own gift ships and is delivered. Their gift-link field
+    // is left alone (the link is the team's, not theirs).
+    for (const [kind, listId, label] of lists) {
+      if (kind === "page" || !listId || !teamClaims.length) continue;
+      try {
+        const batch = teamClaimBatch(teamClaims, kind, MARKETO_PER_RUN);
+        if (!batch.leads.length) continue;
+        const result = await syncLinksToMarketoStaticList(creds, {
+          listId, linkFieldName: "", allowNoLink: true, preferExisting: true,
+          rows: batch.leads.map((c) => ({ email: c.email, firstName: c.firstName, lastName: c.lastName, company: c.company, link: "", extra: trackingExtra(c, kind, m) })),
+        });
+        newPeople.push(...result.newPeople);
+        await markTeamClaims(tenantId, kind, batch.marksFor(result.listed));
+        const n = result.listed.length;
+        if (kind === "claimed") run.trackedClaims = (run.trackedClaims ?? 0) + n; else if (kind === "shipped") run.trackedShipped = (run.trackedShipped ?? 0) + n; else run.trackedDelivered = (run.trackedDelivered ?? 0) + n;
+        if (result.failed) run.problems.push(`Marketo turned down ${result.failed} ${result.failed === 1 ? "person" : "people"} from a team page for the ${label} list${result.reasons[0] ? `: ${result.reasons[0]}` : "."}`);
+      } catch (err) {
+        run.problems.push(`Marketo tracking (team pages, ${label} list): ${err instanceof Error ? err.message : "the push failed"}`);
+      }
+    }
+    if (newPeople.length) run.newInMarketo = [...new Set(newPeople)].slice(0, 50);
+  }
+
+  /**
+   * The rep who sent each gift hears when it ships and when it's delivered:
+   * one email per rep and kind for everything new since the last check. Only
+   * when the admin has turned it on, and only to reps in the library.
+   */
+  async function alertReps(): Promise<void> {
+    if (!cfg.repAlerts) return;
+    try {
+      const { tracked, teamClaims } = await giftState();
+      const items = alertItems(tracked, teamClaims);
+      for (const kind of ALERT_KINDS) {
+        const due = items.filter((it) => (kind === "shipped" ? it.shipped : it.delivered));
+        if (!due.length) continue;
+        const told = await loadRepTold(tenantId, kind, due.map((it) => it.pageId));
+        const { digests } = repDigests(due, kind, told, (email) => reps.has(email), REP_ALERTS_PER_RUN);
+        for (const d of digests) {
+          const mail = repAlertEmail(d, reps.get(d.repEmail)?.firstName || (reps.get(d.repEmail)?.name ?? "").split(/\s+/)[0] || "");
+          if (!(await sendGiftRepAlertEmail({ recipientEmail: d.repEmail, subject: mail.subject, html: mail.html, tenantId }))) {
+            run.problems.push(`Couldn't email ${d.repEmail} about ${d.items.length === 1 ? "a gift" : `${d.items.length} gifts`} that ${kind === "shipped" ? "shipped" : "was delivered"}; it will be tried again.`);
+            continue;
+          }
+          await markRepTold(tenantId, kind, d.items);
+          run.repAlerts = (run.repAlerts ?? 0) + d.items.length;
+        }
+      }
+    } catch (err) {
+      run.problems.push(`Rep shipping emails: ${err instanceof Error ? err.message : "couldn't be sent"}`);
+    }
+  }
+
+  /**
+   * The person receiving a gift hears when it ships and when it's delivered.
+   * Only when the admin has turned it on; never for gifts that had already
+   * shipped or arrived then (the switch records those as told).
+   */
+  async function alertRecipients(): Promise<void> {
+    if (!cfg.recipientAlerts) return;
+    try {
+      const { tracked, teamClaims } = await giftState();
+      // A customer is only told on a real date: a cell saying "pending" or "yes" emails nobody.
+      const items = alertItems(tracked, teamClaims)
+        .map((it) => ({ ...it, shipped: it.shipped && !!it.shippedOn, delivered: it.delivered && !!it.deliveredOn }))
+        .filter((it) => it.shipped || it.delivered);
+      if (!items.length) return;
+      const ids = items.map((it) => it.pageId);
+      const told = { shipped: await loadRepTold(tenantId, "shipped", ids, "recipient"), delivered: await loadRepTold(tenantId, "delivered", ids, "recipient") };
+      const { send } = recipientAlerts(items, told, await blockedRecipients(tenantId, items.map((it) => it.recipientEmail)), RECIPIENT_ALERTS_PER_RUN);
+      let failed = 0, why = "";
+      const brand = send.length ? await giftBrandName(tenantId) : "";
+      for (const a of send) {
+        const result = await sendRecipientAlert(tenantId, a.item.recipientEmail, recipientAlertEmail(a, brand), brand, reps.get(a.item.repEmail)?.email ?? "");
+        if (!result.ok) { failed++; why ||= result.error; continue; }
+        await markRepTold(tenantId, a.kind, [a.item], "recipient");
+        if (a.skipsShipped) await markRepTold(tenantId, "shipped", [a.item], "recipient");
+        run.recipientAlerts = (run.recipientAlerts ?? 0) + 1;
+      }
+      if (failed) run.problems.push(`Couldn't email ${failed} ${failed === 1 ? "recipient" : "recipients"} about shipping or delivery (${why}); it will be tried again.`);
+    } catch (err) {
+      run.problems.push(`Recipient shipping emails: ${err instanceof Error ? err.message : "couldn't be sent"}`);
     }
   }
 

@@ -218,7 +218,8 @@ import { GlowFormHeroPanel } from "./GlowFormHeroPanel";
 import { InviteDemoHeroPanel } from "./InviteDemoHeroPanel";
 import { InviteDetailsPanel, InviteAgendaPanel, InviteShowcasePanel, InviteProofPanel, InviteReservePanel } from "./InviteSectionPanels";
 import { KitHeroPanel, KitContentsPanel, KitStepsPanel, KitSupportPanel } from "./KitPanels";
-import { GiftHeroPanel, GiftPickerPanel, GiftFormPanel, GiftNotePanel, type ApplyGiftLayout, type SetGiftOptions } from "./GiftPanels";
+import { GiftHeroPanel, GiftPickerPanel, GiftFormPanel, GiftNotePanel, type ApplyGiftLayout, type SetGiftOptions, type SetGiftRep } from "./GiftPanels";
+import type { PageRep } from "@/lib/gift-page-rep";
 import { ForestHeroPanel } from "./forest/ForestHeroPanel";
 import { ForestLogosPanel } from "./forest/ForestLogosPanel";
 import { ForestProofPanel } from "./forest/ForestProofPanel";
@@ -346,6 +347,9 @@ interface Props {
   onApplyGiftLayoutToAll?: ApplyGiftLayout;
   /** Replace the selected gift-picker's gifts and re-word the page for the new count. */
   onSetGiftOptions?: SetGiftOptions;
+  /** Gift form / note panels: set the rep on the whole page, and who it is now. */
+  onSetGiftRep?: SetGiftRep;
+  giftPageRep?: PageRep;
   /** Page-level default CTA (lp_pages.cta_default). Used to compute each block's
    *  effective CTA source (tenant → page → block) for the source indicator. */
   pageCta?: CtaConfig | null;
@@ -1086,7 +1090,7 @@ function StageReorderList({
   );
 }
 
-export function PropertyPanel({ block, onChange, onDelete, hideBlockSettings = false, brandVoiceSet, brand, pageId, onApplyCtaToAll, onApplyHubStyleToAll, onApplyGiftLayoutToAll, onSetGiftOptions, pageCta, extraTabs }: Props) {
+export function PropertyPanel({ block, onChange, onDelete, hideBlockSettings = false, brandVoiceSet, brand, pageId, onApplyCtaToAll, onApplyHubStyleToAll, onApplyGiftLayoutToAll, onSetGiftOptions, onSetGiftRep, giftPageRep, pageCta, extraTabs }: Props) {
   // Resolve once per render so every child panel + every inline Background
   // <Select> below shares the same brand-aware label set.
   const bgOptions = getBgOptions(brand);
@@ -1843,6 +1847,8 @@ export function PropertyPanel({ block, onChange, onDelete, hideBlockSettings = f
             props={block.props}
             onChange={props => onChange({ ...block, props })}
             onApplyLayoutToAll={onApplyGiftLayoutToAll}
+            onSetRep={onSetGiftRep}
+            pageRep={giftPageRep}
           />
         );
       case "gift-note":
@@ -1851,6 +1857,8 @@ export function PropertyPanel({ block, onChange, onDelete, hideBlockSettings = f
             props={block.props}
             onChange={props => onChange({ ...block, props })}
             onApplyLayoutToAll={onApplyGiftLayoutToAll}
+            onSetRep={onSetGiftRep}
+            pageRep={giftPageRep}
           />
         );
       case "forest-hero":

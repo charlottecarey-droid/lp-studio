@@ -12,20 +12,32 @@ import { allGifts, buildGiftProps, composeSource, giftBrandOf, type GiftAudience
 const API = "/api/lp/programmatic/gift-requests";
 const TIERS: Array<{ id: GiftTierId; label: string }> = [{ id: "premium", label: "Premium" }, { id: "mid", label: "Mid" }, { id: "swag", label: "Swag" }];
 
-interface Run { at: string; created: number; linked: number; flagged: number; waiting: number; sent?: number; notSent?: number; pushed?: number; tracked?: number; trackedClaims?: number; problems: string[] }
+interface Run { at: string; created: number; linked: number; flagged: number; waiting: number; sent?: number; notSent?: number; pushed?: number; tracked?: number; trackedClaims?: number; trackedShipped?: number; trackedDelivered?: number; newInMarketo?: string[]; repAlerts?: number; recipientAlerts?: number; problems: string[] }
 interface Setup {
-  enabled: boolean; sheetUrl: string; tabs: string[]; defaultTier: GiftTierId; perRun: number; dayLimit: number; repDayLimit: number; sendVia: SendVia; sendPerRun: number; marketo: MarketoTarget; marketoConnected: boolean; shareWith: string | null;
+  enabled: boolean; sheetUrl: string; tabs: string[]; defaultTier: GiftTierId; perRun: number; dayLimit: number; repDayLimit: number; sendVia: SendVia; sendPerRun: number; repAlerts?: boolean; recipientAlerts?: boolean; marketo: MarketoTarget; marketoConnected: boolean; shareWith: string | null;
   presets: Record<GiftTierId, { gifts: string[]; savedBy: string | null; savedAt: string } | null>;
   lastRun: Run | null;
 }
 
 type SendVia = "off" | "email" | "marketo";
-interface MarketoTarget { listId: string; linkField: string; repNameField: string; repEmailField: string; tierField: string; pageListId: string; claimedListId: string }
-const NO_MARKETO: MarketoTarget = { listId: "", linkField: "", repNameField: "", repEmailField: "", tierField: "", pageListId: "", claimedListId: "" };
+interface MarketoTarget { listId: string; linkField: string; repNameField: string; repEmailField: string; tierField: string; pageListId: string; claimedListId: string; shippedListId: string; deliveredListId: string; giftField: string; claimedDateField: string; shipDateField: string; deliveredDateField: string }
+const NO_MARKETO: MarketoTarget = { listId: "", linkField: "", repNameField: "", repEmailField: "", tierField: "", pageListId: "", claimedListId: "", shippedListId: "", deliveredListId: "", giftField: "", claimedDateField: "", shipDateField: "", deliveredDateField: "" };
 const TRACK_FIELDS: Array<[keyof MarketoTarget, string, string]> = [
   ["pageListId", "List for everyone a gift page was made for", "Static list ID, e.g. 1043"],
   ["claimedListId", "List for everyone who claimed a gift", "Static list ID, e.g. 1044"],
+  ["shippedListId", "List for everyone whose gift has shipped", "Static list ID, e.g. 1045"],
+  ["deliveredListId", "List for everyone whose gift was delivered", "Static list ID, e.g. 1046"],
 ];
+/** Lead fields (REST API names) the details go in with each push. */
+const DETAIL_FIELDS: Array<[keyof MarketoTarget, string, string]> = [
+  ["giftField", "Field for the gift they chose", "e.g. holidayGiftChosen"],
+  ["claimedDateField", "Field for the date claimed", "e.g. holidayGiftClaimedDate"],
+  ["shipDateField", "Field for the ship date", "e.g. holidayGiftShipDate"],
+  ["deliveredDateField", "Field for the delivered date", "e.g. holidayGiftDeliveredDate"],
+  ["repNameField", "Field for the sending rep's name", "e.g. holidayGiftRepName"],
+  ["repEmailField", "Field for the sending rep's email", "e.g. holidayGiftRepEmail"],
+];
+const ALL_TRACK = [...TRACK_FIELDS, ...DETAIL_FIELDS];
 const MARKETO_FIELDS: Array<[keyof MarketoTarget, string, string]> = [
   ["listId", "Static list ID", "e.g. 1042"],
   ["linkField", "Field for the gift link", "e.g. holidayGiftLink"],
@@ -49,6 +61,11 @@ function runLine(r: Run): string {
   if (r.pushed) parts.push(`${plural(r.pushed, "person", "people")} added to the Marketo list`);
   if (r.tracked) parts.push(`${plural(r.tracked, "person", "people")} added to the Marketo "page made" list`);
   if (r.trackedClaims) parts.push(`${plural(r.trackedClaims, "person", "people")} added to the Marketo "claimed" list`);
+  if (r.trackedShipped) parts.push(`${plural(r.trackedShipped, "person", "people")} added to the Marketo "shipped" list`);
+  if (r.trackedDelivered) parts.push(`${plural(r.trackedDelivered, "person", "people")} added to the Marketo "delivered" list`);
+  if (r.repAlerts) parts.push(`reps emailed about ${plural(r.repAlerts, "gift", "gifts")} that shipped or arrived`);
+  if (r.recipientAlerts) parts.push(`${plural(r.recipientAlerts, "recipient", "recipients")} emailed that their gift shipped or arrived`);
+  if (r.newInMarketo?.length) parts.push(`${plural(r.newInMarketo.length, "person", "people")} weren't in Marketo and were added as new (${r.newInMarketo.slice(0, 5).join(", ")}${r.newInMarketo.length > 5 ? "…" : ""})`);
   if (r.notSent) parts.push(`${plural(r.notSent, "row")} not sent (see the sheet's Email sent column)`);
   if (r.waiting) parts.push(`${r.waiting} waiting for the next check`);
   return parts.join(" · ");
@@ -172,7 +189,7 @@ function GiftRequestsSetup() {
 
   const limitsChanged = limits.rep !== String(setup.repDayLimit) || limits.day !== String(setup.dayLimit);
   const marketoChanged = !MARKETO_FIELDS.every(([k]) => mk[k].trim() === (setup.marketo?.[k] ?? ""));
-  const trackChanged = !TRACK_FIELDS.every(([k]) => mk[k].trim() === (setup.marketo?.[k] ?? ""));
+  const trackChanged = !ALL_TRACK.every(([k]) => mk[k].trim() === (setup.marketo?.[k] ?? ""));
   const spin = (what: string) => busy === what && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />;
 
   return (
@@ -324,6 +341,18 @@ function GiftRequestsSetup() {
               </Section>
             )}
 
+            <Section title="Tell the sending rep" hint="The rep on a gift page already gets an email when their gift is redeemed. This adds one when it ships and one when it's delivered, using the dates on the gifting sheet.">
+              <p className="text-sm">{setup.repAlerts ? "On. Reps are emailed when their gifts ship and when they're delivered." : "Off. Reps hear about redemptions only."}</p>
+              <p className="text-sm text-muted-foreground">One email per rep covers everything new since the last check. Only reps in the Sales Reps library are emailed.</p>
+              <Button variant="outline" disabled={busy !== null} onClick={() => { if (setup.repAlerts || window.confirm("Turn on shipped and delivered emails to reps? At the next check, each rep gets one email listing every gift of theirs that has already shipped, and one for those already delivered.")) void call("repAlerts", "", "PUT", { repAlerts: !setup.repAlerts }); }}>{spin("repAlerts")}{setup.repAlerts ? "Turn off" : "Turn on"}</Button>
+            </Section>
+
+            <Section title="Tell the recipient" hint="An email to the person receiving the gift when it ships, and another when it's delivered, using the dates on the gifting sheet. It's an automated, branded email from your workspace's sending address, not from the rep. Replies go to the rep.">
+              <p className="text-sm">{setup.recipientAlerts ? "On. Recipients are emailed when their gift ships and when it's delivered." : "Off. Recipients aren't emailed about shipping."}</p>
+              <p className="text-sm text-muted-foreground">Only dates entered after this is turned on send an email: gifts already shipped or delivered are skipped. People who unsubscribed or whose email bounced are never written to. The cell has to hold a real date: a note like "pending" emails nobody.</p>
+              <Button variant="outline" disabled={busy !== null} onClick={() => { if (setup.recipientAlerts || window.confirm("Turn on shipped and delivered emails to gift recipients? These go to customers. From now on, entering a ship or delivered date on the gifting sheet emails that person within a few minutes. Gifts that already have a date are skipped.")) void call("recipientAlerts", "", "PUT", { recipientAlerts: !setup.recipientAlerts }); }}>{spin("recipientAlerts")}{setup.recipientAlerts ? "Turn off" : "Turn on"}</Button>
+            </Section>
+
             <Section title="Track in Marketo" hint="Optional, and separate from sending. LP Studio adds people to these static lists by itself; a Marketo campaign triggered by each list can add them to a Salesforce campaign. No email is sent from here.">
               {!setup.marketoConnected && <p className="text-sm text-red-700 flex items-start gap-2"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />Marketo isn't connected for this workspace.</p>}
               <div className="grid gap-4 sm:grid-cols-2">
@@ -331,8 +360,18 @@ function GiftRequestsSetup() {
                   <label key={k} className="space-y-1.5 text-sm"><span className="block">{label}</span><Input value={mk[k]} placeholder={hint} onChange={(e) => setMk({ ...mk, [k]: e.target.value })} /></label>
                 ))}
               </div>
-              <p className="text-sm text-muted-foreground">Saving a list adds everyone who already has a gift page (or has already claimed) on the next checks, up to 300 per check, then keeps it up to date. Test pages are left out.</p>
-              <Button variant="outline" disabled={busy !== null || !trackChanged} onClick={() => { if (window.confirm("Save the tracking lists? From the next check, everyone who already has a gift page or has claimed is added to them. If a Marketo campaign is triggered by these lists, it will run for all of them.")) void call("track", "", "PUT", { marketo: Object.fromEntries(TRACK_FIELDS.map(([k]) => [k, mk[k]])) }); }}>{spin("track")}Save tracking lists</Button>
+              <p className="text-sm text-muted-foreground">Saving a list adds everyone it already applies to on the next checks, up to 300 per check, then keeps it up to date. Ship and delivered dates come from the gifting sheet. Test pages are left out.</p>
+              <div className="space-y-1.5 pt-2">
+                <p className="text-sm font-medium">Details on the lead (optional)</p>
+                <p className="text-sm text-muted-foreground">Name a Marketo lead field by its API name and LP Studio fills it when it adds the person to the matching list: the gift and date claimed with the claimed list, each date with its own list. Dates are sent as YYYY-MM-DD. Use them as tokens in a Salesforce task.</p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {DETAIL_FIELDS.map(([k, label, hint]) => (
+                  <label key={k} className="space-y-1.5 text-sm"><span className="block">{label}</span><Input value={mk[k]} placeholder={hint} onChange={(e) => setMk({ ...mk, [k]: e.target.value })} /></label>
+                ))}
+              </div>
+              <p className="text-sm text-muted-foreground">Adding the gift or claimed-date field later fills it for people already on the claimed list too, without running your Marketo campaign for them again. The same goes for the sending rep and the page-made list. The sending rep is the rep on the gift page, who isn't always the account's owner in Salesforce.</p>
+              <Button variant="outline" disabled={busy !== null || !trackChanged} onClick={() => { if (window.confirm("Save the Marketo tracking settings? From the next check, everyone a list already applies to is added to it. If a Marketo campaign is triggered by these lists, it will run for all of them.")) void call("track", "", "PUT", { marketo: Object.fromEntries(ALL_TRACK.map(([k]) => [k, mk[k]])) }); }}>{spin("track")}Save tracking settings</Button>
             </Section>
           </TabsContent>
         </Tabs>

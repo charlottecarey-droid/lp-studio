@@ -19,7 +19,7 @@ import { getRequestHost } from "../../lib/requestHost";
 import { findTenantByHost } from "../../lib/tenantHosts";
 import { getIntegration } from "../../lib/lpIntegrationsStore";
 import { backupSheetConfig, readTabValues, type SheetsConfig } from "../../lib/google-sheets";
-import { GIFT_PAGES_TAB, readPagesTabEdits } from "../../lib/giftPagesSheetRows";
+import { GIFT_PAGES_TAB, datesForOrder, readPagesTabEdits } from "../../lib/giftPagesSheetRows";
 import { decideGiftClaim, ordersTabUsable, giftPageAllowsManyClaims, describeSheetReadError, sheetContentProblems, fallbackNote, giftKey, orderStatusForSlug, pickFallback, parseAllocationsTab, parseInventoryTab, parseInventoryTiers, parseOrdersTab, soldOutGifts, type GiftSheetData, type GiftTierKey, type GiftTierSource } from "../../lib/gift-sheet-status";
 
 const router = Router();
@@ -91,12 +91,12 @@ async function readGiftSheet(cfg: SheetsConfig): Promise<{ data: GiftSheetData |
     ]);
     const { claimed, orders } = parseOrdersTab(ordersValues);
     // Ship / delivered dates are typed per page on the Gifting Landing Pages tab.
-    const typed = readPagesTabEdits(pagesValues).bySlug;
+    // On a team page each person has their own row there, matched by their email.
+    const typed = readPagesTabEdits(pagesValues);
     for (const o of orders) {
-      const t = typed.get(o.slug);
-      if (!t) continue;
-      if (!o.shipDate && t.shipDate) o.shipDate = t.shipDate;
-      if (!o.deliveredDate && t.deliveredDate) o.deliveredDate = t.deliveredDate;
+      const d = datesForOrder(typed, o);
+      o.shipDate = d.shipDate;
+      o.deliveredDate = d.deliveredDate;
     }
     const data: GiftSheetData = {
       stock: parseInventoryTab(inventoryValues), claimed, orders,

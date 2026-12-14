@@ -14,9 +14,9 @@ import { lookupSfdcByEmails } from "./sales/sfdc-lookup";
 import { normEmail } from "./sales/sfdc-match";
 import { getIntegration } from "./lpIntegrationsStore";
 import { getTenantOutboundOrigin } from "./tenantHosts";
-import { GIFT_PAGES_TAB, GIFT_PAGES_HEADER, giftPagesSheetValues, pagesInCampaign, isTestGiftPage, keptPagesTabRows, pagesTabWithHeader, readPagesTabEdits, SheetLayoutError, type GiftPageRow, type PagesTabEdits } from "./giftPagesSheetRows";
+import { GIFT_PAGES_TAB, GIFT_PAGES_HEADER, giftPagesSheetValues, giftPagesTabRows, teamOrdersBySlug, datesForOrder, recipientKey, pagesInCampaign, isTestGiftPage, keptPagesTabRows, pagesTabWithHeader, readPagesTabEdits, SheetLayoutError, type GiftPageRow, type PagesTabEdits } from "./giftPagesSheetRows";
 import { backupSheetConfig, replaceTabValues, readTabValues, writeToSheets, type SheetsConfig } from "./google-sheets";
-import { orderStatusForSlug, parseOrdersTab } from "./gift-sheet-status";
+import { giftPageAllowsManyClaims, orderStatusForSlug, parseOrdersTab } from "./gift-sheet-status";
 
 export { GIFT_PAGES_TAB, GIFT_PAGES_HEADER, giftPagesSheetValues, type GiftPageRow };
 export const GIFT_SOURCE_SLUGS = { mid: "holiday-gifts-mid", premium: "holiday-gifts-premium", swag: "holiday-gifts-swag" } as const;
@@ -70,7 +70,7 @@ export async function listGiftPages(tenantId: number, origin: string): Promise<G
   const matches = await lookupSfdcByEmails(tenantId, rows.map(emailOf));
   return rows.map(({ blocks, pageVariables, accountId: _a, ...r }) => {
     const email = emailOf({ id: r.id, pageVariables });
-    const gf = Array.isArray(blocks) ? (blocks as Array<{ type?: string; props?: { formId?: unknown } }>).find((b) => b?.type === "gift-form") : undefined;
+    const gf = Array.isArray(blocks) ? (blocks as Array<{ type?: string; props?: { formId?: unknown; repEmail?: unknown } }>).find((b) => b?.type === "gift-form") : undefined;
     const formId = Number(gf?.props?.formId);
     return {
       ...r,
@@ -82,6 +82,9 @@ export async function listGiftPages(tenantId: number, origin: string): Promise<G
       sentVia: String((pageVariables as Record<string, unknown> | null)?.sent_via ?? "").trim().toLowerCase() || "rep",
       recipientFirstName: String((pageVariables as Record<string, unknown> | null)?.first_name ?? "").trim(),
       sf: email ? matches.get(email) ?? null : null,
+      team: giftPageAllowsManyClaims(blocks, pageVariables),
+      // A copied page's form says "{{rep_email}}", which isn't an address: the variable wins.
+      repEmail: normEmail((pageVariables as Record<string, unknown> | null)?.rep_email) || normEmail(gf?.props?.repEmail) || "",
       ...(Number.isInteger(formId) && formId > 0 ? { formId } : {}),
     };
   });
@@ -154,6 +157,45 @@ export function syncGiftPagesToSheet(tenantId: number, req: Request): Promise<nu
   return next;
 }
 
+/**
+ * Fill each page's ship date, delivered date and chosen gift from the gifting
+ * sheet: the orders tab, then dates typed on the Gifting Landing Pages tab.
+ * Leaves pages as they are when the sheet can't be read.
+ *
+ * A team page has one order per person, so its dates are per person: they come
+ * back keyed by recipientKey(slug, email) and aren't put on the page.
+ */
+export async function addShipStatus(tenantId: number, pages: GiftPageRow[]): Promise<Map<string, { shipDate: string; deliveredDate: string }>> {
+  const perPerson = new Map<string, { shipDate: string; deliveredDate: string }>();
+  if (!pages.length) return perPerson;
+  const sheets = await resolveSheet(tenantId, pages);
+  if (!sheets) return perPerson;
+  const cfg = sheets.main;
+  let orders: ReturnType<typeof parseOrdersTab>["orders"] = [];
+  try {
+    ({ orders } = parseOrdersTab(await readTabValues(cfg, cfg.tabName || "Leads")));
+    for (const p of pages) {
+      if (p.team) continue;
+      const st = orderStatusForSlug(orders, p.slug);
+      if (st.shipped) p.shipDate = st.shipDate;
+      if (st.delivered) p.deliveredDate = st.deliveredDate;
+      if (st.ordered && !p.giftChosen) p.giftChosen = st.gift;
+    }
+  } catch (err) { console.error("[gift-pages-sheet] orders tab read failed (ship status left blank):", err); }
+  let typed = readPagesTabEdits([]);
+  try { typed = readPagesTabEdits(await readTabValues(cfg, GIFT_PAGES_TAB)); } catch { /* the tab doesn't exist yet */ }
+  for (const p of pages) {
+    if (p.team) continue;
+    const t = typed.bySlug.get(p.slug);
+    if (t?.shipDate) p.shipDate = t.shipDate;
+    if (t?.deliveredDate) p.deliveredDate = t.deliveredDate;
+  }
+  for (const [slug, people] of teamOrdersBySlug(pages, orders.map((o) => ({ ...o, email: o.email ?? "" })))) {
+    for (const o of people) perPerson.set(recipientKey(slug, o.email), datesForOrder(typed, o));
+  }
+  return perPerson;
+}
+
 async function rewriteGiftPagesTab(tenantId: number, req: Request): Promise<number | null> {
   const origin = await getTenantOutboundOrigin(tenantId, req).catch(() => "");
   const all = await listGiftPages(tenantId, origin);
@@ -162,9 +204,12 @@ async function rewriteGiftPagesTab(tenantId: number, req: Request): Promise<numb
   if (!sheets) return null;
   const cfg = sheets.main;
   // Ship / delivered dates are typed (or imported) on the orders tab; carry them onto each page's row.
+  // A team page's orders each get a row of their own further down, so they aren't folded into the page's row.
+  let orders: ReturnType<typeof parseOrdersTab>["orders"] = [];
   try {
-    const { orders } = parseOrdersTab(await readTabValues(cfg, cfg.tabName || "Leads"));
+    ({ orders } = parseOrdersTab(await readTabValues(cfg, cfg.tabName || "Leads")));
     for (const p of pages) {
+      if (p.team) continue;
       const st = orderStatusForSlug(orders, p.slug);
       if (st.shipped) p.shipDate = st.shipDate;
       if (st.delivered) p.deliveredDate = st.deliveredDate;
@@ -190,8 +235,16 @@ async function rewriteGiftPagesTab(tenantId: number, req: Request): Promise<numb
     if (typed.deliveredDate) p.deliveredDate = typed.deliveredDate;
   }
   const header = [...GIFT_PAGES_HEADER, ...edits.extraHeader];
+  // Team pages: a row per person who claimed, each with their own dates and the team's own columns.
+  const teamOrders = teamOrdersBySlug(pages, orders.map((o) => ({ ...o, email: o.email ?? "" })));
+  const people = [...teamOrders.values()].flat().map((o) => o.email);
+  const sfByEmail = people.length ? await lookupSfdcByEmails(tenantId, people).catch(() => new Map()) : new Map();
+  const noExtras = edits.extraHeader.map(() => "");
   const values = [
-    ...giftPagesSheetValues(pages).map((row, i) => [...row, ...(edits.bySlug.get(pages[i].slug)?.extras ?? edits.extraHeader.map(() => ""))]),
+    ...giftPagesTabRows(pages, teamOrders, edits, sfByEmail).map((r) => [
+      ...r.cells,
+      ...((r.recipient ? edits.byRecipient.get(recipientKey(r.slug, r.recipient)) : edits.bySlug.get(r.slug))?.extras ?? noExtras),
+    ]),
     // Rows that aren't one of these pages (typed in by hand) stay, at the bottom.
     ...keptPagesTabRows(edits, new Set(pages.map((p) => p.slug)), header),
   ];
