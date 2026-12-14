@@ -2056,7 +2056,23 @@
     target.scrollIntoView({ behavior: "smooth", block: "start" });
   });
 
-  // Subscribe forms hand the email to LP Studio's lead form.
+  // Hand a lead to LP Studio. Current versions store it and answer; older
+  // ones ignore the message, so no answer means "open the lead-form pop-up".
+  var leadWaiting = {}, leadSeq = 0;
+  window.addEventListener("message", function (e) {
+    if (e.source !== window.parent) return;
+    var r = e.data && e.data.__lpLeadResult;
+    if (!r || !leadWaiting[r.requestId]) return;
+    leadWaiting[r.requestId](r.ok === true);
+  });
+  function sendLead(email, cb) {
+    var id = "s" + (++leadSeq) + "-" + Date.now(), done = false;
+    leadWaiting[id] = function (ok) { if (done) return; done = true; delete leadWaiting[id]; cb(ok); };
+    window.parent.postMessage({ __lpSubmitLead: { email: email, requestId: id } }, "*");
+    setTimeout(function () { if (leadWaiting[id]) leadWaiting[id](false); }, 4000);
+  }
+
+  // Subscribe forms.
   var EMAIL = /^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i;
   Array.prototype.forEach.call(document.querySelectorAll("form[data-subscribe]"), function (form) {
     var note = form.querySelector(".form-note") || form.parentNode.querySelector(".form-note");
@@ -2068,12 +2084,23 @@
         form.elements.email.focus();
         return;
       }
-      if (note) note.textContent = "";
-      if (window.parent && window.parent !== window) {
-        window.parent.postMessage({ __lpOpenCta: { mode: "form", email: email } }, "*");
-      } else if (note) {
-        note.textContent = "Thanks — you're on the list.";
+      if (!(window.parent && window.parent !== window)) {
+        if (note) note.textContent = "Thanks. You’re on the list.";
+        return;
       }
+      var btn = form.querySelector("button");
+      if (btn) btn.disabled = true;
+      if (note) note.textContent = "Sending…";
+      sendLead(email, function (ok) {
+        if (btn) btn.disabled = false;
+        if (ok) {
+          form.reset();
+          if (note) note.textContent = "Thanks. You’re on the list.";
+        } else {
+          if (note) note.textContent = "";
+          window.parent.postMessage({ __lpOpenCta: { mode: "form", email: email } }, "*");
+        }
+      });
     });
   });
 })();
