@@ -38,6 +38,12 @@ import {
   requestedChromeKinds,
   type ChromeKind,
 } from "../../lib/ai-prompts/exact-structure";
+import {
+  ABOUT_TEAM_SCHEMA_LINE,
+  buildAboutTeamSection,
+  enforceRealAboutTeamMembers,
+  mentionsAboutOrTeam,
+} from "../../lib/ai-prompts/about-team";
 import { collectKnownQuotes, restoreVerbatimQuotes, type KnownQuote } from "../../lib/ai-prompts/verbatim-quotes";
 import { applySafePhraseSwaps } from "../../lib/ai-prompts/banned-phrase-validator";
 import { resolveGenerationModel, samplingParams } from "../../lib/generation-model";
@@ -6811,6 +6817,8 @@ SHOWCASE BLOCKS (use these to give each page a distinct, premium feel — NOT ev
 - "cta-gradient-banner": A bold call-to-action banner — headline + subheading centered on an accent-colored gradient banner, with a primary + secondary button row below. Best as a high-impact, eye-catching closing CTA. Props: heading (4–9 words), subheading (10–20 words), ctaPrimaryLabel (2–4 words), ctaPrimaryUrl ("#"), ctaSecondaryLabel (2–4 words, optional), ctaSecondaryUrl ("#").
 - "cta-split-image": A two-column call-to-action pairing a large rounded feature image on one side with eyebrow + heading + subheading copy and a primary + secondary button row on the other. Great for a visual, conversion-focused closing section. Props: eyebrow (2–4 words), heading (5–10 words), subheading (18–36 words), imageUrl (""), imageAlt (4–8 words), ctaPrimaryLabel (2–4 words), ctaPrimaryUrl ("#"), ctaSecondaryLabel (2–4 words, optional), ctaSecondaryUrl ("#").
 - "cta-stat-backed": A call-to-action pairing heading + subheading + a primary + secondary button row on one side with a column of big-number stat cards (value + label) on the other. Use REAL numbers from the prompt when provided. Best as a credibility-backed closing CTA. Props: heading (4–9 words), subheading (18–36 words), stats (array of EXACTLY 3 of {value (short metric e.g. "99.99%", "10x", "24/7"), label (2–4 words)}), ctaPrimaryLabel (2–4 words), ctaPrimaryUrl ("#"), ctaSecondaryLabel (2–4 words, optional), ctaSecondaryUrl ("#").
+${ABOUT_TEAM_SCHEMA_LINE}
+
 - "centered-logo-nav": A page-top navigation header with a centered logo/wordmark flanked by links on each side and an optional CTA button. Use at MOST ONCE as the very first block, and only when the page needs a header (skip if the first block is a hero that brings its own nav). Props: logoText (brand name, 1–3 words), leftLinks (array of 2–3 of {label (1–2 words), url ("#")}), rightLinks (array of 2–3 of {label (1–2 words), url ("#")}), ctaLabel (2–3 words, optional), ctaUrl ("#").
 - "mega-menu-nav": A page-top navigation header with a logo, inline links, plus one link that opens a grouped mega-menu dropdown with an optional featured card. Use at MOST ONCE as the first block. Props: logoText (brand name, 1–3 words), links (array of 2–3 of {label (1–2 words), url ("#")}), menuLabel (1–2 words naming the dropdown, e.g. "Products"), menuGroups (array of EXACTLY 2–3 of {title (1–2 words), links (array of 2–4 of {label (1–3 words), url ("#")})}), featuredTitle (2–4 words, optional), featuredText (8–16 words, optional), ctaLabel (2–3 words, optional), ctaUrl ("#").
 - "minimal-nav": A low-detail page-top navigation header with just a logo/wordmark and a single primary CTA. Use at MOST ONCE as the first block. Props: logoText (brand name, 1–3 words), ctaLabel (2–3 words), ctaUrl ("#").
@@ -10184,6 +10192,10 @@ export const generatePageHandler = async (req: Request, res: Response): Promise<
   // library, so only that path benefits from (and should be exposed to) the
   // saved team members + their headshot URLs.
   if (useDsoPractices) userPromptParts.push(teamMembersSection);
+  // About Us — Team (`about-team`) is filled from real people only. The list
+  // is sent only when the request is about the company or its people, so
+  // headshot URLs are not exposed to unrelated generations.
+  else if (mentionsAboutOrTeam(prompt)) userPromptParts.push(buildAboutTeamSection(teamMembers));
   if (mediaCatalog.catalogText) userPromptParts.push(mediaCatalog.catalogText);
   if (dandyInternalVideosSection) userPromptParts.push(dandyInternalVideosSection);
   // Reference URL + screenshot (May 2026 audit follow-up). Brand-voice
@@ -11637,6 +11649,26 @@ export const generatePageHandler = async (req: Request, res: Response): Promise<
     // saved `team_member` row's value (matched by email/name) and any member
     // with no saved match has its photo cleared.
     parsed.blocks = reconcileTeamMemberPhotos(parsed.blocks, teamMembers) as typeof parsed.blocks;
+
+    // About Us — Team: real people only (saved team members, or people the
+    // request names). Invented people are removed; an emptied block is kept
+    // so the editor shows where to add them.
+    {
+      const about = enforceRealAboutTeamMembers(parsed.blocks as unknown[], teamMembers, prompt);
+      if (about.removed > 0 || about.emptied > 0) {
+        logger.info(
+          { event: "ai_about_team_people_enforced", tenantId, ...about },
+          "[generate-page] about-team limited to real people",
+        );
+      }
+      if (about.emptied > 0) {
+        degradations.push({
+          code: "about_team_needs_people",
+          severity: "warn",
+          detail: "The About Us — Team block was added without people, because none are saved in the Content Library or named in the request. Add them in the editor — the block stays hidden on the published page until you do.",
+        });
+      }
+    }
 
     // Workstream B — banned-phrase post-validator. Non-destructive: flag
     // clichés + brand-forbidden phrases that leaked past the prompt so the
