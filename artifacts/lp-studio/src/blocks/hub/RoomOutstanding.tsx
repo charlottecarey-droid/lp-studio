@@ -5,7 +5,7 @@
  * A room has several kinds of to-do, each living in its own module:
  *   setup steps        (Overview)        the customer's first three things
  *   plan milestones    (Action plan)     the ones the customer completes, and anything overdue
- *   marketing choices  (Marketing plan)  programs waiting on a yes or no
+ *   marketing plan     (Marketing plan)  one line while any program is undecided; programs with the account team
  *   goals              (Goals)           waiting to be agreed
  *   requests           (here)            what the customer asked us for
  *   meeting actions    (Meetings)        action items from minutes
@@ -112,7 +112,7 @@ export const OUTSTANDING_SECTIONS: { source: OutstandingSource; title: string }[
   { source: "Setup", title: "Getting started" },
   { source: "Request", title: "Requests" },
   { source: "Action plan", title: "Action plan steps" },
-  { source: "Marketing plan", title: "Marketing decisions" },
+  { source: "Marketing plan", title: "Marketing plan" },
   { source: "Goals", title: "Goals to agree" },
   { source: "Meeting", title: "Meeting action items" },
 ];

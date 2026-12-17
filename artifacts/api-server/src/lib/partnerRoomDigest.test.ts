@@ -83,7 +83,9 @@ describe("weekly digest", () => {
     expect(email.html).not.toContain("Upload your practice list");
     expect(email.html).toContain("Add your team");
     expect(email.html).toContain("Open your Partner Workspace");
-    expect(email.html).toContain("Decide: Press release");
+    // Undecided programs are one line about the plan, never a list of decisions for the customer.
+    expect(email.html).toContain("Marketing plan: not decided yet. We will review it with you.");
+    expect(email.html).not.toContain("Press release");
     expect(email.html).toContain("Review: Square graphic");
     expect(email.html).toContain("#003A30");
     expect(email.html).not.toContain("Waiting on venue approval");

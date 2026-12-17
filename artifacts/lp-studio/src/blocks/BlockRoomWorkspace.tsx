@@ -967,6 +967,22 @@ export function assetReady(a: RoomAsset): boolean {
 const linksLast = (assets: RoomAsset[]) => [...assets.filter((a) => a.kind !== "link"), ...assets.filter((a) => a.kind === "link")];
 
 /**
+ * Where a kit item sits in its list: the media kit, then the one-pager, then the social graphics, then any other
+ * file or video, then the written pieces (email and caption copy), then links. Items of the same rank keep their own order.
+ */
+export function launchAssetRank(a: RoomAsset): number {
+  const key = (a.key ?? "").toLowerCase();
+  const title = (a.title ?? "").toLowerCase();
+  if (a.kind === "link") return 5;
+  if (a.kind === "text") return 4;
+  if (key === "media-kit" || /\bmedia kit\b/.test(title)) return 0;
+  if (key === "partnership-one-pager" || /\bone[- ]?pager\b/.test(title)) return 1;
+  if (a.kind === "image") return 2;
+  return 3;
+}
+const launchOrder = (assets: RoomAsset[]) => assets.map((a, at) => ({ a, at })).sort((x, y) => launchAssetRank(x.a) - launchAssetRank(y.a) || x.at - y.at).map((x) => x.a);
+
+/**
  * The launch kit and the marketing programs sorted into the sections of the
  * combined module: programs waiting on a yes or no; assets that are
  * ready to use (files and copy first, links to brand folders and the like last); programs that are in the plan (fixed, or said yes to) and
@@ -979,8 +995,8 @@ export function groupLaunch(assets: RoomAsset[], programs: RoomProgram[], choice
   const own = assets.filter(isBrandCollateral);
   const theirs = assets.filter((a) => !isBrandCollateral(a));
   return {
-    ready: linksLast(theirs.filter(assetReady)),
-    preparing: linksLast(theirs.filter((a) => !assetReady(a))),
+    ready: launchOrder(theirs.filter(assetReady)),
+    preparing: launchOrder(theirs.filter((a) => !assetReady(a))),
     collateral: linksLast(own.filter(assetReady)),
     collateralEmpty: own.filter((a) => !assetReady(a)),
     toDecide: programs.filter((p) => hasChoice(p) && !choice(p)),
@@ -1770,6 +1786,13 @@ input.prw-pick{display:block;width:100%;margin-top:5px}
 .prw-lk>p{margin:0 0 10px;font-size:12.5px;color:var(--body);max-width:70ch}
 .prw-lk h3+.prw-card,.prw-lk h3+.prw-progs,.prw-lk h3+.prw-docs{margin-top:10px}
 .prw-lk .prw-progs>div:first-child .prw-prog{border-top:0}
+.prw-optmenu>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;list-style:none}
+.prw-optmenu>summary::-webkit-details-marker{display:none}
+.prw-optmenu>summary h3{margin:0}
+.prw-optmenu>summary>svg{width:16px;height:16px;flex:none;color:var(--body);transition:transform .15s}
+.prw-optmenu[open]>summary>svg{transform:rotate(180deg)}
+.prw-optmenu>summary:hover{background:color-mix(in srgb,var(--dark) 3%,#fff)}
+.prw-optmenu>.prw-progs{margin-top:10px}
 .prw-o section{margin-bottom:18px}
 .prw-o-who-pick{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 20px}
 .prw .prw-o-who-pick button{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:12.5px;font-weight:600;color:var(--body);cursor:pointer}
@@ -2381,7 +2404,8 @@ export function BlockRoomWorkspace({ props: sentProps, brand, blockId, onFieldCh
         detail: (x.r.note ?? "").trim() || (ROOM_STEP_SHORTCUTS[x.key]?.hint ?? undefined),
         ...(x.action ? { action: <MilestoneAction row={x} snapshot={snapshot} store={store} isEditor={isEditor} onNeedEmail={() => setAsk({ kind: "email" })} onGo={goTo} /> } : {}),
       })),
-    ...undecided.map((x): OutstandingItem => ({ id: `mk-${x.key}`, title: `Decide: ${x.title}`, source: "Marketing plan", from: [x.audience, programWhen(x.when)].filter(Boolean).join(" · ") || undefined, side: "you", module: "marketing", detail: (x.description ?? "").trim() || undefined })),
+    // Programs still waiting on a yes or no are not listed one by one: the plan as a whole is something we go through with them.
+    ...(undecided.length ? [{ id: "mk-plan-open", title: "Marketing plan", source: "Marketing plan", side: "us", module: "marketing", detail: `Not decided yet. ${brand.brandName || "Your account team"} will review it with you.` } satisfies OutstandingItem] : []),
     // What they said yes to and are waiting on: with the account team until it goes to marketing (after that, the request below carries it).
     ...programGroups
       .flatMap((g) => g.programs)
@@ -2426,7 +2450,6 @@ export function BlockRoomWorkspace({ props: sentProps, brand, blockId, onFieldCh
   const badge: Partial<Record<RoomModuleKey, string>> = {
     overview: stepsOpen.length ? String(stepsOpen.length) : "",
     goals: needsAgreement ? "1" : "",
-    marketing: undecided.length ? String(undecided.length) : "",
     plan: mine.length ? String(mine.length) : "",
     requests: outstandingYours ? String(outstandingYours) : "",
   };
@@ -2593,9 +2616,9 @@ export function BlockRoomWorkspace({ props: sentProps, brand, blockId, onFieldCh
                     <span>Of {noun} live</span>
                   </div>
                 )}
-                {mine.length + reviewRequests.length + stepsOpen.length + undecided.length > 0 && (
+                {mine.length + reviewRequests.length + stepsOpen.length > 0 && (
                   <div>
-                    <b className="prw-num">{mine.length + reviewRequests.length + stepsOpen.length + undecided.length}</b>
+                    <b className="prw-num">{mine.length + reviewRequests.length + stepsOpen.length}</b>
                     <span>Waiting on you</span>
                   </div>
                 )}
@@ -3175,14 +3198,17 @@ export function BlockRoomWorkspace({ props: sentProps, brand, blockId, onFieldCh
                 )}
 
                 {showMarketing && launch.toDecide.length > 0 && (
-                  <section className="prw-lk" data-room-launch="decide">
-                    <h3>To decide<span className="prw-num">{launch.toDecide.length}</span></h3>
+                  <details className="prw-lk prw-optmenu" data-room-launch="decide" open={isEditor || undefined}>
+                    <summary>
+                      <h3>Marketing options<span className="prw-num">{launch.toDecide.length}</span></h3>
+                      <ChevronDown aria-hidden />
+                    </summary>
                     <div className="prw-progs">
                       {launch.toDecide.map((x) => (
                         <div key={x.key || x.title}><ProgramRow program={x} snapshot={snapshot} store={store} isEditor={isEditor} onNeedEmail={() => setAsk({ kind: "email" })} slot={programGroups.some((g) => g.programs.some((y) => (y.imageUrl ?? "").trim()))} onAsk={canRequest ? () => openRequest({ subject: `Question about: ${x.title}`, kind: "marketing" }) : undefined} /></div>
                       ))}
                     </div>
-                  </section>
+                  </details>
                 )}
 
                 {(launch.inProgress.length > 0 || launch.preparing.length > 0) && (

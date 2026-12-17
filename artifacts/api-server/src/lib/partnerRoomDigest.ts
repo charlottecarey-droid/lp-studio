@@ -391,7 +391,7 @@ export function renderDigestEmail(d: DigestData, opts: { roomUrl: string; sender
 
   // Work we finished and are holding for their review comes first: it is the one thing only they can unblock.
   // The practice list is not "waiting" once we hold their practices, however it reached us.
-  const waiting = [...d.reviewRequests.map((x) => `Review: ${x}`), ...d.waitingOnCustomer.filter((x) => !(r && /^upload your practice list$/i.test(x.trim()))), ...d.undecided.map((u) => `Decide: ${u}`)];
+  const waiting = [...d.reviewRequests.map((x) => `Review: ${x}`), ...d.waitingOnCustomer.filter((x) => !(r && /^upload your practice list$/i.test(x.trim()))), ...(d.undecided.length ? ["Marketing plan: not decided yet. We will review it with you."] : [])];
   const otherLine = d.otherDone > 0 ? [`${d.otherDone} other step${d.otherDone === 1 ? "" : "s"} completed`] : [];
   const doneLines = [...d.doneThisWeek, ...otherLine];
 

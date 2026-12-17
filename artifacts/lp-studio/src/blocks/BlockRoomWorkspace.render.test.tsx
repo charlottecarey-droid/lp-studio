@@ -139,7 +139,17 @@ describe("room-workspace — registry + default render", () => {
     });
     expect(html).toContain("So everything we make for you carries your brand.");
     expect(html).toContain("Doctors by practice, so training reaches the right people");
-    expect(html).toContain("A joint announcement for trade press.");
+    // A program waiting on a yes or no is not an outstanding item: the plan gets one line, and it is ours to review with them.
+    expect(html).not.toContain("A joint announcement for trade press.");
+    // The line is on our side of the list, which shows when nothing else is waiting on the customer.
+    const planOnly = render({
+      hiddenModules: ["overview", "wins", "goals", "plan", "practices", "calendar", "meetings", "team"] as never,
+      moduleOrder: ["requests"] as never,
+      marketing: { groups: [{ title: "G", programs: [{ key: "mk-press", title: "Press release", description: "A joint announcement for trade press.", options: ["Include", "Not now"] }, { key: "mk-tour", title: "Lab tour", options: ["Include", "Not now"] }] }] } as never,
+    });
+    expect(planOnly).toContain("Not decided yet. Northwind will review it with you.");
+    expect(planOnly.match(/data-room-outstanding-item="Marketing plan"/g)?.length).toBe(1);
+    expect(planOnly).not.toContain("A joint announcement for trade press.");
   });
   it("calls the launch sections Marketing once the workspace is past its rollout", () => {
     expect(roomMarketingNames(undefined)).toEqual({ module: "Launch & marketing", kit: "Launch kit", ready: "Ready for launch" });
@@ -589,10 +599,11 @@ describe("room-workspace — welcome banner and needs your attention", () => {
     expect(html).toContain('data-room-outstanding-item="Meeting"');
     expect(html).not.toContain("Already handled");
     expect(html).not.toContain("Upload your practice list"); // the plan is hidden for this account, so its items have nowhere to be done
-    // With the other modules shown, the tab counts what is the customer's across all of them: the upload, the decision, the meeting action
-    // (the overdue item is ours, the on-track one isn't outstanding).
+    // With the other modules shown, the tab counts what is the customer's across all of them: the upload, the meeting action
+    // (the overdue item and the undecided marketing plan are ours, the on-track one isn't outstanding).
     const full = render({ ...content, hiddenModules: ["overview", "wins", "goals", "practices", "kit", "calendar", "team"] as never });
-    expect(full).toMatch(/Outstanding<em[^>]*>3<\/em>/);
+    expect(full).toMatch(/Outstanding<em[^>]*>2<\/em>/);
+    expect(full).not.toMatch(/data-room-nav="marketing">[^<]*<em/);
     expect(render()).toContain(">Our Team<");
   });
   it("top bar: logos can be sized, and a Schedule button books a rep's calendar", () => {
@@ -692,6 +703,17 @@ describe("room-workspace — welcome banner and needs your attention", () => {
     const kitOnly = render({ hiddenModules: ["overview", "wins", "goals", "plan", "practices", "marketing", "calendar", "meetings", "requests", "team"] as never, assets });
     expect(kitOnly).toContain('data-room-launch="ready"');
     expect(kitOnly).not.toContain('data-room-launch="decide"');
+    // Programs waiting on a yes or no sit in one closed menu, and the list of files leads with the media kit, the one-pager and the social graphics; written pieces come last.
+    expect(html).toMatch(/<details class="prw-lk prw-optmenu" data-room-launch="decide">/);
+    const kit = [
+      { key: "announcement-email", kind: "text" as const, title: "Announcement email", body: "Hello" },
+      { key: "social-image-1", kind: "image" as const, title: "Social graphic", fileUrl: "/a.png" },
+      { key: "practice-welcome-guide", kind: "pdf" as const, title: "Practice Welcome Guide", fileUrl: "/g.pdf" },
+      { key: "partnership-one-pager", kind: "pdf" as const, title: "Partnership one-pager", fileUrl: "/o.pdf" },
+      { key: "social-caption-1", kind: "text" as const, title: "Social post, version 1", body: "Hi" },
+      { key: "media-kit", kind: "pdf" as const, title: "Media kit", fileUrl: "/m.pdf" },
+    ];
+    expect(groupLaunch(kit, [], {}).ready.map((a) => a.title)).toEqual(["Media kit", "Partnership one-pager", "Social graphic", "Practice Welcome Guide", "Announcement email", "Social post, version 1"]);
   });
   it("a workspace that asks for an email shows a stranger the cover and one question, and nothing else", () => {
     // What the server sends a stranger: the cover only, marked as gated.
