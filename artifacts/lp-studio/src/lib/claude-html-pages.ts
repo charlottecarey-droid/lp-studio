@@ -16,11 +16,39 @@ export const HTML_PAGE_RULES: string[] = [
   "Write ONE complete HTML document: <!DOCTYPE html>, CSS in a <style> tag. Scripts are allowed.",
   "It runs in a sandboxed frame that grows to fit the content, so don't size the body with 100vh.",
   "Links open in the full browser tab. Use full https URLs for images and fonts.",
-  "Forms don't send anywhere on their own. To save a lead on this page (it routes like any LP Studio form), call window.parent.postMessage({ __lpSubmitLead: { email, firstName, lastName, company, phone, requestId } }, \"*\"). Only those fields are kept. The page replies with a message { __lpLeadResult: { ok, requestId, reason } }; show a thank-you when ok is true.",
-  "To open the page's booking calendar or lead form from a button, call window.parent.postMessage({ __lpOpenCta: { mode: \"chilipiper\" | \"form\" | \"cta\", email } }, \"*\").",
+  "Lead forms: a form in the HTML sends nothing on its own, and Marketo, HubSpot or other embedded form scripts do NOT work in the frame, so never paste one in. Every form goes through an LP Studio form, which decides where leads go (Marketo, Salesforce, email alerts, Sheets).",
+  "Before writing a form, ask me: (1) which LP Studio form its leads should go through. The \"Lead forms\" list on the New HTML page screen shows each form's name, ID, fields and where its leads go; if none fits, ask me to make one under Forms in LP Studio and give you its ID. (2) Anything to change about its fields. (3) What to show after someone submits: a thank-you message, or the booking calendar.",
+  "Build the inputs from that form's fields (same labels, required ones required, same options). On submit call window.parent.postMessage({ __lpSubmitLead: { formId, email, firstName, lastName, company, phone, values: { \"<field label>\": value }, requestId } }, \"*\") with formId the form's number and values keyed by its exact field labels. The page replies { __lpLeadResult: { ok, requestId, reason } }: show the thank-you when ok is true, an error otherwise. Leads only save on the live page, not in previews (reason \"preview\").",
+  "To open the page's booking calendar or LP Studio lead form from a button instead, call window.parent.postMessage({ __lpOpenCta: { mode: \"chilipiper\" | \"form\" | \"cta\", email } }, \"*\").",
 ];
 
 /** Instructions a person gives their Claude so it can build LP Studio pages in a signed-in browser. */
+/** One LP Studio form as the New HTML page screen lists it for Claude. */
+export type FormListing = { id: number; name: string; fields: { label: string; type: string; required: boolean; options?: string[] }[]; routesTo: string[] };
+
+/** The New HTML page screen's view of a workspace form (GET /api/lp/forms row). Mirrors formSummary in pageTools.ts. */
+export function formListing(f: Record<string, unknown>): FormListing {
+  const steps = Array.isArray(f.steps) ? (f.steps as { fields?: Record<string, unknown>[] }[]) : [];
+  const fields = steps.flatMap((st) => (Array.isArray(st?.fields) ? st.fields : []))
+    .filter((fl) => fl && fl.type !== "hidden")
+    .map((fl) => ({
+      label: String(fl.label ?? ""),
+      type: String(fl.type ?? "text"),
+      required: !!fl.required,
+      ...(Array.isArray(fl.options) && fl.options.length ? { options: fl.options.map(String) } : {}),
+    }));
+  const off = (c: unknown) => !!c && typeof c === "object" && (c as { enabled?: unknown }).enabled === false;
+  const on = (c: unknown) => !!c && typeof c === "object" && !off(c) && Object.keys(c as object).length > 0;
+  const routesTo = [
+    !off(f.marketoConfig) && "Marketo (if connected)",
+    !off(f.salesforceConfig) && "Salesforce (if connected)",
+    Array.isArray(f.emailRecipients) && f.emailRecipients.length > 0 && "Email alerts",
+    on(f.sheetsConfig) && "Google Sheets",
+    typeof f.webhookUrl === "string" && f.webhookUrl && "Webhook",
+  ].filter((x): x is string => typeof x === "string");
+  return { id: Number(f.id), name: String(f.name ?? `Form ${f.id}`), fields, routesTo };
+}
+
 export function buildBrowserInstructions(origin: string): string {
   const base = origin.replace(/\/+$/, "");
   return [

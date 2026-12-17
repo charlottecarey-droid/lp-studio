@@ -43,6 +43,12 @@ describe("resolveLpCtaAction", () => {
 });
 
 describe("parseLpLeadMessage", () => {
+  it("keeps an LP Studio form id and its answers, cleaned", () => {
+    expect(parseLpLeadMessage({ __lpSubmitLead: { email: "a@b.co", formId: 6, values: { " Role ": " Dentist ", Seats: 4, Empty: "", Bad: { x: 1 } } } }))
+      .toEqual({ email: "a@b.co", fields: {}, formId: 6, values: { Role: "Dentist", Seats: "4" } });
+    expect(parseLpLeadMessage({ __lpSubmitLead: { email: "a@b.co", formId: "6", values: { Role: "x" } } })).toEqual({ email: "a@b.co", fields: {} });
+    expect(parseLpLeadMessage({ __lpSubmitLead: { email: "a@b.co", values: { Role: "x" } } })).toEqual({ email: "a@b.co", fields: {} });
+  });
   it("accepts an email, cleans it and echoes a well-formed request id", () => {
     expect(parseLpLeadMessage({ __lpSubmitLead: { email: " a@b.co ", requestId: "f1-2" } })).toEqual({ email: "a@b.co", fields: {}, requestId: "f1-2" });
   });

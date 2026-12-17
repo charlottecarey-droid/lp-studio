@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildBrowserInstructions, editableHtmlBlock, htmlBlocksOf, HTML_PAGE_PATH, HTML_PAGE_RULES, newHtmlPageBlocks, slugFromTitle, withHtml } from "./claude-html-pages";
+import { buildBrowserInstructions, editableHtmlBlock, formListing, htmlBlocksOf, HTML_PAGE_PATH, HTML_PAGE_RULES, newHtmlPageBlocks, slugFromTitle, withHtml } from "./claude-html-pages";
 
 const page = [
   { id: "nav", type: "navbar", props: {} },
@@ -40,5 +40,18 @@ describe("claude html pages", () => {
     for (const r of HTML_PAGE_RULES) expect(text).toContain(r);
     expect(text).toMatch(/Don't publish/);
     for (const k of ["__lpSubmitLead", "__lpLeadResult", "__lpOpenCta"]) expect(text).toContain(k);
+  });
+});
+
+describe("formListing", () => {
+  it("shows a form's visible fields and routing, and the rules say how to use it", () => {
+    const f = formListing({
+      id: 6, name: "Demo",
+      steps: [{ fields: [{ label: "Email", type: "email", required: true }, { label: "gclid", type: "hidden" }] }],
+      marketoConfig: { enabled: false }, sheetsConfig: { enabled: true, sheetId: "s" },
+    });
+    expect(f).toEqual({ id: 6, name: "Demo", fields: [{ label: "Email", type: "email", required: true }], routesTo: ["Salesforce (if connected)", "Google Sheets"] });
+    const rules = HTML_PAGE_RULES.join(" ");
+    for (const k of ["formId", "values", "Marketo", "Lead forms"]) expect(rules).toContain(k);
   });
 });

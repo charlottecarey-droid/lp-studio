@@ -16,7 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Loader2 } from "lucide-react";
 import { AppLayout } from "@/components/layout/app-layout";
-import { HTML_PAGE_PATH, HTML_PAGE_RULES, editableHtmlBlock, htmlBlocksOf, newHtmlPageBlocks, slugFromTitle, withHtml } from "@/lib/claude-html-pages";
+import { HTML_PAGE_PATH, HTML_PAGE_RULES, editableHtmlBlock, formListing, type FormListing, htmlBlocksOf, newHtmlPageBlocks, slugFromTitle, withHtml } from "@/lib/claude-html-pages";
 
 interface LoadedPage {
   id: number;
@@ -47,6 +47,18 @@ export default function NewHtmlPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const [forms, setForms] = useState<FormListing[] | null>(null);
+
+  // The workspace's LP Studio forms, so Claude (or the person) can pick which
+  // one an HTML form submits through.
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/lp/forms")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows: unknown) => { if (alive) setForms(Array.isArray(rows) ? rows.map((f) => formListing(f as Record<string, unknown>)) : []); })
+      .catch(() => { if (alive) setForms([]); });
+    return () => { alive = false; };
+  }, []);
 
   useEffect(() => {
     setPage(null); setLoadError(null); setError(null); setSavedAt(null);
@@ -207,6 +219,31 @@ export default function NewHtmlPage() {
           </div>
         </Card>
       )}
+
+      <Card className="p-4" data-testid="html-page-forms">
+        <h2 className="text-sm font-semibold">Lead forms</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          A form in the HTML submits through one of these by its ID, using its field labels. That form decides where the leads go.
+          Embedded Marketo or HubSpot forms don't work inside the HTML.
+        </p>
+        {forms === null ? (
+          <p className="mt-2 text-sm text-muted-foreground">Loading forms…</p>
+        ) : forms.length === 0 ? (
+          <p className="mt-2 text-sm text-muted-foreground">No forms in this workspace yet. Make one under Forms first.</p>
+        ) : (
+          <ul className="mt-2 space-y-2 text-sm">
+            {forms.map((f) => (
+              <li key={f.id} className="rounded-md border px-3 py-2" data-testid={`html-page-form-${f.id}`}>
+                <div><span className="font-medium">{f.name}</span> <span className="text-muted-foreground">· ID {f.id}</span></div>
+                <div className="text-muted-foreground">
+                  Fields: {f.fields.length ? f.fields.map((fl) => `${fl.label}${fl.required ? " (required)" : ""}${fl.options ? ` [${fl.options.join(" / ")}]` : ""}`).join(", ") : "none"}
+                </div>
+                <div className="text-muted-foreground">Leads go to: {f.routesTo.length ? f.routesTo.join(", ") : "LP Studio only"}</div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
 
       <Card className="p-4">
         <h2 className="text-sm font-semibold">How the HTML works on the page</h2>

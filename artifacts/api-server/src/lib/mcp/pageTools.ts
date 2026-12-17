@@ -133,12 +133,38 @@ const note = () => z.string().max(500).optional().describe("One-line changelog n
 export const HTML_PAGE_RULES =
   "The HTML runs in a sandboxed frame on the page: send ONE complete document (<!DOCTYPE html>, CSS in a <style> tag, scripts allowed). " +
   "The frame grows to fit the content, so don't size the body with 100vh. Links open in the full browser tab. Use full https URLs for images and fonts. " +
-  "Forms don't send anywhere on their own. To save a lead on this page (it routes like any LP Studio form): " +
-  "window.parent.postMessage({__lpSubmitLead:{email, firstName, lastName, company, phone, requestId}}, '*') — only those fields are kept — and listen for " +
-  "a message {__lpLeadResult:{ok, requestId, reason}} to show a thank-you. To open the page's booking calendar or lead form: " +
-  "window.parent.postMessage({__lpOpenCta:{mode:'chilipiper'|'form'|'cta', email}}, '*').";
+  "LEAD FORMS: a form in your HTML sends nothing on its own, and Marketo, HubSpot or other embedded form scripts do NOT work in the frame, so never paste one in. " +
+  "Every form goes through an LP Studio form, which decides where leads go (Marketo, Salesforce, email alerts, Sheets). Before you write a form, ask the rep: " +
+  "1) which LP Studio form its leads should go through (show them list_forms; if none fits, ask them to make one under Forms in LP Studio with the fields and Marketo routing they need, then give you its ID), " +
+  "2) anything to change about the fields shown, 3) what to show after someone submits (a thank-you message, or open the booking calendar). " +
+  "Build the inputs from that form's fields (same labels, required ones required, the same options for selects). On submit send " +
+  "window.parent.postMessage({__lpSubmitLead:{formId, email, firstName, lastName, company, phone, values:{'<field label>': value}, requestId}}, '*') " +
+  "with formId the form's number and values keyed by the form's exact field labels, then listen for {__lpLeadResult:{ok, requestId, reason}} to show the thank-you or an error. " +
+  "Leads only save on the live page, not in previews (reason 'preview'). " +
+  "To open the page's booking calendar or LP Studio lead form instead: window.parent.postMessage({__lpOpenCta:{mode:'chilipiper'|'form'|'cta', email}}, '*').";
 
 const HTML_MAX = 1_500_000;
+
+/** What Claude needs to build an HTML form on top of an LP Studio form. */
+export function formSummary(f: Row): Row {
+  const on = (c: unknown) => !!c && typeof c === "object" && (c as Row).enabled !== false && Object.keys(c as Row).length > 0;
+  // Marketo and Salesforce get every lead when the workspace is connected,
+  // unless the form turns them off (see syncLeadToMarketo / the SFDC path).
+  const notOff = (c: unknown) => !(c && typeof c === "object" && (c as Row).enabled === false);
+  const steps = Array.isArray(f.steps) ? (f.steps as Row[]) : [];
+  const fields = steps.flatMap((st) => (Array.isArray(st.fields) ? (st.fields as Row[]) : []))
+    .filter((fl) => fl.type !== "hidden")
+    .map((fl) => ({ label: fl.label, type: fl.type, required: !!fl.required, ...(Array.isArray(fl.options) && fl.options.length ? { options: fl.options } : {}) }));
+  const routesTo = [
+    notOff(f.marketoConfig) && "Marketo (if the workspace has it connected)",
+    notOff(f.salesforceConfig) && "Salesforce (if the workspace has it connected)",
+    Array.isArray(f.emailRecipients) && f.emailRecipients.length > 0 && "Email alerts",
+    on(f.sheetsConfig) && "Google Sheets",
+    typeof f.webhookUrl === "string" && f.webhookUrl && "Webhook",
+  ].filter(Boolean);
+  return { id: f.id, name: f.name, ...(f.description ? { description: f.description } : {}), fields, routesTo };
+}
+
 
 /** A page's custom-html blocks, top level and nested. */
 export function htmlBlocksOf(blocks: unknown): Block[] {
@@ -289,6 +315,20 @@ const CORE_TOOLS: ToolDef[] = [
         }
       }
       throw lastErr;
+    },
+  },
+  {
+    name: "list_forms",
+    title: "List lead forms",
+    description:
+      "List the workspace's LP Studio lead forms: id, name, their fields (label, type, required, options) and where their leads go (Marketo, Salesforce, email alerts, Sheets). " +
+      "Use it before putting a form in an HTML page: the rep picks the form, and your HTML submits through it by formId.",
+    scope: SCOPE_PAGES,
+    readOnly: true,
+    input: {},
+    run: async (ctx) => {
+      const rows = (await call(ctx, "GET", "/lp/forms")) as Row[];
+      return { forms: (Array.isArray(rows) ? rows : []).map(formSummary) };
     },
   },
   {

@@ -5,6 +5,8 @@ import { EmailCaptureModal } from "@/components/EmailCaptureModal";
 import { usePageContext } from "@/lib/page-context";
 import { resolveCtaConfig } from "@/lib/cta/ctaConfig";
 import { parseLpCtaMessage, parseLpLeadMessage, resolveLpCtaAction, type LpLeadRequest } from "@/lib/custom-html-cta";
+import { buildAttributionBody, buildLinkedFormLeadFields } from "@/lib/global-form-submission";
+import type { FormStep } from "@/lib/block-types";
 
 interface Props {
   props: CustomHtmlBlockProps;
@@ -17,6 +19,42 @@ interface Props {
  * (the API rate-limits as well).
  */
 const MAX_FRAME_LEADS = 5;
+
+/**
+ * Fields for a frame lead. With an LP Studio form that loaded, the lead is
+ * shaped EXACTLY like that form's own submission (its labels, its order,
+ * hidden fields resolved) so the form's Marketo / Salesforce / Sheets routing
+ * reads it correctly; the frame's answers are matched by label and its
+ * email / name / company / phone fill the matching fields. Without one, the
+ * plain contact fields as before.
+ */
+export function frameLeadFields(req: LpLeadRequest, steps: FormStep[] | null): Record<string, string> {
+  if (!steps?.length) return { ...req.fields, email: req.email, source: "custom-html" };
+  const { firstName, lastName, company, phone } = req.fields;
+  const name = [firstName, lastName].filter(Boolean).join(" ");
+  const built = buildLinkedFormLeadFields(steps, req.values ?? {}, { email: req.email, name, company, phone });
+  const fields = { ...built.fields };
+  if (built.leftovers.email) fields["Email"] = built.leftovers.email;
+  if (built.leftovers.name) fields["Name"] = built.leftovers.name;
+  if (built.leftovers.company) fields["Company"] = built.leftovers.company;
+  if (built.leftovers.phone) fields["Phone"] = built.leftovers.phone;
+  fields["Source"] = "custom-html";
+  return fields;
+}
+
+/** Steps of an LP Studio form, fetched once per form id (null if it won't load). */
+const formStepsCache = new Map<number, Promise<FormStep[] | null>>();
+function loadFormSteps(formId: number): Promise<FormStep[] | null> {
+  let p = formStepsCache.get(formId);
+  if (!p) {
+    p = fetch(`/api/lp/forms/${formId}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((f: { steps?: FormStep[] } | null) => (Array.isArray(f?.steps) && f.steps.length ? f.steps : null))
+      .catch(() => null);
+    formStepsCache.set(formId, p);
+  }
+  return p;
+}
 
 /**
  * Injected into the sandboxed iframe so it can report its own content height
@@ -169,6 +207,15 @@ export function BlockCustomHtml({ props, brand }: Props) {
       if (leadsSent.current >= MAX_FRAME_LEADS) return reply(false, "limit");
       leadsSent.current += 1;
       try {
+        // An LP Studio form named by the frame: submit as that form so its
+        // routing (Marketo, Salesforce, Sheets, alerts) runs on the server.
+        // A form that won't load (wrong id, another workspace's) falls back
+        // to the page's own lead handling rather than losing the lead.
+        const steps = req.formId ? await loadFormSteps(req.formId) : null;
+        let mktoTrk: string | undefined;
+        try {
+          mktoTrk = document.cookie.split("; ").find((c) => c.startsWith("_mkto_trk="))?.slice("_mkto_trk=".length);
+        } catch { /* cookie access can throw; never block the lead */ }
         const resp = await fetch("/api/lp/leads", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -176,7 +223,10 @@ export function BlockCustomHtml({ props, brand }: Props) {
             pageId,
             variantId,
             ...(sessionId ? { sessionId } : {}),
-            fields: { ...req.fields, email: req.email, source: "custom-html" },
+            ...(steps && req.formId ? { formId: req.formId } : {}),
+            ...buildAttributionBody(),
+            ...(mktoTrk ? { mktoTrk } : {}),
+            fields: frameLeadFields(req, steps),
           }),
         });
         reply(resp.ok, resp.ok ? undefined : "rejected");

@@ -18,6 +18,12 @@
  *
  *   window.parent.postMessage({ __lpSubmitLead: { email, requestId } }, "*")
  *
+ * With `formId` (an LP Studio form in the page's workspace) and `values`
+ * keyed by that form's field labels, the page submits it AS that form, so the
+ * form's Marketo / Salesforce / Slack / email routing runs on the server.
+ * Third-party form scripts (Marketo Forms2) can't run in the sandboxed frame;
+ * this is how custom HTML reaches Marketo.
+ *
  * The page stores the lead against itself (never a page the frame names) and
  * answers the frame with `{ __lpLeadResult: { ok, requestId, reason? } }`.
  *
@@ -84,11 +90,18 @@ export type LpLeadRequest = {
   fields: { firstName?: string; lastName?: string; company?: string; phone?: string };
   /** Echoed back in the reply so the frame can match it to its form. */
   requestId?: string;
+  /** LP Studio form to submit through (its routing and field mappings apply). */
+  formId?: number;
+  /** Answers keyed by the LP Studio form's field labels (only used with formId). */
+  values?: Record<string, string>;
 };
 
 const LEAD_TEXT_FIELDS = ["firstName", "lastName", "company", "phone"] as const;
 const LEAD_FIELD_MAX = 200;
 const REQUEST_ID_RE = /^[\w-]{1,64}$/;
+const MAX_VALUES = 50;
+const VALUE_LABEL_MAX = 120;
+const VALUE_MAX = 2000;
 
 /**
  * The `__lpSubmitLead` payload of a message, validated, or null when it isn't
@@ -111,5 +124,15 @@ export function parseLpLeadMessage(data: unknown): LpLeadRequest | null {
     if (t) fields[key] = t;
   }
   const requestId = typeof r.requestId === "string" && REQUEST_ID_RE.test(r.requestId) ? r.requestId : undefined;
-  return { email, fields, ...(requestId ? { requestId } : {}) };
+  const formId = typeof r.formId === "number" && Number.isInteger(r.formId) && r.formId > 0 && r.formId < 2 ** 31 ? r.formId : undefined;
+  let values: Record<string, string> | undefined;
+  if (formId && r.values && typeof r.values === "object" && !Array.isArray(r.values)) {
+    values = {};
+    for (const [k, v] of Object.entries(r.values as Record<string, unknown>).slice(0, MAX_VALUES)) {
+      const label = k.trim().slice(0, VALUE_LABEL_MAX);
+      const val = typeof v === "string" ? v.trim().slice(0, VALUE_MAX) : typeof v === "number" || typeof v === "boolean" ? String(v) : "";
+      if (label && val) values[label] = val;
+    }
+  }
+  return { email, fields, ...(requestId ? { requestId } : {}), ...(formId ? { formId } : {}), ...(values && Object.keys(values).length ? { values } : {}) };
 }

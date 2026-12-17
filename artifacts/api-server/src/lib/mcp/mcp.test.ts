@@ -21,7 +21,7 @@ import { inject } from "../../test-utils/injectRequest";
 import { dispatch, setDispatchApp, rateLimitAddressFor } from "./dispatch";
 import { isAllowedRedirectUri, normalizeScope, redirectUriMatches, verifyPkceS256, scopeHas } from "./oauthStore";
 import { auditArgs, compact, TOOLS } from "./tools";
-import { deepMerge, findBlock, htmlBlocksOf, HTML_PAGE_RULES, outlineOf } from "./pageTools";
+import { deepMerge, findBlock, formSummary, htmlBlocksOf, HTML_PAGE_RULES, outlineOf } from "./pageTools";
 import { buildMcpServer } from "../../routes/mcp";
 
 const rep: AuthUser = {
@@ -224,6 +224,7 @@ describe("page tool helpers", () => {
 
   it("tells Claude the lead and booking message names the HTML block listens for", () => {
     for (const k of ["__lpSubmitLead", "__lpLeadResult", "__lpOpenCta"]) expect(HTML_PAGE_RULES).toContain(k);
+    for (const k of ["formId", "list_forms", "Marketo"]) expect(HTML_PAGE_RULES).toContain(k);
   });
 
   const blocks = [
@@ -251,5 +252,29 @@ describe("page tool helpers", () => {
     const a = auditArgs({ pageId: 3, blocks: [{}, {}], customCss: "x".repeat(1000), ctaDefault: { label: "Hi" } });
     expect(a).toMatchObject({ pageId: 3, blocks: "[2 items]", ctaDefault: { label: "Hi" } });
     expect(String(a.customCss).length).toBeLessThan(400);
+  });
+});
+
+describe("formSummary", () => {
+  it("lists a form's visible fields and where its leads go", () => {
+    const f = formSummary({
+      id: 6, name: "Demo", secret: "x",
+      steps: [{ fields: [
+        { id: "a", label: "Email", type: "email", required: true },
+        { id: "b", label: "Role", type: "select", required: false, options: ["Dentist", "Office manager"] },
+        { id: "c", label: "utm_source", type: "hidden", required: false },
+      ] }],
+      marketoConfig: { fieldMappings: { Role: "Title" } },
+      salesforceConfig: { enabled: false },
+      emailRecipients: ["a@b.co"],
+    });
+    expect(f).toEqual({
+      id: 6, name: "Demo",
+      fields: [
+        { label: "Email", type: "email", required: true },
+        { label: "Role", type: "select", required: false, options: ["Dentist", "Office manager"] },
+      ],
+      routesTo: ["Marketo (if the workspace has it connected)", "Email alerts"],
+    });
   });
 });
