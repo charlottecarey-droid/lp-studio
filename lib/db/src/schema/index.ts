@@ -56,6 +56,7 @@ export * from "./oauthLoginStates";
 export * from "./authEmailTokens";
 export * from "./tenantRoles";
 export * from "./tenantMembers";
+export * from "./tenantAccessRequests";
 
 // Block catalog (per-industry library configuration)
 export * from "./blockCatalog";

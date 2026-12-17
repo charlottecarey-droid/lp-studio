@@ -967,14 +967,25 @@ export function AuthGate({ children }: { children: ReactNode }) {
               <LpStudioWordmark />
             )}
             <div>
-              <h1 className="text-2xl font-semibold tracking-tight text-foreground">Access Pending</h1>
+              <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+                {user.accessRequestStatus === "denied" ? "Access not approved" : "Access Pending"}
+              </h1>
               <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
                 You're signed in as <span className="font-medium text-foreground">{user.email}</span>,
                 but you haven't been added to this workspace yet.
                 <br />
-                Ask an admin to invite you.
+                {user.accessRequestStatus === "denied"
+                  ? "An admin declined your request. Contact a workspace admin if you think that's a mistake."
+                  : user.accessRequestStatus === "pending"
+                    ? "Your request has been sent to the workspace admins. You'll get an email once you're approved."
+                    : "Ask an admin to invite you."}
               </p>
             </div>
+            {user.accessRequestStatus !== "denied" && (
+              <Button className="w-full" onClick={() => { void refresh(); }}>
+                Check again
+              </Button>
+            )}
             <Button
               variant="outline"
               className="w-full gap-2"

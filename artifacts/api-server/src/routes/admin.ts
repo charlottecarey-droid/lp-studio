@@ -1735,6 +1735,200 @@ router.delete("/members/:id", async (req, res): Promise<void> => {
   }
 });
 
+// ── Access requests ─────────────────────────────────────────────────────────
+// People who signed in on this workspace's own host without being a member
+// (recorded by establishSession in auth.ts). Admins see who tried to get in
+// and approve them — which adds them as a member — or decline them.
+
+// GET /api/admin/access-requests — pending first, then most recent attempt
+router.get("/access-requests", async (req, res): Promise<void> => {
+  if (!req.authUser!.isAdmin) {
+    res.status(403).json({ error: "Admin only" });
+    return;
+  }
+  try {
+    const result = await pool.query(
+      `SELECT ar.id, ar.user_id, ar.email, ar.name, ar.status, ar.attempt_count,
+              ar.first_attempt_at, ar.last_attempt_at,
+              ar.reviewed_by_email, ar.reviewed_at, au.avatar_url
+         FROM tenant_access_requests ar
+         LEFT JOIN app_users au ON au.id = ar.user_id
+        WHERE ar.tenant_id = $1
+          AND ar.status IN ('pending', 'denied')
+        ORDER BY (ar.status = 'pending') DESC, ar.last_attempt_at DESC
+        LIMIT 200`,
+      [req.authUser!.tenantId]
+    );
+    res.json(result.rows);
+  } catch (err) {
+    console.error("[admin] GET /access-requests error:", err);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// POST /api/admin/access-requests/:id/approve — add the requester as a member
+router.post("/access-requests/:id/approve", async (req, res): Promise<void> => {
+  if (!req.authUser!.isAdmin) {
+    res.status(403).json({ error: "Admin only" });
+    return;
+  }
+  const tenantId = req.authUser!.tenantId;
+  const requestId = Number(req.params.id);
+  const roleId = Number((req.body ?? {}).roleId);
+  if (!Number.isInteger(requestId) || !Number.isInteger(roleId) || roleId <= 0) {
+    res.status(400).json({ error: "roleId is required" });
+    return;
+  }
+  try {
+    const [reqResult, roleResult, tenantResult] = await Promise.all([
+      pool.query(
+        `SELECT id, user_id, email, status FROM tenant_access_requests WHERE id = $1 AND tenant_id = $2`,
+        [requestId, tenantId]
+      ),
+      pool.query(`SELECT name FROM tenant_roles WHERE id = $1 AND tenant_id = $2`, [roleId, tenantId]),
+      pool.query(`SELECT name, domain, slug FROM tenants WHERE id = $1`, [tenantId]),
+    ]);
+    const accessRequest = reqResult.rows[0];
+    if (!accessRequest) {
+      res.status(404).json({ error: "Access request not found" });
+      return;
+    }
+    if (!roleResult.rows.length) {
+      res.status(400).json({ error: "Role not found" });
+      return;
+    }
+    const roleName: string = roleResult.rows[0].name;
+
+    const existing = await pool.query(
+      `SELECT id FROM tenant_members WHERE tenant_id = $1 AND user_id = $2`,
+      [tenantId, accessRequest.user_id]
+    );
+    const alreadyMember = existing.rows.length > 0;
+
+    // Same plan-tier seat gate as POST /members: approving consumes a seat.
+    if (!alreadyMember && req.authUser?.appUserRole !== "superadmin") {
+      try {
+        const plan = await getTenantPlan(tenantId);
+        const config = await getPlanConfig();
+        const cap = config[plan].features.limits.userSeats;
+        if (cap !== null) {
+          const countRow = await pool.query<{ n: string }>(
+            `SELECT COUNT(*)::text AS n FROM tenant_members WHERE tenant_id = $1`,
+            [tenantId],
+          );
+          const current = Number(countRow.rows[0]?.n ?? 0);
+          if (current >= cap) {
+            res.status(402).json(capUpgradeBody("userSeats", current, cap, plan, config));
+            return;
+          }
+        }
+      } catch (err) {
+        console.error("[admin] approve access-request plan-limit check failed:", err);
+        res.status(503).json({ error: "plan_check_unavailable" });
+        return;
+      }
+    }
+
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      if (!alreadyMember) {
+        await client.query(
+          `INSERT INTO tenant_members (tenant_id, user_id, role_id, email, accepted_at)
+           VALUES ($1, $2, $3, $4, now())`,
+          [tenantId, accessRequest.user_id, roleId, String(accessRequest.email).toLowerCase()]
+        );
+      }
+      await client.query(
+        `UPDATE tenant_access_requests
+            SET status = 'approved', reviewed_by_user_id = $1, reviewed_by_email = $2, reviewed_at = now()
+          WHERE id = $3`,
+        [req.authUser!.userId, req.authUser!.email, requestId]
+      );
+      await client.query("COMMIT");
+    } catch (err) {
+      await client.query("ROLLBACK");
+      throw err;
+    } finally {
+      client.release();
+    }
+
+    await writeAuditLog({
+      action: "tenant.access-request.approved",
+      targetType: "tenant",
+      targetKey: tenantId,
+      actorUserId: req.authUser!.userId,
+      actorEmail: req.authUser!.email,
+      metadata: { requestId, email: accessRequest.email, userId: accessRequest.user_id, roleId, roleName },
+    });
+
+    // Tell the person they're in (same email + sender rules as POST /members).
+    // Fire-and-forget — never block or fail the approval on delivery.
+    if (!alreadyMember) {
+      const tenantName: string = tenantResult.rows[0]?.name ?? "your workspace";
+      const tenantDomain: string | null = tenantResult.rows[0]?.domain ?? null;
+      const tenantSlug: string | null = tenantResult.rows[0]?.slug ?? null;
+      const fromEmail = (await isDandyTenant(tenantId)) && tenantDomain
+        ? `LP Studio <noreply@${tenantDomain}>`
+        : undefined;
+      sendInviteEmail({
+        inviteeEmail: accessRequest.email,
+        inviterName: req.authUser!.name,
+        tenantName,
+        roleName,
+        isNewUser: false,
+        signInUrl: canonicalTenantSignInUrl({ domain: tenantDomain, slug: tenantSlug }),
+        fromEmail,
+        tenantId,
+      }).catch((err) => console.error("[admin] approve access-request email error:", err));
+    }
+
+    res.json({ ok: true, alreadyMember });
+  } catch (err) {
+    console.error("[admin] POST /access-requests/:id/approve error:", err);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
+// POST /api/admin/access-requests/:id/deny — decline (stays listed as declined,
+// and can still be approved later)
+router.post("/access-requests/:id/deny", async (req, res): Promise<void> => {
+  if (!req.authUser!.isAdmin) {
+    res.status(403).json({ error: "Admin only" });
+    return;
+  }
+  const requestId = Number(req.params.id);
+  if (!Number.isInteger(requestId)) {
+    res.status(400).json({ error: "Invalid request id" });
+    return;
+  }
+  try {
+    const result = await pool.query(
+      `UPDATE tenant_access_requests
+          SET status = 'denied', reviewed_by_user_id = $1, reviewed_by_email = $2, reviewed_at = now()
+        WHERE id = $3 AND tenant_id = $4 AND status = 'pending'
+        RETURNING id, email, user_id`,
+      [req.authUser!.userId, req.authUser!.email, requestId, req.authUser!.tenantId]
+    );
+    if (!result.rows.length) {
+      res.status(404).json({ error: "Access request not found" });
+      return;
+    }
+    await writeAuditLog({
+      action: "tenant.access-request.denied",
+      targetType: "tenant",
+      targetKey: req.authUser!.tenantId,
+      actorUserId: req.authUser!.userId,
+      actorEmail: req.authUser!.email,
+      metadata: { requestId, email: result.rows[0].email, userId: result.rows[0].user_id },
+    });
+    res.json({ ok: true });
+  } catch (err) {
+    console.error("[admin] POST /access-requests/:id/deny error:", err);
+    res.status(500).json({ error: "Server error" });
+  }
+});
+
 // GET /api/admin/roles
 router.get("/roles", async (req, res): Promise<void> => {
   try {

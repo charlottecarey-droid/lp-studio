@@ -13,6 +13,10 @@ export interface AuthUser {
   isAdmin: boolean;
   micrositeDomain?: string | null;
   onboardingCompleted?: boolean;
+  // Signed in on a workspace's own host without being a member: where the
+  // access request recorded at sign-in stands ("pending" | "denied"). Null when
+  // there is none. Set by /auth/me; drives the Access Pending screen copy.
+  accessRequestStatus?: string | null;
   tenantIndustry?: "dental" | "generic";
   // app_users.role — distinct from tenant role above. "superadmin" means an
   // LP Studio platform operator with cross-tenant publishing/review powers

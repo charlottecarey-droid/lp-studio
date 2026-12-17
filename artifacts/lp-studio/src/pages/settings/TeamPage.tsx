@@ -29,7 +29,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { UserPlus, Trash2, Shield, LayoutDashboard, TrendingUp, Megaphone, FlaskConical, Loader2, CheckCircle2 } from "lucide-react";
+import { UserPlus, Trash2, Shield, LayoutDashboard, TrendingUp, Megaphone, FlaskConical, Loader2, CheckCircle2, UserCheck, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 /* ── Permission key → area mapping ──────────────────────────────────── */
@@ -82,6 +82,26 @@ interface Member {
   avatar_url: string | null;
   invited_at: string;
   accepted_at: string | null;
+}
+
+interface AccessRequest {
+  id: number;
+  user_id: number;
+  email: string;
+  name: string;
+  status: "pending" | "denied";
+  attempt_count: number;
+  first_attempt_at: string;
+  last_attempt_at: string;
+  reviewed_by_email: string | null;
+  reviewed_at: string | null;
+  avatar_url: string | null;
+}
+
+function formatWhen(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 /* ── Avatar ─────────────────────────────────────────────────────────── */
@@ -187,14 +207,23 @@ function TeamContent() {
     }
   }
 
+  // Access requests — people who signed in here without being a member
+  const [accessRequests, setAccessRequests] = useState<AccessRequest[]>([]);
+  const [requestRoleIds, setRequestRoleIds] = useState<Record<number, string>>({});
+  const [requestBusyId, setRequestBusyId] = useState<number | null>(null);
+
   async function loadData() {
     try {
-      const [membersRes, rolesRes] = await Promise.all([
+      const [membersRes, rolesRes, requestsRes] = await Promise.all([
         fetch("/api/admin/members", { credentials: "include" }),
         fetch("/api/admin/roles", { credentials: "include" }),
+        user?.isAdmin
+          ? fetch("/api/admin/access-requests", { credentials: "include" })
+          : Promise.resolve(null),
       ]);
       if (membersRes.ok) setMembers(await membersRes.json());
       if (rolesRes.ok) setRoles(await rolesRes.json());
+      if (requestsRes?.ok) setAccessRequests(await requestsRes.json());
     } catch {
       toast({ title: "Failed to load team data", variant: "destructive" });
     } finally {
@@ -290,6 +319,57 @@ function TeamContent() {
       toast({ title: "Network error", variant: "destructive" });
     }
   }
+
+  async function handleApproveRequest(request: AccessRequest) {
+    const roleId = requestRoleIds[request.id];
+    if (!roleId) return;
+    setRequestBusyId(request.id);
+    try {
+      const res = await fetch(`/api/admin/access-requests/${request.id}/approve`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ roleId: Number(roleId) }),
+      });
+      if (res.ok) {
+        toast({ title: `${request.email} approved` });
+        loadData();
+      } else {
+        const err = await res.json().catch(() => ({}));
+        const message = res.status === 402
+          ? "No seats left on your plan. Remove a member or upgrade to approve."
+          : (err as { error?: string }).error ?? "Failed to approve";
+        toast({ title: message, variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Network error", variant: "destructive" });
+    } finally {
+      setRequestBusyId(null);
+    }
+  }
+
+  async function handleDenyRequest(request: AccessRequest) {
+    if (!confirm(`Decline access for ${request.email}?`)) return;
+    setRequestBusyId(request.id);
+    try {
+      const res = await fetch(`/api/admin/access-requests/${request.id}/deny`, {
+        method: "POST",
+        credentials: "include",
+      });
+      if (res.ok) {
+        toast({ title: "Request declined" });
+        loadData();
+      } else {
+        toast({ title: "Failed to decline", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Network error", variant: "destructive" });
+    } finally {
+      setRequestBusyId(null);
+    }
+  }
+
+  const pendingRequestCount = accessRequests.filter((r) => r.status === "pending").length;
 
   const isAdmin = user?.isAdmin ?? false;
 
@@ -467,6 +547,124 @@ function TeamContent() {
           </Dialog>
         )}
       </div>
+
+      {/* Access requests — sign-ins by people who aren't members yet */}
+      {isAdmin && accessRequests.length > 0 && (
+        <Card className="overflow-hidden border-border">
+          <div className="flex items-center gap-2 px-4 py-3 border-b border-border">
+            <UserCheck className="w-4 h-4 text-muted-foreground" />
+            <h2 className="text-sm font-semibold text-foreground">Access requests</h2>
+            {pendingRequestCount > 0 && (
+              <Badge className="text-[10px] h-5 bg-amber-100 text-amber-700 border-0 dark:bg-amber-900/40 dark:text-amber-400">
+                {pendingRequestCount} pending
+              </Badge>
+            )}
+            <p className="text-xs text-muted-foreground ml-auto hidden sm:block">
+              People who signed in but aren't members yet.
+            </p>
+          </div>
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted/50 hover:bg-muted/50">
+                <TableHead className="font-medium">Person</TableHead>
+                <TableHead className="font-medium">Last tried</TableHead>
+                <TableHead className="font-medium">Status</TableHead>
+                <TableHead className="font-medium text-right">Approve as</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {accessRequests.map((r) => {
+                const displayName = r.name || r.email;
+                const busy = requestBusyId === r.id;
+                return (
+                  <TableRow key={r.id}>
+                    <TableCell>
+                      <div className="flex items-center gap-3">
+                        {r.avatar_url ? (
+                          <img src={r.avatar_url} alt={displayName} className="h-8 w-8 rounded-full object-cover" />
+                        ) : (
+                          <div className="h-8 w-8 rounded-full bg-primary/20 text-primary text-xs font-bold flex items-center justify-center">
+                            {displayName.slice(0, 1).toUpperCase()}
+                          </div>
+                        )}
+                        <div>
+                          <div className="text-sm font-medium">{displayName}</div>
+                          <div className="text-xs text-muted-foreground">{r.email}</div>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="text-sm">{formatWhen(r.last_attempt_at)}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {r.attempt_count > 1
+                          ? `${r.attempt_count} sign-ins since ${formatWhen(r.first_attempt_at)}`
+                          : "1 sign-in"}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {r.status === "pending" ? (
+                        <Badge className="text-[10px] h-5 bg-amber-100 text-amber-700 border-0 dark:bg-amber-900/40 dark:text-amber-400">
+                          Pending
+                        </Badge>
+                      ) : (
+                        <div>
+                          <Badge variant="outline" className="text-[10px] h-5 text-muted-foreground">
+                            Declined
+                          </Badge>
+                          {r.reviewed_by_email && (
+                            <div className="text-[11px] text-muted-foreground mt-0.5">by {r.reviewed_by_email}</div>
+                          )}
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center justify-end gap-2">
+                        <Select
+                          value={requestRoleIds[r.id] ?? ""}
+                          onValueChange={(v) => setRequestRoleIds((prev) => ({ ...prev, [r.id]: v }))}
+                        >
+                          <SelectTrigger className="h-8 w-36 text-xs" aria-label={`Role for ${r.email}`}>
+                            <SelectValue placeholder="Select a role" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {roles.map((role) => (
+                              <SelectItem key={role.id} value={String(role.id)} className="text-xs">
+                                {role.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <Button
+                          size="sm"
+                          className="h-8 text-xs gap-1.5"
+                          disabled={busy || !requestRoleIds[r.id]}
+                          onClick={() => handleApproveRequest(r)}
+                        >
+                          {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UserCheck className="w-3.5 h-3.5" />}
+                          Approve
+                        </Button>
+                        {r.status === "pending" && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                            disabled={busy}
+                            aria-label={`Decline ${r.email}`}
+                            title="Decline"
+                            onClick={() => handleDenyRequest(r)}
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </Card>
+      )}
 
       {loading ? (
         <div className="flex items-center justify-center py-12">

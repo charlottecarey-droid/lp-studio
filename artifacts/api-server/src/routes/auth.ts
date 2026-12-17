@@ -239,6 +239,80 @@ interface SessionUserRow {
 }
 
 /**
+ * Record (or refresh) a workspace access request: `user` signed in on
+ * `tenantId`'s own host but is not a member. One row per (workspace, person);
+ * repeat sign-ins bump `last_attempt_at` / `attempt_count`. A declined request
+ * stays declined; an approved one whose membership was later removed goes back
+ * to pending. Best-effort — a failure here must never break sign-in.
+ */
+async function recordAccessRequest(tenantId: number, user: SessionUserRow): Promise<void> {
+  try {
+    await pool.query(
+      `INSERT INTO tenant_access_requests (tenant_id, user_id, email, name)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (tenant_id, user_id) DO UPDATE SET
+         email = EXCLUDED.email,
+         name = EXCLUDED.name,
+         last_attempt_at = now(),
+         attempt_count = tenant_access_requests.attempt_count + 1,
+         status = CASE WHEN tenant_access_requests.status = 'approved'
+                       THEN 'pending' ELSE tenant_access_requests.status END`,
+      [tenantId, user.id, user.email, user.name ?? ""],
+    );
+  } catch (err) {
+    console.error("[auth] failed to record access request:", err);
+  }
+}
+
+/**
+ * A signed-in session with no workspace, on a workspace's own host: if the
+ * person has since been added to that workspace (an admin approved their access
+ * request), bind the session to it in place so they get in on their next page
+ * load instead of having to sign out and back in. Returns the updated session,
+ * or null when nothing changed. Never throws.
+ */
+async function adoptApprovedMembership(
+  req: Request,
+  sid: string,
+  sess: Record<string, unknown>,
+): Promise<Record<string, unknown> | null> {
+  try {
+    const host = getRequestHost(req);
+    if (!host) return null;
+    const match = await findTenantByHost(host);
+    if (!match || match.mode !== "tenant-locked" || !match.tenantId) return null;
+    const m = await pool.query(
+      `SELECT tm.tenant_id, tr.name AS role_name, tr.permissions, tr.is_admin, t.microsite_domain
+         FROM tenant_members tm
+         JOIN tenant_roles tr ON tr.id = tm.role_id
+         JOIN tenants t ON t.id = tm.tenant_id
+        WHERE tm.tenant_id = $1 AND tm.user_id = $2 AND tm.accepted_at IS NOT NULL
+        LIMIT 1`,
+      [match.tenantId, sess.userId],
+    );
+    if (!m.rows.length) return null;
+    const row = m.rows[0];
+    const next = {
+      ...sess,
+      tenantId: row.tenant_id,
+      role: row.role_name,
+      permissions: (row.permissions as Record<string, boolean>) ?? {},
+      isAdmin: row.is_admin ?? false,
+      micrositeDomain: row.microsite_domain ?? null,
+    };
+    await pool.query(`UPDATE app_sessions SET sess = $1 WHERE sid = $2`, [JSON.stringify(next), sid]);
+    await pool.query(
+      `UPDATE app_users SET tenant_id = $1 WHERE id = $2 AND tenant_id IS NULL`,
+      [row.tenant_id, sess.userId],
+    );
+    return next;
+  } catch (err) {
+    console.error("[auth] adoptApprovedMembership error:", err);
+    return null;
+  }
+}
+
+/**
  * Resolve tenant membership for a freshly-authenticated user, create a
  * server-side session row, and set the session cookie on `res`. Shared by the
  * Google OAuth callback and the email/password + magic-link login flows so the
@@ -301,6 +375,11 @@ async function establishSession(
       if (!user.tenant_id) {
         await pool.query(`UPDATE app_users SET tenant_id = $1 WHERE id = $2`, [tenantId, user.id]);
       }
+    } else {
+      // Signed in on this workspace's own host without being a member. Record
+      // it so the workspace's admins can see who tried to get in and approve
+      // them from Settings > Team.
+      await recordAccessRequest(domainTenantId, user);
     }
   } else {
     // Prefer the user's stored (last-active) tenant so a multi-workspace user
@@ -861,7 +940,30 @@ router.get("/auth/me", async (req, res): Promise<void> => {
       res.status(401).json({ error: "Session expired" });
       return;
     }
-    const sess = JSON.parse(result.rows[0].sess);
+    let sess = JSON.parse(result.rows[0].sess);
+
+    // No workspace on this session yet: pick up a membership granted since
+    // sign-in (an admin approved the access request), and otherwise report
+    // where the request stands so the Access Pending screen can say so.
+    let accessRequestStatus: string | null = null;
+    if (!sess.tenantId && sess.userId) {
+      const adopted = await adoptApprovedMembership(req, sid, sess);
+      if (adopted) {
+        sess = adopted;
+      } else {
+        try {
+          const host = getRequestHost(req);
+          const match = host ? await findTenantByHost(host) : null;
+          if (match && match.mode === "tenant-locked" && match.tenantId) {
+            const ar = await pool.query(
+              `SELECT status FROM tenant_access_requests WHERE tenant_id = $1 AND user_id = $2`,
+              [match.tenantId, sess.userId],
+            );
+            accessRequestStatus = ar.rows[0]?.status ?? null;
+          }
+        } catch { /* table missing / DB hiccup — the screen falls back to generic copy */ }
+      }
+    }
 
     // Include onboardingCompleted flag + tenant industry from tenants table
     let onboardingCompleted = true; // default true so existing sessions are never blocked
@@ -1033,6 +1135,7 @@ router.get("/auth/me", async (req, res): Promise<void> => {
       aiImageGenAvailable,
       aiImageGenEnabled,
       aiImageGenOutsideBuilderEnabled,
+      accessRequestStatus,
     });
   } catch (err) {
     console.error("[auth] /me error:", err);

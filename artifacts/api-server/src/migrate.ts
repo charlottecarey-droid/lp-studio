@@ -2626,6 +2626,22 @@ async function runMigrationsBody(): Promise<void> {
         `lp_microsite_template_overrides schema self-heal did not produce the table (found ${present}/1) — aborting release`,
     });
 
+    // Workspace access requests — sign-ins by non-members that admins review
+    // under Settings > Team. Same high-water-mark drift hazard as the
+    // self-heals above, so re-assert the table independent of drizzle's journal
+    // dedup. The .sql is CREATE TABLE/INDEX IF NOT EXISTS (no-op when present).
+    await runProbedSelfHeal({
+      name: "tenant_access_requests schema self-heal (0180)",
+      applySqlFile: "0180_tenant_access_requests.sql",
+      expected: 1,
+      checkSql: `SELECT count(*)::int AS present
+           FROM information_schema.tables
+          WHERE table_schema = 'public'
+            AND table_name = 'tenant_access_requests'`,
+      shortfall: (present) =>
+        `tenant_access_requests schema self-heal did not produce the table (found ${present}/1) — aborting release`,
+    });
+
     // Seed GLOBAL presets (tenant_id NULL). Marker-gated so it runs once;
     // idempotent per-row via a NOT EXISTS guard on (surface, label) among global
     // rows so a superadmin's later edits/deletions are never resurrected. The
