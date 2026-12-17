@@ -188,7 +188,7 @@ describe("MCP server", () => {
   it("marks only the creating and editing tools as not read-only", () => {
     const writers = TOOLS.filter((t) => !t.readOnly).map((t) => t.name).sort();
     expect(writers).toEqual([
-      "checkpoint_page", "create_html_page", "create_page", "create_partner_hub", "duplicate_page", "generate_microsite", "publish_page",
+      "checkpoint_page", "create_form", "create_html_page", "create_page", "create_partner_hub", "duplicate_page", "generate_microsite", "publish_page",
       "restore_page_version", "unpublish_page", "update_block", "update_html_page", "update_page", "upload_media",
     ]);
     for (const t of TOOLS.filter((x) => x.scope === "lpstudio:read")) expect(t.readOnly).toBe(true);

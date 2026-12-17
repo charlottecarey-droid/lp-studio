@@ -121,6 +121,7 @@ const ReviewsOverview = lazy(() => import("@/pages/reviews-overview"));
 const AllTests = lazy(() => import("@/pages/all-tests"));
 const NewPage = lazy(() => import("@/pages/new-page"));
 const NewHtmlPage = lazy(() => import("@/pages/new-html-page"));
+const NewFormFromClaude = lazy(() => import("@/pages/new-form-from-claude"));
 
 // Consolidated pages
 const FormsAndLeads = lazy(() => import("@/pages/forms-and-leads"));
@@ -337,6 +338,7 @@ function AppRouter() {
         <Route path="/programmatic" component={ProgrammaticPages} />
 
         {/* Consolidated Routes */}
+        <Route path="/forms/new-from-claude">{() => <PermRoute perm="forms_leads" fallback="/"><NewFormFromClaude /></PermRoute>}</Route>
         <Route path="/forms-and-leads">{() => <PermRoute perm="forms_leads" fallback="/"><FormsAndLeads /></PermRoute>}</Route>
         <Route path="/blocks">{() => <PermRoute perm="blocks" fallback="/"><BlocksSettings /></PermRoute>}</Route>
 

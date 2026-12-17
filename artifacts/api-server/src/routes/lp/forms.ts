@@ -1,8 +1,11 @@
 import { getTenantId } from "../../middleware/requireAuth";
-import { Router } from "express";
+import { Router, type Request, type Response } from "express";
 import { eq, desc, and, sql } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { lpFormsTable, salesEmailCampaignsTable } from "@workspace/db";
+import { lpFormsTable, salesEmailCampaignsTable, marketoListsTable } from "@workspace/db";
+import { requirePermission } from "../../middleware/requireAuth";
+import { marketoService } from "../../lib/marketo-service";
+import { buildFormDraft, parseFormDraft, type FormDraft, type MarketoFieldInfo } from "../../lib/formDraft";
 import { findTenantByHost } from "../../lib/tenantHosts";
 import { getRequestHost } from "../../lib/requestHost";
 import { getTenantPlan } from "../../lib/planFeatures";
@@ -10,6 +13,97 @@ import { getPlanConfig } from "../../lib/planConfig";
 import { capUpgradeBody } from "../../lib/planGate";
 
 const router = Router();
+
+/**
+ * Task #407 — plan-tier form-count gate. Superadmin bypass. Sends the 402 / 503
+ * itself and returns false when the form may not be created.
+ */
+async function passesFormCap(req: Request, res: Response, tenantId: number): Promise<boolean> {
+  if (req.authUser?.appUserRole !== "superadmin") {
+    try {
+      const plan = await getTenantPlan(tenantId);
+      const config = await getPlanConfig();
+      const cap = config[plan].features.limits.forms;
+      if (cap !== null) {
+        const countRow = await db.execute(
+          sql`SELECT COUNT(*)::int AS n FROM lp_forms WHERE tenant_id = ${tenantId}`,
+        );
+        const current = Number((countRow.rows[0] as { n: number } | undefined)?.n ?? 0);
+        if (current >= cap) {
+          res.status(402).json(capUpgradeBody("forms", current, cap, plan, config));
+          return false;
+        }
+      }
+    } catch (err) {
+      console.error("[lp/forms] plan-limit check failed:", err);
+      res.status(503).json({ error: "plan_check_unavailable" });
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Marketo's lead fields for a workspace, cached briefly; null when unavailable. */
+const marketoFieldCache = new Map<number, { at: number; fields: MarketoFieldInfo[] }>();
+async function marketoLeadFields(tenantId: number): Promise<MarketoFieldInfo[] | null> {
+  const hit = marketoFieldCache.get(tenantId);
+  if (hit && Date.now() - hit.at < 10 * 60_000) return hit.fields;
+  try {
+    const conn = await marketoService.getActiveConnection(tenantId);
+    if (!conn) return null;
+    const fields = await marketoService.describeLeadFields(conn.id);
+    if (!fields.length) return null;
+    marketoFieldCache.set(tenantId, { at: Date.now(), fields });
+    return fields;
+  } catch (err) {
+    console.error("[lp/forms] Marketo field describe failed:", err);
+    return null;
+  }
+}
+
+/** The named Marketo static list, from the cached lists; null if not cached. */
+async function cachedMarketoList(tenantId: number, listId: string): Promise<{ name: string; listType: string } | null> {
+  const [row] = await db.select({ name: marketoListsTable.name, listType: marketoListsTable.listType })
+    .from(marketoListsTable)
+    .where(and(eq(marketoListsTable.tenantId, tenantId), eq(marketoListsTable.marketoId, listId)));
+  return row ?? null;
+}
+
+/** Load the base form and Marketo fields, and build the draft (shared by check and create). */
+async function draftFor(tenantId: number, draft: FormDraft) {
+  const [base] = draft.baseFormId
+    ? await db.select().from(lpFormsTable).where(and(eq(lpFormsTable.tenantId, tenantId), eq(lpFormsTable.id, draft.baseFormId)))
+    : [];
+  const result = buildFormDraft(draft, (base as Record<string, unknown> | undefined) ?? null, await marketoLeadFields(tenantId));
+  let list: Record<string, unknown> | null = null;
+  if (draft.marketoListId) {
+    const found = await cachedMarketoList(tenantId, draft.marketoListId).catch(() => null);
+    list = found
+      ? { id: draft.marketoListId, name: found.name, type: found.listType }
+      : { id: draft.marketoListId, name: null, note: "Not in LP Studio's copy of your Marketo lists, so it couldn't be checked. Confirm the number with the person; if it's wrong, submissions still reach Marketo but aren't added to a list." };
+  }
+  return { ...result, marketoList: list, baseForm: base ? { id: base.id, name: base.name } : null };
+}
+
+// Claude-built forms: check a draft (no writes), then create it. Both need
+// the Forms & Leads permission, like the Forms screen.
+router.post("/lp/forms/draft-check", requirePermission("forms_leads"), async (req, res): Promise<void> => {
+  const tenantId = getTenantId(req, res); if (tenantId === null) return;
+  const draft = parseFormDraft(req.body);
+  if (typeof draft === "string") { res.status(400).json({ error: draft }); return; }
+  const out = await draftFor(tenantId, draft);
+  res.json({ report: out.report, marketoList: out.marketoList, baseForm: out.baseForm, form: out.form });
+});
+
+router.post("/lp/forms/from-draft", requirePermission("forms_leads"), async (req, res): Promise<void> => {
+  const tenantId = getTenantId(req, res); if (tenantId === null) return;
+  const draft = parseFormDraft(req.body);
+  if (typeof draft === "string") { res.status(400).json({ error: draft }); return; }
+  if (!(await passesFormCap(req, res, tenantId))) return;
+  const out = await draftFor(tenantId, draft);
+  const [form] = await db.insert(lpFormsTable).values({ tenantId, ...(out.form as object) } as typeof lpFormsTable.$inferInsert).returning();
+  res.status(201).json({ form: { id: form.id, name: form.name }, report: out.report, marketoList: out.marketoList, baseForm: out.baseForm });
+});
 
 router.get("/lp/forms", async (req, res): Promise<void> => {
   const tenantId = getTenantId(req, res); if (tenantId === null) return;
@@ -47,28 +141,7 @@ router.post("/lp/forms", async (req, res): Promise<void> => {
     res.status(400).json({ error: "name is required" });
     return;
   }
-  // Task #407 — plan-tier form-count gate. Superadmin bypass.
-  if (req.authUser?.appUserRole !== "superadmin") {
-    try {
-      const plan = await getTenantPlan(tenantId);
-      const config = await getPlanConfig();
-      const cap = config[plan].features.limits.forms;
-      if (cap !== null) {
-        const countRow = await db.execute(
-          sql`SELECT COUNT(*)::int AS n FROM lp_forms WHERE tenant_id = ${tenantId}`,
-        );
-        const current = Number((countRow.rows[0] as { n: number } | undefined)?.n ?? 0);
-        if (current >= cap) {
-          res.status(402).json(capUpgradeBody("forms", current, cap, plan, config));
-          return;
-        }
-      }
-    } catch (err) {
-      console.error("[lp/forms] plan-limit check failed:", err);
-      res.status(503).json({ error: "plan_check_unavailable" });
-      return;
-    }
-  }
+  if (!(await passesFormCap(req, res, tenantId))) return;
   const [form] = await db
     .insert(lpFormsTable)
     .values({

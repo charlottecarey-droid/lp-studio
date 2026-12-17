@@ -1,3 +1,5 @@
+import { formInstructionLines } from "./claude-forms";
+
 /**
  * Pages written as HTML by someone's own Claude.
  *
@@ -73,6 +75,8 @@ export function buildBrowserInstructions(origin: string): string {
     "",
     "Rules for the HTML:",
     ...HTML_PAGE_RULES.map((r) => `- ${r}`),
+    "",
+    ...formInstructionLines(base),
     "",
     "Pages are created as drafts. Don't publish, unpublish or delete anything unless I ask in this chat. Tell me the builder link when you're done so I can review and publish it.",
   ].join("\n");

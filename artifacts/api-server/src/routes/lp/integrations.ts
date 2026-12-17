@@ -413,6 +413,8 @@ export async function syncLeadToMarketo(
   // Visitor's raw _mkto_trk cookie (from the submit POST) — associates the
   // upserted lead with the visitor's Munchkin web activity. See syncToMarketo.
   mktoTrk?: string | null,
+  // The form's Marketo static list (marketoConfig.listId), if it has one.
+  listId?: string | null,
 ): Promise<void> {
   if (perFormEnabled === false) return;
   // Unified store (Phase 2): the tenant's marketo_connections row. Keys off
@@ -421,7 +423,7 @@ export async function syncLeadToMarketo(
   const creds = await marketoService.getFormSyncCredentials(tenantId);
   if (!creds) return;
   const { syncToMarketo } = await import("../../lib/notifications");
-  await syncToMarketo({ ...creds, fieldMappings: perFormFieldMappings }, payload, { mktoTrk });
+  await syncToMarketo({ ...creds, fieldMappings: perFormFieldMappings }, payload, { mktoTrk, listId });
 }
 
 export default router;

@@ -178,6 +178,39 @@ function newBlockId(): string {
   return `custom-html-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+/**
+ * How Claude builds a lead form for someone (check_form_draft → create_form).
+ * Mirrored for the browser in lp-studio/src/lib/claude-forms.ts: keep in step.
+ */
+export const FORM_BUILD_RULES =
+  "To build a lead form: 1) Ask what it's for and which fields they need. 2) Pick a base form to start from: the form the team normally uses (list_forms; most live pages, sends to Marketo); ask if unsure. " +
+  "Its Marketo mappings and hidden tracking fields (UTMs, click ids, event slug) carry over by label, so reuse its exact labels for the same things (e.g. 'Email Address', 'First Name'). " +
+  "3) Ask whether people who submit should be added to a Marketo list. If yes, ask for the list's number (the ID in Marketo) and pass it as marketoListId; never guess one. " +
+  "4) Run check_form_draft and show the person its report in plain words: which fields go to which Marketo field, which stay in LP Studio only (CRM sync off, because Marketo has no such field), the list, and any warnings. " +
+  "You may suggest a marketoField for a new field, but only a real Marketo field; LP Studio checks every mapping against Marketo's actual field list and turns CRM sync off for anything that doesn't exist, so a bad field can never make Marketo drop the lead. " +
+  "5) Create it with create_form only after they say yes. New forms have no Chili Piper handoff or redirect. Tell them the form's ID; they can change routing (alerts, Sheets) under Forms & Leads.";
+
+/** Input shape shared by check_form_draft and create_form (validated again by the API). */
+function formDraftInput() {
+  return {
+    name: z.string().min(1).max(200),
+    description: z.string().max(1000).optional(),
+    baseFormId: z.number().int().positive().optional().describe("Form to start from (its Marketo mappings and hidden tracking fields carry over)."),
+    fields: z.array(z.object({
+      label: z.string().min(1).max(120),
+      type: z.enum(["text", "email", "phone", "textarea", "select", "checkbox"]),
+      required: z.boolean().optional(),
+      options: z.array(z.string().max(200)).max(100).optional(),
+      placeholder: z.string().max(200).optional(),
+      marketoField: z.string().max(120).optional().describe("A real Marketo REST field name to map to, if you know one. Checked against Marketo."),
+    })).min(1).max(60).describe("Visible fields in order. Hidden tracking fields come from the base form."),
+    submitButtonText: z.string().max(80).optional(),
+    successMessage: z.string().max(1000).optional(),
+    marketoListId: z.string().regex(/^\d{1,12}$/).optional().describe("Marketo static list number to add every submitter to. Ask the person for it."),
+    emailRecipients: z.array(z.string().email()).max(20).optional().describe("Who gets an email alert per lead."),
+  };
+}
+
 /* ── tools ──────────────────────────────────────────────────────────────── */
 
 const CORE_TOOLS: ToolDef[] = [
@@ -335,6 +368,34 @@ const CORE_TOOLS: ToolDef[] = [
       const live = usage?.livePages ?? {};
       const forms = (Array.isArray(rows) ? rows : []).map((f) => formSummary(f, live[String(f.id)] ?? 0));
       return { forms: forms.sort((a, b) => Number(b.livePages) - Number(a.livePages)) };
+    },
+  },
+  {
+    name: "check_form_draft",
+    title: "Check a lead form draft",
+    description:
+      "Check a lead form before creating it, without saving anything. Returns the full form LP Studio would create and a report: each field's Marketo field (or CRM sync off and why), the hidden tracking fields copied from the base form, the Marketo list and warnings. " +
+      FORM_BUILD_RULES,
+    scope: SCOPE_PAGES,
+    readOnly: true,
+    input: formDraftInput(),
+    run: async (ctx, args) => {
+      const out = (await call(ctx, "POST", "/lp/forms/draft-check", args as Row, 60_000)) as Row;
+      return { report: out.report, marketoList: out.marketoList, baseForm: out.baseForm };
+    },
+  },
+  {
+    name: "create_form",
+    title: "Create a lead form",
+    description:
+      "Create the lead form from the same draft you checked with check_form_draft, once the person has said yes to its report. Needs Forms & Leads access. " +
+      "Returns the new form's ID; use it as formId in HTML pages. " + FORM_BUILD_RULES,
+    scope: SCOPE_PAGES,
+    readOnly: false,
+    input: formDraftInput(),
+    run: async (ctx, args) => {
+      const out = (await call(ctx, "POST", "/lp/forms/from-draft", args as Row, 60_000)) as Row;
+      return { created: true, ...out, note: "Routing (email alerts, Sheets, Salesforce) can be changed under Forms & Leads." };
     },
   },
   {

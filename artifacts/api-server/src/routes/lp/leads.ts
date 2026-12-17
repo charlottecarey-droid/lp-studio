@@ -676,7 +676,7 @@ router.post("/lp/leads", leadSubmitLimiter, async (req, res): Promise<void> => {
         return;
       }
 
-      const perFormMarketo = marketoConfig as { enabled?: boolean; fieldMappings?: Record<string, string> } | null;
+      const perFormMarketo = marketoConfig as { enabled?: boolean; fieldMappings?: Record<string, string>; listId?: string } | null;
       const perFormSalesforce = salesforceConfig as { enabled?: boolean; fieldMappings?: Record<string, string> } | null;
 
       // CRM-facing view of the submission, used by Marketo, SFDC, and HubSpot
@@ -696,7 +696,7 @@ router.post("/lp/leads", leadSubmitLimiter, async (req, res): Promise<void> => {
         : (fields as Record<string, unknown>);
       const crmPayload: LeadPayload = { ...payload, fields: crmFields };
 
-      await syncLeadToMarketo(crmPayload, perFormMarketo?.fieldMappings, perFormMarketo?.enabled, pageTenantId, parsed.data.mktoTrk).catch(err =>
+      await syncLeadToMarketo(crmPayload, perFormMarketo?.fieldMappings, perFormMarketo?.enabled, pageTenantId, parsed.data.mktoTrk, perFormMarketo?.listId ?? null).catch(err =>
         console.error("Marketo sync error for lead", lead.id, ":", err)
       );
       // Holiday gift orders: add the recipient's Salesforce Contact / Account IDs

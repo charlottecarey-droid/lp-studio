@@ -19,6 +19,7 @@ import { Check, Copy, Unplug } from "lucide-react";
 import { SettingsSectionHeader } from "@/pages/settings/SettingsUi";
 import { Link } from "wouter";
 import { buildBrowserInstructions, HTML_PAGE_PATH } from "@/lib/claude-html-pages";
+import { FORM_BUILDER_PATH } from "@/lib/claude-forms";
 
 interface Connection {
   id: string;
@@ -168,7 +169,7 @@ export function ClaudeConnectorContent() {
             <Textarea readOnly value={browserInstructions} rows={10} className="mt-1 font-mono text-xs" data-testid="claude-browser-instructions" />
           </div>
           <p className="text-xs text-muted-foreground">
-            Claude uses the <Link href={HTML_PAGE_PATH} className="underline">New HTML page</Link> screen. With the LP Studio connector and page editing allowed, Claude can do the same without a browser.
+            Claude uses the <Link href={HTML_PAGE_PATH} className="underline">New HTML page</Link> screen, and <Link href={FORM_BUILDER_PATH} className="underline">New form from Claude</Link> for lead forms (needs Forms &amp; Leads access). With the LP Studio connector and page editing allowed, Claude can do the same without a browser.
           </p>
         </Card>
       </section>

@@ -1130,6 +1130,8 @@ export async function syncToMarketo(
      * skip the whole record.
      */
     mktoTrk?: string | null;
+    /** Marketo static list to add the lead to after the upsert (the form's listId). */
+    listId?: string | null;
   },
 ): Promise<void> {
   try {
@@ -1233,6 +1235,29 @@ export async function syncToMarketo(
       logger.warn({ leadId: lead.leadId, marketoLeadId: record?.id, status: record?.status, sentFields, reasons }, "Marketo accepted lead but rejected some fields");
     } else {
       logger.info({ leadId: lead.leadId, marketoLeadId: record?.id, status: record?.status, sentFieldCount: sentFields.length }, "Lead synced to Marketo");
+    }
+
+    // The form's static list: add this person once Marketo has their record
+    // (a "skipped" upsert still returns the matched lead's id). Best-effort;
+    // a list failure never fails the sync. Digits only, so the id is safe in
+    // the URL.
+    const listId = String(opts?.listId ?? "").trim();
+    if (record?.id && /^\d{1,12}$/.test(listId)) {
+      try {
+        const listRes = await retryFetch(
+          `${marketoRestBase(config)}/v1/lists/${listId}/leads.json?id=${record.id}`,
+          { method: "POST", headers: { "Authorization": `Bearer ${token}` } },
+        );
+        const listBody = await listRes.json().catch(() => null) as { success?: boolean; errors?: unknown; result?: Array<{ status?: string }> } | null;
+        const status = listBody?.result?.[0]?.status;
+        if (!listRes.ok || !listBody?.success || (status !== "added" && status !== "memberof")) {
+          logger.warn({ leadId: lead.leadId, marketoLeadId: record.id, listId, status: listRes.status, listBody }, "Marketo list add failed");
+        } else {
+          logger.info({ leadId: lead.leadId, marketoLeadId: record.id, listId, listStatus: status }, "Lead added to Marketo list");
+        }
+      } catch (err) {
+        logger.warn({ err, leadId: lead.leadId, listId }, "Marketo list add threw");
+      }
     }
 
     // Munchkin cookie → lead association. Without this, the REST upsert
