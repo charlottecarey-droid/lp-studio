@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildBrowserInstructions, editableHtmlBlock, formListing, htmlBlocksOf, HTML_PAGE_PATH, HTML_PAGE_RULES, newHtmlPageBlocks, slugFromTitle, withHtml } from "./claude-html-pages";
+import { buildBrowserInstructions, editableHtmlBlock, formListing, rankForms, htmlBlocksOf, HTML_PAGE_PATH, HTML_PAGE_RULES, newHtmlPageBlocks, slugFromTitle, withHtml } from "./claude-html-pages";
 
 const page = [
   { id: "nav", type: "navbar", props: {} },
@@ -50,8 +50,16 @@ describe("formListing", () => {
       steps: [{ fields: [{ label: "Email", type: "email", required: true }, { label: "gclid", type: "hidden" }] }],
       marketoConfig: { enabled: false }, sheetsConfig: { enabled: true, sheetId: "s" },
     });
-    expect(f).toEqual({ id: 6, name: "Demo", fields: [{ label: "Email", type: "email", required: true }], routesTo: ["Salesforce (if connected)", "Google Sheets"] });
+    expect(f).toEqual({ id: 6, name: "Demo", fields: [{ label: "Email", type: "email", required: true }], routesTo: ["Salesforce (if connected)", "Google Sheets"], livePages: 0 });
     const rules = HTML_PAGE_RULES.join(" ");
-    for (const k of ["formId", "values", "Marketo", "Lead forms"]) expect(rules).toContain(k);
+    for (const k of ["formId", "values", "Marketo", "Lead forms", "recommend"]) expect(rules).toContain(k);
+  });
+});
+
+describe("rankForms", () => {
+  it("puts the most-used forms first and keeps the API order for ties", () => {
+    const rows = [{ id: 1, name: "A" }, { id: 2, name: "B" }, { id: 3, name: "C" }];
+    expect(rankForms(rows, { "3": 4, "1": 0 }).map((f) => [f.id, f.livePages])).toEqual([[3, 4], [1, 0], [2, 0]]);
+    expect(rankForms(null, {})).toEqual([]);
   });
 });

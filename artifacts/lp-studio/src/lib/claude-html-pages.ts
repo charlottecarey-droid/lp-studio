@@ -17,17 +17,18 @@ export const HTML_PAGE_RULES: string[] = [
   "It runs in a sandboxed frame that grows to fit the content, so don't size the body with 100vh.",
   "Links open in the full browser tab. Use full https URLs for images and fonts.",
   "Lead forms: a form in the HTML sends nothing on its own, and Marketo, HubSpot or other embedded form scripts do NOT work in the frame, so never paste one in. Every form goes through an LP Studio form, which decides where leads go (Marketo, Salesforce, email alerts, Sheets).",
-  "Before writing a form, ask me: (1) which LP Studio form its leads should go through. The \"Lead forms\" list on the New HTML page screen shows each form's name, ID, fields and where its leads go; if none fits, ask me to make one under Forms in LP Studio and give you its ID. (2) Anything to change about its fields. (3) What to show after someone submits: a thank-you message, or the booking calendar.",
+  "Before writing a form, ask me: (1) which LP Studio form its leads should go through. The \"Lead forms\" list on the New HTML page screen shows each form's name, ID, fields and where its leads go; if none fits, ask me to make one under Forms in LP Studio and give you its ID. If I don't know which, recommend one and say why in a line: prefer a form whose leads go to Marketo, whose fields fit what the page asks for, and that is used on the most live pages; then ask me to confirm. If nothing fits or it's a close call, say so and suggest I check with whoever manages our LP Studio forms or Marketo, rather than guessing. (2) Anything to change about its fields. (3) What to show after someone submits: a thank-you message, or the booking calendar.",
+  "A form's Chili Piper handoff or redirect never runs from the HTML (only LP Studio's own form blocks do that), so a form set up for Chili Piper is fine to use as it is. Don't copy or change forms for that.",
   "Build the inputs from that form's fields (same labels, required ones required, same options). On submit call window.parent.postMessage({ __lpSubmitLead: { formId, email, firstName, lastName, company, phone, values: { \"<field label>\": value }, requestId } }, \"*\") with formId the form's number and values keyed by its exact field labels. The page replies { __lpLeadResult: { ok, requestId, reason } }: show the thank-you when ok is true, an error otherwise. Leads only save on the live page, not in previews (reason \"preview\").",
   "To open the page's booking calendar or LP Studio lead form from a button instead, call window.parent.postMessage({ __lpOpenCta: { mode: \"chilipiper\" | \"form\" | \"cta\", email } }, \"*\").",
 ];
 
 /** Instructions a person gives their Claude so it can build LP Studio pages in a signed-in browser. */
 /** One LP Studio form as the New HTML page screen lists it for Claude. */
-export type FormListing = { id: number; name: string; fields: { label: string; type: string; required: boolean; options?: string[] }[]; routesTo: string[] };
+export type FormListing = { id: number; name: string; fields: { label: string; type: string; required: boolean; options?: string[] }[]; routesTo: string[]; livePages: number };
 
 /** The New HTML page screen's view of a workspace form (GET /api/lp/forms row). Mirrors formSummary in pageTools.ts. */
-export function formListing(f: Record<string, unknown>): FormListing {
+export function formListing(f: Record<string, unknown>, livePages = 0): FormListing {
   const steps = Array.isArray(f.steps) ? (f.steps as { fields?: Record<string, unknown>[] }[]) : [];
   const fields = steps.flatMap((st) => (Array.isArray(st?.fields) ? st.fields : []))
     .filter((fl) => fl && fl.type !== "hidden")
@@ -46,7 +47,13 @@ export function formListing(f: Record<string, unknown>): FormListing {
     on(f.sheetsConfig) && "Google Sheets",
     typeof f.webhookUrl === "string" && f.webhookUrl && "Webhook",
   ].filter((x): x is string => typeof x === "string");
-  return { id: Number(f.id), name: String(f.name ?? `Form ${f.id}`), fields, routesTo };
+  return { id: Number(f.id), name: String(f.name ?? `Form ${f.id}`), fields, routesTo, livePages };
+}
+
+/** Forms with their live-page counts, most used first (ties keep the API's order). */
+export function rankForms(rows: unknown, livePages: Record<string, number>): FormListing[] {
+  const list = Array.isArray(rows) ? rows.map((f) => formListing(f as Record<string, unknown>, livePages[String((f as { id?: unknown }).id)] ?? 0)) : [];
+  return list.map((f, i) => ({ f, i })).sort((a, b) => b.f.livePages - a.f.livePages || a.i - b.i).map(({ f }) => f);
 }
 
 export function buildBrowserInstructions(origin: string): string {

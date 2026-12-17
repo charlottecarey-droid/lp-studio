@@ -224,7 +224,7 @@ describe("page tool helpers", () => {
 
   it("tells Claude the lead and booking message names the HTML block listens for", () => {
     for (const k of ["__lpSubmitLead", "__lpLeadResult", "__lpOpenCta"]) expect(HTML_PAGE_RULES).toContain(k);
-    for (const k of ["formId", "list_forms", "Marketo"]) expect(HTML_PAGE_RULES).toContain(k);
+    for (const k of ["formId", "list_forms", "Marketo", "recommend", "livePages"]) expect(HTML_PAGE_RULES).toContain(k);
   });
 
   const blocks = [
@@ -275,6 +275,7 @@ describe("formSummary", () => {
         { label: "Role", type: "select", required: false, options: ["Dentist", "Office manager"] },
       ],
       routesTo: ["Marketo (if the workspace has it connected)", "Email alerts"],
+      livePages: 0,
     });
   });
 });

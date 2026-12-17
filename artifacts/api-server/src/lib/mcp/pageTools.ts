@@ -135,8 +135,11 @@ export const HTML_PAGE_RULES =
   "The frame grows to fit the content, so don't size the body with 100vh. Links open in the full browser tab. Use full https URLs for images and fonts. " +
   "LEAD FORMS: a form in your HTML sends nothing on its own, and Marketo, HubSpot or other embedded form scripts do NOT work in the frame, so never paste one in. " +
   "Every form goes through an LP Studio form, which decides where leads go (Marketo, Salesforce, email alerts, Sheets). Before you write a form, ask the rep: " +
-  "1) which LP Studio form its leads should go through (show them list_forms; if none fits, ask them to make one under Forms in LP Studio with the fields and Marketo routing they need, then give you its ID), " +
+  "1) which LP Studio form its leads should go through (show them list_forms; if none fits, ask them to make one under Forms in LP Studio with the fields and Marketo routing they need, then give you its ID). " +
+  "If they don't know, recommend one and say why in a line: prefer a form that sends to Marketo, whose fields fit what the page asks for, and that is used on the most live pages (livePages); then ask them to confirm. " +
+  "If nothing fits or it's a close call, say so and suggest they check with whoever manages their LP Studio forms or Marketo, rather than guessing. " +
   "2) anything to change about the fields shown, 3) what to show after someone submits (a thank-you message, or open the booking calendar). " +
+  "A form's Chili Piper handoff or redirect never runs from HTML (it only runs in LP Studio's own form blocks), so a form set up for Chili Piper is fine to use as-is: don't copy or change forms for that. " +
   "Build the inputs from that form's fields (same labels, required ones required, the same options for selects). On submit send " +
   "window.parent.postMessage({__lpSubmitLead:{formId, email, firstName, lastName, company, phone, values:{'<field label>': value}, requestId}}, '*') " +
   "with formId the form's number and values keyed by the form's exact field labels, then listen for {__lpLeadResult:{ok, requestId, reason}} to show the thank-you or an error. " +
@@ -146,7 +149,7 @@ export const HTML_PAGE_RULES =
 const HTML_MAX = 1_500_000;
 
 /** What Claude needs to build an HTML form on top of an LP Studio form. */
-export function formSummary(f: Row): Row {
+export function formSummary(f: Row, livePages = 0): Row {
   const on = (c: unknown) => !!c && typeof c === "object" && (c as Row).enabled !== false && Object.keys(c as Row).length > 0;
   // Marketo and Salesforce get every lead when the workspace is connected,
   // unless the form turns them off (see syncLeadToMarketo / the SFDC path).
@@ -162,7 +165,7 @@ export function formSummary(f: Row): Row {
     on(f.sheetsConfig) && "Google Sheets",
     typeof f.webhookUrl === "string" && f.webhookUrl && "Webhook",
   ].filter(Boolean);
-  return { id: f.id, name: f.name, ...(f.description ? { description: f.description } : {}), fields, routesTo };
+  return { id: f.id, name: f.name, ...(f.description ? { description: f.description } : {}), fields, routesTo, livePages };
 }
 
 
@@ -321,14 +324,17 @@ const CORE_TOOLS: ToolDef[] = [
     name: "list_forms",
     title: "List lead forms",
     description:
-      "List the workspace's LP Studio lead forms: id, name, their fields (label, type, required, options) and where their leads go (Marketo, Salesforce, email alerts, Sheets). " +
-      "Use it before putting a form in an HTML page: the rep picks the form, and your HTML submits through it by formId.",
+      "List the workspace's LP Studio lead forms, most used first: id, name, fields (label, type, required, options), where their leads go (Marketo, Salesforce, email alerts, Sheets) and livePages (how many published pages use it). " +
+      "Use it before putting a form in an HTML page: the rep picks the form, or you recommend one when they aren't sure, and your HTML submits through it by formId.",
     scope: SCOPE_PAGES,
     readOnly: true,
     input: {},
     run: async (ctx) => {
       const rows = (await call(ctx, "GET", "/lp/forms")) as Row[];
-      return { forms: (Array.isArray(rows) ? rows : []).map(formSummary) };
+      const usage = (await call(ctx, "GET", "/lp/forms/usage").catch(() => null)) as { livePages?: Record<string, number> } | null;
+      const live = usage?.livePages ?? {};
+      const forms = (Array.isArray(rows) ? rows : []).map((f) => formSummary(f, live[String(f.id)] ?? 0));
+      return { forms: forms.sort((a, b) => Number(b.livePages) - Number(a.livePages)) };
     },
   },
   {

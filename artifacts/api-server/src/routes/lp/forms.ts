@@ -21,6 +21,25 @@ router.get("/lp/forms", async (req, res): Promise<void> => {
   res.json(forms);
 });
 
+// How many published pages use each form (any block prop named formId, at
+// any depth). Lets Claude and the New HTML page screen point people at the
+// form their workspace actually uses. Registered before /lp/forms/:id.
+router.get("/lp/forms/usage", async (req, res): Promise<void> => {
+  const tenantId = getTenantId(req, res); if (tenantId === null) return;
+  const result = await db.execute(sql`
+    SELECT f #>> '{}' AS form_id, COUNT(DISTINCT p.id)::int AS pages
+    FROM lp_pages p, jsonb_path_query(p.blocks, 'lax $.**.formId') f
+    WHERE p.tenant_id = ${tenantId} AND p.status = 'published'
+    GROUP BY 1`);
+  const rows = (result as unknown as { rows?: { form_id: string | null; pages: number }[] }).rows ?? [];
+  const livePages: Record<string, number> = {};
+  for (const r of rows) {
+    const id = Number(r.form_id);
+    if (Number.isInteger(id) && id > 0) livePages[String(id)] = (livePages[String(id)] ?? 0) + Number(r.pages);
+  }
+  res.json({ livePages });
+});
+
 router.post("/lp/forms", async (req, res): Promise<void> => {
   const tenantId = getTenantId(req, res); if (tenantId === null) return;
   const { name, description } = req.body as { name?: string; description?: string };

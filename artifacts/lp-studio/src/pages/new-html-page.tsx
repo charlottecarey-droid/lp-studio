@@ -16,7 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Loader2 } from "lucide-react";
 import { AppLayout } from "@/components/layout/app-layout";
-import { HTML_PAGE_PATH, HTML_PAGE_RULES, editableHtmlBlock, formListing, type FormListing, htmlBlocksOf, newHtmlPageBlocks, slugFromTitle, withHtml } from "@/lib/claude-html-pages";
+import { HTML_PAGE_PATH, HTML_PAGE_RULES, editableHtmlBlock, rankForms, type FormListing, htmlBlocksOf, newHtmlPageBlocks, slugFromTitle, withHtml } from "@/lib/claude-html-pages";
 
 interface LoadedPage {
   id: number;
@@ -53,10 +53,9 @@ export default function NewHtmlPage() {
   // one an HTML form submits through.
   useEffect(() => {
     let alive = true;
-    fetch("/api/lp/forms")
-      .then((r) => (r.ok ? r.json() : []))
-      .then((rows: unknown) => { if (alive) setForms(Array.isArray(rows) ? rows.map((f) => formListing(f as Record<string, unknown>)) : []); })
-      .catch(() => { if (alive) setForms([]); });
+    const json = (url: string) => fetch(url).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    Promise.all([json("/api/lp/forms"), json("/api/lp/forms/usage")])
+      .then(([rows, usage]) => { if (alive) setForms(rankForms(rows, (usage as { livePages?: Record<string, number> } | null)?.livePages ?? {})); });
     return () => { alive = false; };
   }, []);
 
@@ -223,7 +222,7 @@ export default function NewHtmlPage() {
       <Card className="p-4" data-testid="html-page-forms">
         <h2 className="text-sm font-semibold">Lead forms</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          A form in the HTML submits through one of these by its ID, using its field labels. That form decides where the leads go.
+          A form in the HTML submits through one of these by its ID, using its field labels. That form decides where the leads go. Most used first.
           Embedded Marketo or HubSpot forms don't work inside the HTML.
         </p>
         {forms === null ? (
@@ -234,7 +233,9 @@ export default function NewHtmlPage() {
           <ul className="mt-2 space-y-2 text-sm">
             {forms.map((f) => (
               <li key={f.id} className="rounded-md border px-3 py-2" data-testid={`html-page-form-${f.id}`}>
-                <div><span className="font-medium">{f.name}</span> <span className="text-muted-foreground">· ID {f.id}</span></div>
+                <div>
+                  <span className="font-medium">{f.name}</span> <span className="text-muted-foreground">· ID {f.id} · used on {f.livePages} live page{f.livePages === 1 ? "" : "s"}</span>
+                </div>
                 <div className="text-muted-foreground">
                   Fields: {f.fields.length ? f.fields.map((fl) => `${fl.label}${fl.required ? " (required)" : ""}${fl.options ? ` [${fl.options.join(" / ")}]` : ""}`).join(", ") : "none"}
                 </div>
