@@ -21,7 +21,7 @@ import { inject } from "../../test-utils/injectRequest";
 import { dispatch, setDispatchApp, rateLimitAddressFor } from "./dispatch";
 import { isAllowedRedirectUri, normalizeScope, redirectUriMatches, verifyPkceS256, scopeHas } from "./oauthStore";
 import { auditArgs, compact, TOOLS } from "./tools";
-import { deepMerge, findBlock, outlineOf } from "./pageTools";
+import { deepMerge, findBlock, htmlBlocksOf, HTML_PAGE_RULES, outlineOf } from "./pageTools";
 import { buildMcpServer } from "../../routes/mcp";
 
 const rep: AuthUser = {
@@ -188,8 +188,8 @@ describe("MCP server", () => {
   it("marks only the creating and editing tools as not read-only", () => {
     const writers = TOOLS.filter((t) => !t.readOnly).map((t) => t.name).sort();
     expect(writers).toEqual([
-      "checkpoint_page", "create_page", "create_partner_hub", "duplicate_page", "generate_microsite", "publish_page",
-      "restore_page_version", "unpublish_page", "update_block", "update_page", "upload_media",
+      "checkpoint_page", "create_html_page", "create_page", "create_partner_hub", "duplicate_page", "generate_microsite", "publish_page",
+      "restore_page_version", "unpublish_page", "update_block", "update_html_page", "update_page", "upload_media",
     ]);
     for (const t of TOOLS.filter((x) => x.scope === "lpstudio:read")) expect(t.readOnly).toBe(true);
   });
@@ -213,6 +213,19 @@ describe("consent host + issuer", () => {
 });
 
 describe("page tool helpers", () => {
+  it("finds Custom HTML blocks at any depth", () => {
+    const tree = [
+      { id: "h1", type: "custom-html", props: { html: "<p>a</p>" } },
+      { id: "s1", type: "section", props: {}, children: [{ id: "h2", type: "custom-html", props: { html: "<p>b</p>" } }, { id: "t1", type: "rich-text", props: {} }] },
+    ];
+    expect(htmlBlocksOf(tree).map((b) => b.id)).toEqual(["h1", "h2"]);
+    expect(htmlBlocksOf([])).toEqual([]);
+  });
+
+  it("tells Claude the lead and booking message names the HTML block listens for", () => {
+    for (const k of ["__lpSubmitLead", "__lpLeadResult", "__lpOpenCta"]) expect(HTML_PAGE_RULES).toContain(k);
+  });
+
   const blocks = [
     { id: "hero-1", type: "hero", props: { headline: "Hello there", cta: { label: "Book", url: "#" }, imageUrl: "https://x/y.png" } },
     { id: "sec-1", type: "section", props: {}, children: [{ id: "txt-1", type: "rich-text", props: { html: "<p>Inner copy</p>" } }] },

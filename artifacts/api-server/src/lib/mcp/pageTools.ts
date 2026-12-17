@@ -122,6 +122,33 @@ const pageHeader = async (ctx: ToolContext, p: Row) => ({
 const id = () => z.number().int().positive();
 const note = () => z.string().max(500).optional().describe("One-line changelog note for this change, e.g. 'v3b: shorter hero headline'. Shows in the page's version history.");
 
+/* ── HTML pages ─────────────────────────────────────────────────────────── */
+
+/**
+ * What a page built as one custom-html block must follow. Mirrors the rules
+ * shown to people in the app (lp-studio/src/lib/claude-html-pages.ts) and the
+ * block's runtime contract (BlockCustomHtml.tsx, lib/custom-html-cta.ts):
+ * keep the three in step.
+ */
+export const HTML_PAGE_RULES =
+  "The HTML runs in a sandboxed frame on the page: send ONE complete document (<!DOCTYPE html>, CSS in a <style> tag, scripts allowed). " +
+  "The frame grows to fit the content, so don't size the body with 100vh. Links open in the full browser tab. Use full https URLs for images and fonts. " +
+  "Forms don't send anywhere on their own. To save a lead on this page (it routes like any LP Studio form): " +
+  "window.parent.postMessage({__lpSubmitLead:{email, firstName, lastName, company, phone, requestId}}, '*') — only those fields are kept — and listen for " +
+  "a message {__lpLeadResult:{ok, requestId, reason}} to show a thank-you. To open the page's booking calendar or lead form: " +
+  "window.parent.postMessage({__lpOpenCta:{mode:'chilipiper'|'form'|'cta', email}}, '*').";
+
+const HTML_MAX = 1_500_000;
+
+/** A page's custom-html blocks, top level and nested. */
+export function htmlBlocksOf(blocks: unknown): Block[] {
+  return [...walkBlocks(blocks)].map(({ block }) => block).filter((b) => b.type === "custom-html");
+}
+
+function newBlockId(): string {
+  return `custom-html-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 /* ── tools ──────────────────────────────────────────────────────────────── */
 
 const CORE_TOOLS: ToolDef[] = [
@@ -262,6 +289,79 @@ const CORE_TOOLS: ToolDef[] = [
         }
       }
       throw lastErr;
+    },
+  },
+  {
+    name: "create_html_page",
+    title: "Create a page from HTML",
+    description:
+      "Create a new DRAFT page whose whole content is HTML you write, in one Custom HTML block. Use this when the rep asks you to design or build a page yourself. " +
+      HTML_PAGE_RULES +
+      " Returns the builder link and a preview link; check the preview with screenshot_page, change it with update_html_page, and publish only when the rep says so.",
+    scope: SCOPE_PAGES,
+    readOnly: false,
+    input: {
+      title: z.string().min(1).max(300),
+      html: z.string().min(1).max(HTML_MAX).describe("The complete HTML document."),
+      slug: z.string().min(1).max(255).regex(/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/).optional(),
+      metaTitle: z.string().max(300).optional(),
+      metaDescription: z.string().max(1000).optional(),
+    },
+    run: async (ctx, args) => {
+      const blocks = [{ id: newBlockId(), type: "custom-html", props: { html: String(args.html) } }];
+      const base = String(args.slug ?? slugify(String(args.title)));
+      let lastErr: unknown;
+      for (let n = 1; n <= 5; n++) {
+        const slug = n === 1 ? base : `${base}-${n}`;
+        try {
+          const page = (await call(ctx, "POST", "/lp/pages", { ...pick(args as Row, ["title", "metaTitle", "metaDescription"]), blocks, slug, status: "draft" }, 60_000)) as Row;
+          return { created: true, ...(await pageHeader(ctx, page)), note: "Created as a draft. The rep reviews and publishes it in LP Studio." };
+        } catch (err) {
+          lastErr = err;
+          if (!(err instanceof ToolError && err.status === 409) || args.slug) break;
+        }
+      }
+      throw lastErr;
+    },
+  },
+  {
+    name: "update_html_page",
+    title: "Replace a page's HTML",
+    description:
+      "Replace the HTML of a page's Custom HTML block with a new complete document (for example a page made with create_html_page). " +
+      "If the page has several Custom HTML blocks, pass blockId (from get_page view='outline'). Saving a PUBLISHED page changes the live page immediately. Versioned like every save. " +
+      HTML_PAGE_RULES,
+    scope: SCOPE_PAGES,
+    readOnly: false,
+    input: {
+      pageId: id(),
+      html: z.string().min(1).max(HTML_MAX).describe("The complete new HTML document."),
+      blockId: z.string().min(1).max(120).optional(),
+      note: note(),
+    },
+    run: async (ctx, args) => {
+      const pageId = Number(args.pageId);
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const p = await loadPage(ctx, pageId);
+        const blocks = structuredClone(Array.isArray(p.blocks) ? p.blocks : []) as Block[];
+        const html = htmlBlocksOf(blocks);
+        const target = args.blockId ? html.find((b) => b.id === args.blockId) : html.length === 1 ? html[0] : undefined;
+        if (!target) {
+          if (!html.length) throw new ToolError(`Page ${pageId} has no Custom HTML block. Use create_html_page for a new HTML page, or update_page to add one.`);
+          throw new ToolError(args.blockId
+            ? `No Custom HTML block with id '${args.blockId}' on page ${pageId}. Its Custom HTML blocks: ${html.map((b) => b.id).join(", ")}.`
+            : `Page ${pageId} has ${html.length} Custom HTML blocks (${html.map((b) => b.id).join(", ")}). Pass blockId.`);
+        }
+        target.props = { ...(target.props ?? {}), html: String(args.html) };
+        try {
+          const saved = (await call(ctx, "PUT", `/lp/pages/${pageId}`, { blocks, baseBlocksVersion: p.blocksVersion, versionNote: args.note ?? "Replaced the page HTML" }, 60_000)) as Row;
+          return { saved: true, blockId: target.id, ...(await pageHeader(ctx, saved)) };
+        } catch (err) {
+          if (attempt === 0 && err instanceof ToolError && err.status === 409 && (err.body as Row | undefined)?.code === "page_changed") continue;
+          saveError(err);
+        }
+      }
+      throw new ToolError("The page kept changing while saving. Try again.");
     },
   },
   {

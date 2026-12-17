@@ -120,6 +120,7 @@ const ReviewShell = lazy(() => import("@/pages/review-shell"));
 const ReviewsOverview = lazy(() => import("@/pages/reviews-overview"));
 const AllTests = lazy(() => import("@/pages/all-tests"));
 const NewPage = lazy(() => import("@/pages/new-page"));
+const NewHtmlPage = lazy(() => import("@/pages/new-html-page"));
 
 // Consolidated pages
 const FormsAndLeads = lazy(() => import("@/pages/forms-and-leads"));
@@ -323,6 +324,7 @@ function AppRouter() {
         <Route path="/analytics/resources">{() => <PermRoute perm="analytics" fallback="/"><Analytics /></PermRoute>}</Route>
         <Route path="/analytics/overview">{() => <PermRoute perm="analytics" fallback="/"><Analytics /></PermRoute>}</Route>
         <Route path="/analytics">{() => <PermRoute perm="analytics" fallback="/"><Analytics /></PermRoute>}</Route>
+        <Route path="/pages/new-html">{() => <PermRoute perm="pages" fallback="/sales"><NewHtmlPage /></PermRoute>}</Route>
         <Route path="/pages/new">{() => <PermRoute perm="pages" fallback="/sales"><NewPage /></PermRoute>}</Route>
         <Route path="/pages">{() => <PermRoute perm="pages" fallback="/sales"><PagesGallery /></PermRoute>}</Route>
         <Route path="/reviews" component={ReviewsOverview} />

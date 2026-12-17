@@ -428,7 +428,8 @@ export function buildMcpServer(ctx: ToolContext, grantId: string): McpServer {
       instructions:
         "LP Studio is the rep's landing-page and account-engagement workspace. For a weekly update call weekly_summary first. Links point into the LP Studio app. Draft tools never publish or send anything; tell the rep to review drafts in LP Studio. " +
         "Page editing (when allowed): read a page with get_page (use view='outline' first on big pages), change one block with update_block, or several with update_page. Every save is versioned: list_page_versions / restore_page_version undo changes, checkpoint_page marks a known-good state, list_deleted_pages brings back deleted pages. " +
-        "Saving a PUBLISHED page changes the live page immediately; get_page says whether a page is live and where. publish_page / unpublish_page need the rep's explicit go-ahead in this conversation.",
+        "Saving a PUBLISHED page changes the live page immediately; get_page says whether a page is live and where. publish_page / unpublish_page need the rep's explicit go-ahead in this conversation. " +
+        "When the rep asks you to design or build a page yourself, write it as one HTML document and use create_html_page (then update_html_page for changes): it follows the rules in that tool's description, including how forms save leads.",
     },
   );
   for (const tool of TOOLS) {

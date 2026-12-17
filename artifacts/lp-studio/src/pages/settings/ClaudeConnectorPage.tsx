@@ -17,6 +17,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { Check, Copy, Unplug } from "lucide-react";
 import { SettingsSectionHeader } from "@/pages/settings/SettingsUi";
+import { Link } from "wouter";
+import { buildBrowserInstructions, HTML_PAGE_PATH } from "@/lib/claude-html-pages";
 
 interface Connection {
   id: string;
@@ -101,6 +103,7 @@ export function ClaudeConnectorContent() {
     void load();
   }, []);
 
+  const browserInstructions = useMemo(() => buildBrowserInstructions(window.location.origin), []);
   const scheduled = useMemo(() => buildScheduledPrompt({ ownPrompt, channel, day, time }), [ownPrompt, channel, day, time]);
 
   async function disconnect(id: string) {
@@ -140,6 +143,32 @@ export function ClaudeConnectorContent() {
           </ol>
           <p className="text-xs text-muted-foreground">
             If your company uses Claude for Teams or Enterprise, an admin may need to allow the connector first. Claude's menu names can change a little over time.
+          </p>
+        </Card>
+      </section>
+
+      <section>
+        <SettingsSectionHeader
+          title="Let Claude build pages in your browser"
+          description="Claude can write a page as HTML and add it to LP Studio in a browser where you're signed in. Give Claude these instructions once and it knows where to go and how the HTML has to work. Pages are always created as drafts for you to review and publish."
+        />
+        <Card className="p-4 mt-3 space-y-3">
+          <ol className="text-sm space-y-2 list-decimal pl-5">
+            <li>Copy the instructions below.</li>
+            <li>
+              In Claude, paste them into a project's instructions (or your personal preferences) so every chat has them. You can also paste them at the start of one chat.
+            </li>
+            <li>Sign in to LP Studio in the browser Claude uses, then ask: “Build an LP Studio page for our spring lab tour.”</li>
+          </ol>
+          <div>
+            <div className="flex items-center justify-between">
+              <Label className="text-xs text-muted-foreground">Instructions for Claude</Label>
+              <CopyButton text={browserInstructions} label="Copy instructions" testId="claude-browser-instructions-copy" />
+            </div>
+            <Textarea readOnly value={browserInstructions} rows={10} className="mt-1 font-mono text-xs" data-testid="claude-browser-instructions" />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Claude uses the <Link href={HTML_PAGE_PATH} className="underline">New HTML page</Link> screen. With the LP Studio connector and page editing allowed, Claude can do the same without a browser.
           </p>
         </Card>
       </section>
