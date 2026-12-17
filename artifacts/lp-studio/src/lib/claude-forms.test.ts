@@ -15,6 +15,8 @@ describe("claude forms", () => {
     expect(text).toContain(`https://lp.example.com${FORM_BUILDER_PATH}`);
     expect(text).toContain("Marketo list");
     expect(text).toContain("Never guess one");
+    expect(text).toContain("Google Sheet");
+    expect(text).toContain("as Editor");
     expect(formInstructionLines("x").length).toBeGreaterThan(3);
   });
 });

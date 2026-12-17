@@ -6,6 +6,8 @@ import { lpFormsTable, salesEmailCampaignsTable, marketoListsTable } from "@work
 import { requirePermission } from "../../middleware/requireAuth";
 import { marketoService } from "../../lib/marketo-service";
 import { buildFormDraft, parseFormDraft, type FormDraft, type MarketoFieldInfo } from "../../lib/formDraft";
+import { getIntegration } from "../../lib/lpIntegrationsStore";
+import { testSheetsConnection, type SheetsConfig } from "../../lib/google-sheets";
 import { findTenantByHost } from "../../lib/tenantHosts";
 import { getRequestHost } from "../../lib/requestHost";
 import { getTenantPlan } from "../../lib/planFeatures";
@@ -82,7 +84,34 @@ async function draftFor(tenantId: number, draft: FormDraft) {
       ? { id: draft.marketoListId, name: found.name, type: found.listType }
       : { id: draft.marketoListId, name: null, note: "Not in LP Studio's copy of your Marketo lists, so it couldn't be checked. Confirm the number with the person; if it's wrong, submissions still reach Marketo but aren't added to a list." };
   }
-  return { ...result, marketoList: list, baseForm: base ? { id: base.id, name: base.name } : null };
+  return { ...result, marketoList: list, sheet: await sheetReport(tenantId, draft), baseForm: base ? { id: base.id, name: base.name } : null };
+}
+
+/**
+ * Where the form's lead rows will go, checked with the workspace's Sheets
+ * service account (the same one that writes the rows). A missing tab is fine:
+ * it's made on the first lead.
+ */
+async function sheetReport(tenantId: number, draft: FormDraft): Promise<Record<string, unknown>> {
+  const row = await getIntegration("google_sheets", tenantId).catch(() => null);
+  const cfg = (row?.config ?? {}) as SheetsConfig;
+  const connected = !!(row?.enabled && cfg.serviceAccountEmail && cfg.privateKey);
+  const shareWith = cfg.serviceAccountEmail || null;
+  if (!draft.googleSheet) {
+    return connected && cfg.sheetId
+      ? { destination: "workspace default sheet", note: "No sheet was asked for, so rows go to the workspace's default lead sheet, like other forms." }
+      : { destination: "none", note: "No Google Sheet. Leads are still in LP Studio and Marketo." };
+  }
+  const tabName = draft.googleSheet.tabName || "Leads";
+  if (!connected) {
+    return { destination: "this form's sheet", sheetId: draft.googleSheet.sheetId, tabName, ok: false,
+      note: "Google Sheets isn't connected in this workspace, so no rows will be written. An admin can connect it under Settings → Integrations." };
+  }
+  const test = await testSheetsConnection({ ...cfg, sheetId: draft.googleSheet.sheetId, tabName });
+  return test.ok
+    ? { destination: "this form's sheet", sheetId: draft.googleSheet.sheetId, tabName, ok: true, title: test.title, note: `Rows go to the "${tabName}" tab (made on the first lead if it isn't there).` }
+    : { destination: "this form's sheet", sheetId: draft.googleSheet.sheetId, tabName, ok: false, shareWith,
+        note: `LP Studio can't open that sheet yet. Share it with ${shareWith} as an Editor, then check again.` };
 }
 
 // Claude-built forms: check a draft (no writes), then create it. Both need
@@ -92,7 +121,7 @@ router.post("/lp/forms/draft-check", requirePermission("forms_leads"), async (re
   const draft = parseFormDraft(req.body);
   if (typeof draft === "string") { res.status(400).json({ error: draft }); return; }
   const out = await draftFor(tenantId, draft);
-  res.json({ report: out.report, marketoList: out.marketoList, baseForm: out.baseForm, form: out.form });
+  res.json({ report: out.report, marketoList: out.marketoList, sheet: out.sheet, baseForm: out.baseForm, form: out.form });
 });
 
 router.post("/lp/forms/from-draft", requirePermission("forms_leads"), async (req, res): Promise<void> => {
@@ -102,7 +131,7 @@ router.post("/lp/forms/from-draft", requirePermission("forms_leads"), async (req
   if (!(await passesFormCap(req, res, tenantId))) return;
   const out = await draftFor(tenantId, draft);
   const [form] = await db.insert(lpFormsTable).values({ tenantId, ...(out.form as object) } as typeof lpFormsTable.$inferInsert).returning();
-  res.status(201).json({ form: { id: form.id, name: form.name }, report: out.report, marketoList: out.marketoList, baseForm: out.baseForm });
+  res.status(201).json({ form: { id: form.id, name: form.name }, report: out.report, marketoList: out.marketoList, sheet: out.sheet, baseForm: out.baseForm });
 });
 
 router.get("/lp/forms", async (req, res): Promise<void> => {

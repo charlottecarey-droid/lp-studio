@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildFormDraft, parseFormDraft, type FormDraft } from "./formDraft";
+import { buildFormDraft, parseFormDraft, sheetIdFrom, type FormDraft } from "./formDraft";
 
 const base = {
   id: 4160,
@@ -117,5 +117,23 @@ describe("parseFormDraft", () => {
     expect(parseFormDraft({ name: "x", fields: [{ label: "a", type: "date" }] })).toMatch(/type/);
     expect(parseFormDraft({ name: "x", fields: [{ label: "a" }], marketoListId: "abc" })).toMatch(/list's number/);
     expect(parseFormDraft({ name: "x", fields: [{ label: "a" }], marketoListId: 99, baseFormId: "6" })).toMatchObject({ marketoListId: "99", baseFormId: 6 });
+  });
+});
+
+describe("google sheet", () => {
+  const id = "1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789";
+  it("takes a sheet link or id", () => {
+    expect(sheetIdFrom(`https://docs.google.com/spreadsheets/d/${id}/edit#gid=0`)).toBe(id);
+    expect(sheetIdFrom(id)).toBe(id);
+    expect(sheetIdFrom("https://example.com/sheet")).toBeNull();
+  });
+  it("validates and stores it on the form, defaulting the tab to Leads", () => {
+    expect(parseFormDraft({ name: "x", fields: [{ label: "a" }], googleSheet: { sheet: "nope" } })).toMatch(/link/);
+    expect(parseFormDraft({ name: "x", fields: [{ label: "a" }], googleSheet: { sheet: id, tabName: "a/b" } })).toMatch(/tabName/);
+    const d = parseFormDraft({ name: "x", fields: [{ label: "Email", type: "email" }], googleSheet: `https://docs.google.com/spreadsheets/d/${id}/edit` });
+    expect(d).toMatchObject({ googleSheet: { sheetId: id } });
+    const { form } = buildFormDraft(d as FormDraft, null, null);
+    expect(form.sheetsConfig).toEqual({ enabled: true, sheetId: id, tabName: "Leads" });
+    expect(buildFormDraft({ name: "x", fields: [{ label: "Email", type: "email" }] }, null, null).form.sheetsConfig).toBeNull();
   });
 });

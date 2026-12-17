@@ -21,7 +21,7 @@ import { inject } from "../../test-utils/injectRequest";
 import { dispatch, setDispatchApp, rateLimitAddressFor } from "./dispatch";
 import { isAllowedRedirectUri, normalizeScope, redirectUriMatches, verifyPkceS256, scopeHas } from "./oauthStore";
 import { auditArgs, compact, TOOLS } from "./tools";
-import { deepMerge, findBlock, formSummary, htmlBlocksOf, HTML_PAGE_RULES, outlineOf } from "./pageTools";
+import { deepMerge, findBlock, FORM_BUILD_RULES, formSummary, htmlBlocksOf, HTML_PAGE_RULES, outlineOf } from "./pageTools";
 import { buildMcpServer } from "../../routes/mcp";
 
 const rep: AuthUser = {
@@ -225,6 +225,7 @@ describe("page tool helpers", () => {
   it("tells Claude the lead and booking message names the HTML block listens for", () => {
     for (const k of ["__lpSubmitLead", "__lpLeadResult", "__lpOpenCta"]) expect(HTML_PAGE_RULES).toContain(k);
     for (const k of ["formId", "list_forms", "Marketo", "recommend", "livePages"]) expect(HTML_PAGE_RULES).toContain(k);
+    for (const k of ["marketoListId", "googleSheet", "Editor", "check_form_draft"]) expect(FORM_BUILD_RULES).toContain(k);
   });
 
   const blocks = [

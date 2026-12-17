@@ -14,11 +14,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Loader2 } from "lucide-react";
 import { AppLayout } from "@/components/layout/app-layout";
-import { FORM_BUILD_STEPS, FORM_DRAFT_EXAMPLE, parseDraftText, type DraftReport } from "@/lib/claude-forms";
+import { FORM_BUILD_STEPS, FORM_DRAFT_EXAMPLE, parseDraftText, type DraftReport, type SheetReport } from "@/lib/claude-forms";
 
 interface CheckResult {
   report: DraftReport;
   marketoList: { id: string; name: string | null; type?: string; note?: string } | null;
+  sheet?: SheetReport;
   baseForm: { id: number; name: string } | null;
 }
 
@@ -128,6 +129,12 @@ export default function NewFormFromClaude() {
             Marketo list: {r.marketoList ? `${r.marketoList.id}${r.marketoList.name ? ` (${r.marketoList.name})` : ""}` : "none"}
             {r.marketoList?.note ? <span className="block text-amber-700">{r.marketoList.note}</span> : null}
           </p>
+          {r.sheet && (
+            <p className="text-sm" data-testid="form-builder-sheet">
+              Google Sheet: {r.sheet.destination === "this form's sheet" ? (r.sheet.ok ? `"${r.sheet.title ?? "sheet"}", tab ${r.sheet.tabName}` : "can't write to it yet") : r.sheet.destination}
+              {r.sheet.note ? <span className={`block ${r.sheet.ok === false ? "text-amber-700" : "text-muted-foreground"}`}>{r.sheet.note}</span> : null}
+            </p>
+          )}
           {r.report.warnings.length > 0 && (
             <ul className="list-disc pl-5 text-sm text-amber-800" data-testid="form-builder-warnings">
               {r.report.warnings.map((w) => <li key={w}>{w}</li>)}

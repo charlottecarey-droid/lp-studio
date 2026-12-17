@@ -14,7 +14,7 @@
  *  - A new field whose label names a real Marketo field (e.g. "City" → city)
  *    maps to it; Claude may also suggest one, which is used only if it exists.
  *  - Chili Piper, redirect, Sheets and webhook are NOT copied: they belong to
- *    the base form's own use.
+ *    the base form's own use. A Google Sheet is set only when asked for.
  *
  * Pure: the caller loads the base form and the Marketo field list.
  */
@@ -43,6 +43,16 @@ export interface FormDraft {
   /** Marketo static list id to add every submitter to. */
   marketoListId?: string;
   emailRecipients?: string[];
+  /** Google Sheet every lead is added to as a row (the workspace's Sheets connection writes it). */
+  googleSheet?: { sheetId: string; tabName?: string };
+}
+
+/** A spreadsheet id from a Google Sheets link or a bare id; null if it's neither. */
+export function sheetIdFrom(input: string): string | null {
+  const s = input.trim();
+  const m = s.match(/\/spreadsheets\/d\/([A-Za-z0-9_-]{20,})/);
+  if (m) return m[1];
+  return /^[A-Za-z0-9_-]{20,}$/.test(s) ? s : null;
 }
 
 export interface MarketoFieldInfo { name: string; displayName?: string }
@@ -197,7 +207,9 @@ export function buildFormDraft(draft: FormDraft, base: Row | null, marketoFields
     webhookUrl: null,
     marketoConfig: { enabled: true, fieldMappings: mappings, ...(listId ? { listId } : {}) },
     salesforceConfig: base?.salesforceConfig ?? null,
-    sheetsConfig: null,
+    // A sheet of its own when asked for; otherwise null, which means the
+    // workspace's default lead sheet (if one is set), like any new form.
+    sheetsConfig: draft.googleSheet ? { enabled: true, sheetId: draft.googleSheet.sheetId, tabName: draft.googleSheet.tabName || "Leads" } : null,
     chiliPiperConfig: null,
     gtmDataLayerConfig: base?.gtmDataLayerConfig ?? null,
     styling: base?.styling ?? null,
@@ -234,6 +246,15 @@ export function parseFormDraft(body: unknown): FormDraft | string {
   if (listRaw && !/^\d{1,12}$/.test(listRaw)) return "marketoListId must be the Marketo list's number (the digits in its URL or details).";
   const emails = Array.isArray(b.emailRecipients) ? b.emailRecipients.map((e) => String(e).trim()).filter(Boolean) : [];
   if (emails.some((e) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))) return "emailRecipients must be email addresses.";
+  let googleSheet: FormDraft["googleSheet"];
+  if (b.googleSheet != null && b.googleSheet !== "") {
+    const g = (typeof b.googleSheet === "string" ? { sheet: b.googleSheet } : b.googleSheet) as Row;
+    const sheetId = sheetIdFrom(String(g.sheet ?? g.sheetUrl ?? g.sheetId ?? g.url ?? ""));
+    if (!sheetId) return "googleSheet.sheet must be the Google Sheet's link (or its id).";
+    const tab = typeof g.tabName === "string" ? g.tabName.trim().slice(0, 100) : "";
+    if (/[[\]*?:\\/]/.test(tab)) return "googleSheet.tabName can't contain [ ] * ? : \\ or /.";
+    googleSheet = { sheetId, ...(tab ? { tabName: tab } : {}) };
+  }
   const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
   return {
     name,
@@ -244,5 +265,6 @@ export function parseFormDraft(body: unknown): FormDraft | string {
     ...(str(b.successMessage, 1000) ? { successMessage: str(b.successMessage, 1000) } : {}),
     ...(listRaw ? { marketoListId: listRaw } : {}),
     ...(emails.length ? { emailRecipients: emails.slice(0, 20) } : {}),
+    ...(googleSheet ? { googleSheet } : {}),
   };
 }

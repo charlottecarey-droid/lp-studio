@@ -186,9 +186,12 @@ export const FORM_BUILD_RULES =
   "To build a lead form: 1) Ask what it's for and which fields they need. 2) Pick a base form to start from: the form the team normally uses (list_forms; most live pages, sends to Marketo); ask if unsure. " +
   "Its Marketo mappings and hidden tracking fields (UTMs, click ids, event slug) carry over by label, so reuse its exact labels for the same things (e.g. 'Email Address', 'First Name'). " +
   "3) Ask whether people who submit should be added to a Marketo list. If yes, ask for the list's number (the ID in Marketo) and pass it as marketoListId; never guess one. " +
-  "4) Run check_form_draft and show the person its report in plain words: which fields go to which Marketo field, which stay in LP Studio only (CRM sync off, because Marketo has no such field), the list, and any warnings. " +
+  "4) Ask whether leads should also go to a Google Sheet. If yes, ask for the sheet's link (and a tab name if they care) and pass it as googleSheet. " +
+  "check_form_draft tests access: if it says LP Studio can't open the sheet, tell them to share it with the email it gives (as Editor) and check again; if Sheets isn't connected in the workspace, say an admin can connect it under Settings → Integrations. " +
+  "Without a sheet, rows go to the workspace's default lead sheet if one is set. " +
+  "5) Run check_form_draft and show the person its report in plain words: which fields go to which Marketo field, which stay in LP Studio only (CRM sync off, because Marketo has no such field), the list, the sheet, and any warnings. " +
   "You may suggest a marketoField for a new field, but only a real Marketo field; LP Studio checks every mapping against Marketo's actual field list and turns CRM sync off for anything that doesn't exist, so a bad field can never make Marketo drop the lead. " +
-  "5) Create it with create_form only after they say yes. New forms have no Chili Piper handoff or redirect. Tell them the form's ID; they can change routing (alerts, Sheets) under Forms & Leads.";
+  "6) Create it with create_form only after they say yes. New forms have no Chili Piper handoff or redirect. Tell them the form's ID; they can change alerts and other routing under Forms & Leads.";
 
 /** Input shape shared by check_form_draft and create_form (validated again by the API). */
 function formDraftInput() {
@@ -208,6 +211,10 @@ function formDraftInput() {
     successMessage: z.string().max(1000).optional(),
     marketoListId: z.string().regex(/^\d{1,12}$/).optional().describe("Marketo static list number to add every submitter to. Ask the person for it."),
     emailRecipients: z.array(z.string().email()).max(20).optional().describe("Who gets an email alert per lead."),
+    googleSheet: z.object({
+      sheet: z.string().min(1).max(500).describe("The Google Sheet's link (or id)."),
+      tabName: z.string().max(100).optional().describe("Tab for the rows; default 'Leads'. Made on the first lead if missing."),
+    }).optional().describe("Google Sheet to add every lead to as a row. Ask the person for the link."),
   };
 }
 
@@ -374,14 +381,14 @@ const CORE_TOOLS: ToolDef[] = [
     name: "check_form_draft",
     title: "Check a lead form draft",
     description:
-      "Check a lead form before creating it, without saving anything. Returns the full form LP Studio would create and a report: each field's Marketo field (or CRM sync off and why), the hidden tracking fields copied from the base form, the Marketo list and warnings. " +
+      "Check a lead form before creating it, without saving anything. Returns the full form LP Studio would create and a report: each field's Marketo field (or CRM sync off and why), the hidden tracking fields copied from the base form, the Marketo list, the Google Sheet (with an access check) and warnings. " +
       FORM_BUILD_RULES,
     scope: SCOPE_PAGES,
     readOnly: true,
     input: formDraftInput(),
     run: async (ctx, args) => {
       const out = (await call(ctx, "POST", "/lp/forms/draft-check", args as Row, 60_000)) as Row;
-      return { report: out.report, marketoList: out.marketoList, baseForm: out.baseForm };
+      return { report: out.report, marketoList: out.marketoList, sheet: out.sheet, baseForm: out.baseForm };
     },
   },
   {
