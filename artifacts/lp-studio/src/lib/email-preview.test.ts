@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { buildEmailPreviewHtml, DEFAULT_CARD_LINK_LABEL, firstNameOf, buildOutreachEmail, buildGmailComposeUrl, buildMailtoUrl, fillOutreachTokens } from "./email-preview";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildEmailPreviewHtml, copyEmailPreview, DEFAULT_CARD_LINK_LABEL, firstNameOf, buildOutreachEmail, buildGmailComposeUrl, buildMailtoUrl, fillOutreachTokens } from "./email-preview";
 
 describe("buildEmailPreviewHtml", () => {
   it("wraps the preview image and text link in anchors to the page URL", () => {
@@ -158,5 +158,56 @@ describe("buildEmailPreviewHtml — link caption", () => {
     const html = buildEmailPreviewHtml({ pageUrl: "https://x.com/p/t", imageUrl: "https://x.com/i.png", title: '<script>x</script>' });
     expect(html).not.toContain("<script>");
     expect(html).toContain("&lt;script&gt;");
+  });
+});
+
+describe("copyEmailPreview", () => {
+  type Written = { html: string; plain: string };
+  /** A clipboard that, like a browser, refuses any write not started straight away after the click. */
+  function setup(opts: { imageUrl?: string; captureMs?: number }) {
+    const written: Written[] = [];
+    let activation = true;
+    class FakeClipboardItem {
+      constructor(public parts: Record<string, Blob | Promise<Blob>>) {}
+    }
+    const clipboard = {
+      write: async (items: FakeClipboardItem[]) => {
+        if (!activation) throw new Error("NotAllowedError");
+        const parts = items[0].parts;
+        written.push({ html: await (await parts["text/html"]).text(), plain: await (await parts["text/plain"]).text() });
+      },
+      writeText: async (t: string) => {
+        if (!activation) throw new Error("NotAllowedError");
+        written.push({ html: "", plain: t });
+      },
+    };
+    vi.stubGlobal("ClipboardItem", FakeClipboardItem);
+    vi.stubGlobal("navigator", { clipboard });
+    vi.stubGlobal("window", { location: { origin: "https://studio.example.com" } });
+    vi.stubGlobal("fetch", async () => {
+      await new Promise((r) => setTimeout(r, opts.captureMs ?? 0));
+      return opts.imageUrl ? { ok: true, json: async () => ({ imageUrl: opts.imageUrl, linkLabel: null }) } : { ok: false };
+    });
+    // The click's permission to write runs out before a slow capture comes back.
+    setTimeout(() => { activation = false; }, 5);
+    return written;
+  }
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("still copies the picture card when the image takes longer than the browser allows a write to wait", async () => {
+    const written = setup({ imageUrl: "/api/storage/objects/uploads/abc", captureMs: 40 });
+    const result = await copyEmailPreview({ pageId: 7, pageUrl: "https://partner.example.com/p/tok123" });
+    expect(result).toBe("rich");
+    expect(written).toHaveLength(1);
+    expect(written[0].html).toContain('<img src="https://studio.example.com/api/storage/objects/uploads/abc"');
+    expect(written[0].plain).toBe("https://partner.example.com/p/tok123");
+  });
+
+  it("copies the link, and says so, when no image can be made", async () => {
+    const written = setup({ captureMs: 40 });
+    const result = await copyEmailPreview({ pageId: 7, pageUrl: "https://partner.example.com/p/tok123" });
+    expect(result).toBe("link-only");
+    expect(written[0].html).not.toContain("<img");
+    expect(written[0].plain).toBe("https://partner.example.com/p/tok123");
   });
 });

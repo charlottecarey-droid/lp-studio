@@ -146,10 +146,39 @@ export function buildGmailComposeUrl(args: {
 
 export type EmailPreviewCopyResult = "rich" | "link-only";
 
+type ResolvedPreview = { absImageUrl: string; linkLabel: string };
+
+/** Ask the server for the page's card image. Never rejects: a failure is an
+ *  empty image, which the caller turns into a link-only copy. */
+async function fetchEmailPreview(pageId: number): Promise<ResolvedPreview> {
+  try {
+    const res = await fetch(`/api/lp/pages/${pageId}/email-preview`, { method: "POST" });
+    if (res.ok) {
+      const data = (await res.json()) as { imageUrl?: string; linkLabel?: string | null };
+      const imageUrl = (data.imageUrl ?? "").trim();
+      return {
+        absImageUrl: imageUrl ? new URL(imageUrl, window.location.origin).toString() : "",
+        linkLabel: (data.linkLabel ?? "").trim(),
+      };
+    }
+  } catch {
+    /* fall through to link-only */
+  }
+  return { absImageUrl: "", linkLabel: "" };
+}
+
 /**
  * Fetch (or lazily capture) the page's preview image, then put the rich
  * image+link snippet on the clipboard. Falls back to copying the bare link
  * when the capture fails or the browser can't write HTML clipboard items.
+ *
+ * The clipboard write is STARTED before the image is known, with the HTML part
+ * handed over as a promise. Browsers only allow a clipboard write for a few
+ * seconds after the click, and a page with no stored card takes ~10s or more
+ * to capture, so waiting for the image first meant the write was refused and
+ * the rep was left with a bare link (every first copy of a gift page made from
+ * the sheet). A write started inside the click stays allowed however long the
+ * capture takes.
  */
 export async function copyEmailPreview(args: {
   pageId: number;
@@ -157,44 +186,44 @@ export async function copyEmailPreview(args: {
   pageUrl: string;
   title?: string | null;
 }): Promise<EmailPreviewCopyResult> {
-  let imageUrl = "";
-  let linkLabel = "";
-  try {
-    const res = await fetch(`/api/lp/pages/${args.pageId}/email-preview`, { method: "POST" });
-    if (res.ok) {
-      const data = (await res.json()) as { imageUrl?: string; linkLabel?: string | null };
-      imageUrl = (data.imageUrl ?? "").trim();
-      linkLabel = (data.linkLabel ?? "").trim();
-    }
-  } catch {
-    /* fall through to link-only */
-  }
+  const preview = fetchEmailPreview(args.pageId);
+  const plain = () => new Blob([args.pageUrl], { type: "text/plain" });
+  const canWriteItems = typeof ClipboardItem !== "undefined" && !!navigator.clipboard?.write;
 
-  const absImageUrl = imageUrl ? new URL(imageUrl, window.location.origin).toString() : "";
-  const canWriteRich =
-    !!absImageUrl && typeof ClipboardItem !== "undefined" && !!navigator.clipboard?.write;
-
-  if (canWriteRich) {
+  if (canWriteItems) {
+    let rich = false;
+    const html = preview.then((p) => {
+      rich = !!p.absImageUrl;
+      const markup = rich
+        ? buildEmailPreviewHtml({
+            pageUrl: args.pageUrl,
+            imageUrl: p.absImageUrl,
+            // The page's own label wins; otherwise the built-in action phrase.
+            // args.title is deliberately NOT used — see DEFAULT_CARD_LINK_LABEL.
+            title: p.linkLabel || null,
+          })
+        : `<a href="${escapeHtml(args.pageUrl)}">${escapeHtml(args.pageUrl)}</a>`;
+      return new Blob([markup], { type: "text/html" });
+    });
     try {
-      const html = buildEmailPreviewHtml({
-        pageUrl: args.pageUrl,
-        imageUrl: absImageUrl,
-        // The page's own label wins; otherwise the built-in action phrase.
-        // args.title is deliberately NOT used — see DEFAULT_CARD_LINK_LABEL.
-        title: linkLabel || null,
-      });
-      await navigator.clipboard.write([
-        new ClipboardItem({
-          "text/html": new Blob([html], { type: "text/html" }),
-          "text/plain": new Blob([args.pageUrl], { type: "text/plain" }),
-        }),
-      ]);
-      return "rich";
+      await navigator.clipboard.write([new ClipboardItem({ "text/html": html, "text/plain": plain() })]);
+      return rich ? "rich" : "link-only";
     } catch {
-      /* fall through to link-only */
+      /* a browser that won't take a promise here, or a refused write: try the plain order below */
+    }
+
+    const p = await preview;
+    if (p.absImageUrl) {
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ "text/html": await html, "text/plain": plain() })]);
+        return "rich";
+      } catch {
+        /* fall through to link-only */
+      }
     }
   }
 
+  await preview;
   await navigator.clipboard.writeText(args.pageUrl);
   return "link-only";
 }

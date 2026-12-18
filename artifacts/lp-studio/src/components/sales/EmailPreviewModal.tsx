@@ -173,7 +173,8 @@ export function useEmailPreviewCopy(outreach: OutreachSource) {
         setCopiedKey(key);
         setTimeout(() => setCopiedKey(k => (k === key ? null : k)), 2500);
       }
-      if (compose) await openComposerFor(pageUrl, { ...compose, title, copied: result !== null });
+      // Only "rich" means the card is there to paste; a link-only copy must not tell the rep to paste a card.
+      if (compose) await openComposerFor(pageUrl, { ...compose, title, copied: result === "rich" });
       else if (result === "link-only") {
         toast({
           title: "Copied the link instead",
@@ -376,7 +377,7 @@ export function EmailPreviewModal({
           to: contact.email,
           firstName: contact.firstName,
           title: row.pageTitle,
-          copied: result !== null,
+          copied: result === "rich",
         });
       } else if (result === "link-only") {
         toast({
