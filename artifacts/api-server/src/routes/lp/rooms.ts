@@ -1754,7 +1754,7 @@ router.get("/lp/partner-rooms/:pageId", async (req: Request, res: Response): Pro
     const [pageRow] = await db.select({ status: lpPagesTable.status, blocks: lpPagesTable.blocks }).from(lpPagesTable).where(eq(lpPagesTable.id, page.id)).limit(1);
     res.json({
       isWorkspace: page.isWorkspace,
-      digest: { enabled: !!fullSettings?.digestEnabled, recipients: Array.isArray(fullSettings?.digestRecipients) ? fullSettings.digestRecipients : [], lastSentAt: fullSettings?.lastDigestAt?.toISOString() ?? null },
+      digest: { enabled: !!fullSettings?.digestEnabled, recipients: Array.isArray(fullSettings?.digestRecipients) ? fullSettings.digestRecipients : [], slackChannelId: fullSettings?.digestSlackChannelId ?? null, lastSentAt: fullSettings?.lastDigestAt?.toISOString() ?? null },
       sheet: { id: fullSettings?.practicesSheetId ?? null, tab: fullSettings?.practicesSheetTab ?? null, syncedAt: fullSettings?.practicesSyncedAt?.toISOString() ?? null, note: fullSettings?.practicesSyncNote ?? null, filterColumn: fullSettings?.practicesSheetFilterColumn ?? null, filterValue: fullSettings?.practicesSheetFilterValue ?? null },
       revopsSlackMention: fullSettings?.revopsSlackMention ?? null,
       visitAlert: !!fullSettings?.visitAlert,
@@ -1872,6 +1872,11 @@ router.patch("/lp/partner-rooms/:pageId/settings", async (req: Request, res: Res
       res.status(400).json({ error: "That doesn't look like a Slack channel ID (for example C0123ABCDEF)" });
       return;
     }
+    const customerChannelRaw = typeof req.body?.digestSlackChannelId === "string" ? req.body.digestSlackChannelId.trim() : "";
+    if (customerChannelRaw && !/^[A-Z0-9]{6,20}$/.test(customerChannelRaw)) {
+      res.status(400).json({ error: "That doesn't look like a Slack channel ID (for example C0123ABCDEF)" });
+      return;
+    }
     const sfdcRaw = typeof req.body?.sfdcAccountId === "string" ? req.body.sfdcAccountId.trim() : "";
     if (sfdcRaw && !/^[a-zA-Z0-9]{15}([a-zA-Z0-9]{3})?$/.test(sfdcRaw)) {
       res.status(400).json({ error: "That doesn't look like a Salesforce account ID (15 or 18 characters, for example 0015d000041HyXrAAK)" });
@@ -1883,7 +1888,7 @@ router.patch("/lp/partner-rooms/:pageId/settings", async (req: Request, res: Res
       return;
     }
     // Optional keys: only touched when the request carries them.
-    const extra: { digestEnabled?: boolean; digestRecipients?: string[]; practicesSheetId?: string | null; practicesSheetTab?: string | null; practicesSheetFilterColumn?: string | null; practicesSheetFilterValue?: string | null; revopsSlackMention?: string | null; calendarId?: string | null; calendarConnectionId?: number | null; visitAlert?: boolean } = {};
+    const extra: { digestEnabled?: boolean; digestRecipients?: string[]; digestSlackChannelId?: string | null; practicesSheetId?: string | null; practicesSheetTab?: string | null; practicesSheetFilterColumn?: string | null; practicesSheetFilterValue?: string | null; revopsSlackMention?: string | null; calendarId?: string | null; calendarConnectionId?: number | null; visitAlert?: boolean } = {};
     if (typeof req.body?.visitAlert === "boolean") extra.visitAlert = req.body.visitAlert;
     // "mine" = read this room's calendar through the signed-in member's own Google connection; null = stop.
     if (req.body?.calendarConnection !== undefined) {
@@ -1923,6 +1928,17 @@ router.patch("/lp/partner-rooms/:pageId/settings", async (req: Request, res: Res
       extra.practicesSheetFilterValue = (typeof req.body?.practicesSheetFilterValue === "string" ? req.body.practicesSheetFilterValue.trim().slice(0, 120) : "") || null;
     }
     if (typeof req.body?.digestEnabled === "boolean") extra.digestEnabled = req.body.digestEnabled;
+    if (req.body?.digestSlackChannelId !== undefined) {
+      // The customer's channel must not be the team's: the team's post carries orders and internal items.
+      if (customerChannelRaw) {
+        const teamChannel = req.body?.slackChannelId !== undefined ? channelRaw : (await loadSettings(page.id)).slackChannelId ?? "";
+        if (customerChannelRaw === teamChannel) {
+          res.status(400).json({ error: "That is your team's channel for this workspace. Pick the channel you share with the customer." });
+          return;
+        }
+      }
+      extra.digestSlackChannelId = customerChannelRaw || null;
+    }
     if (Array.isArray(req.body?.digestRecipients)) {
       const list: string[] = [];
       for (const raw of (req.body.digestRecipients as unknown[]).slice(0, 50)) {
@@ -3441,7 +3457,7 @@ router.post("/lp/partner-rooms/:pageId/digest/preview", async (req: Request, res
       res.status(400).json({ error: "This page isn't a Partner Workspace." });
       return;
     }
-    res.json({ subject: digest.email.subject, html: digest.email.html, recipients: digest.recipients, slackText: (digest.slack.blocks[1] as { text?: { text?: string } })?.text?.text ?? "", slackHeader: (digest.slack.blocks[0] as { text?: { text?: string } })?.text?.text ?? "", slackContext: (digest.slack.blocks[2] as { elements?: { text?: string }[] })?.elements?.[0]?.text ?? "", empty: digest.empty });
+    res.json({ subject: digest.email.subject, html: digest.email.html, recipients: digest.recipients, customerSlackChannelId: digest.customerSlackChannelId, customerSlackText: (digest.customerSlack.blocks[1] as { text?: { text?: string } })?.text?.text ?? "", customerSlackHeader: (digest.customerSlack.blocks[0] as { text?: { text?: string } })?.text?.text ?? "", customerSlackContext: (digest.customerSlack.blocks[2] as { elements?: { text?: string }[] })?.elements?.[0]?.text ?? "", slackText: (digest.slack.blocks[1] as { text?: { text?: string } })?.text?.text ?? "", slackHeader: (digest.slack.blocks[0] as { text?: { text?: string } })?.text?.text ?? "", slackContext: (digest.slack.blocks[2] as { elements?: { text?: string }[] })?.elements?.[0]?.text ?? "", empty: digest.empty });
   } catch (err) {
     req.log.error({ err }, "room digest preview failed");
     res.status(500).json({ error: "Could not build the digest" });

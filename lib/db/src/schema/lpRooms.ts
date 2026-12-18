@@ -31,6 +31,8 @@ export const lpRoomSettingsTable = pgTable("lp_room_settings", {
   /** Weekly digest: off until the team turns it on; recipients are the customer addresses it emails. */
   digestEnabled: boolean("digest_enabled").notNull().default(false),
   digestRecipients: jsonb("digest_recipients").$type<string[]>().notNull().default([]),
+  /** A Slack channel shared with the customer. It gets the customer's version of the digest; the team's version stays in `slackChannelId`. Null = no customer post. */
+  digestSlackChannelId: text("digest_slack_channel_id"),
   lastDigestAt: timestamp("last_digest_at", { withTimezone: true }),
   /** The last weekly digest that went out, kept so the team can see what the customer was sent. */
   lastDigestSubject: text("last_digest_subject"),

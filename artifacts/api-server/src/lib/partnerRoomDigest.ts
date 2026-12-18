@@ -617,6 +617,63 @@ export function renderDigestSlack(d: DigestData, roomUrl: string, extraSections:
   };
 }
 
+/**
+ * The customer's Slack post, for a channel shared with them. It says what the
+ * customer email says and nothing more: no orders, no RevOps item, no list of
+ * what is blocking or undecided. Those stay in the team's post.
+ */
+export function renderDigestCustomerSlack(d: DigestData, roomUrl: string, senderName: string): { text: string; blocks: unknown[] } {
+  const m = (s: string) => s.replace(/[<>&*_~`]/g, " ");
+  const bullets = (items: string[], max = 4) => items.slice(0, max).map((i) => `• ${m(i)}`).join("\n") + (items.length > max ? `\n• and ${items.length - max} more` : "");
+  const r = d.rollout;
+  const lines: string[] = [];
+  const change = (n: number | null) => (n && n > 0 ? ` (${signed(n)} this week)` : "");
+  const done = d.milestones.filter((x) => x.done);
+  const open = d.milestones.filter((x) => !x.done);
+  if (d.kind !== "setup" && r) {
+    lines.push(
+      [
+        `*${r.live} of ${r.total}* practices live (${pct(r.live, r.total)}%)${change(r.liveChange)}`,
+        `${r.trained} trained${change(r.trainedChange)} · ${r.booked + r.scheduling} being scheduled · ${r.notStarted} not started`,
+        r.wentLive.length ? `Went live this week: ${m(someNames(r.wentLive, 6))}` : "",
+        r.trainedThisWeek.length ? `Trained this week: ${m(someNames(r.trainedThisWeek, 6))}` : "",
+        r.upcoming.length ? `Training next: ${r.upcoming.slice(0, 5).map((u) => `${m(u.name)} (${digestDayLabel(u.day)})`).join(", ")}${r.upcoming.length > 5 ? ` and ${r.upcoming.length - 5} more` : ""}` : "",
+        r.regions.length > 1 ? `By region: ${r.regions.slice(0, 6).map((g) => `${m(g.region)} ${g.live}/${g.total}`).join(" · ")}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    );
+  } else if (d.milestones.length || r) {
+    lines.push(
+      [
+        d.milestones.length ? `*${done.length} of ${d.milestones.length}* setup milestones done` : "",
+        ...done.map((x) => `✅ ${m(x.label)}${x.at ? ` · ${digestDayLabel(isoDay(x.at))}` : ""}`),
+        d.kits && d.kits.sent > 0 ? `✅ Welcome kits sent to ${d.kits.sent} of ${d.kits.total} practices` : "",
+        open.length ? `Next: ${open.slice(0, 2).map((x) => m(x.label)).join(", then ")}` : "",
+        r ? `${r.total} practices on the list` : "",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    );
+  }
+  const doneNow = [...(d.kind === "setup" ? d.doneThisWeek.filter((x) => !d.milestones.some((ms) => ms.label === x)) : d.doneThisWeek), ...(d.otherDone > 0 ? [`${d.otherDone} other step${d.otherDone === 1 ? "" : "s"} completed`] : [])];
+  if (doneNow.length) lines.push(`*This week*\n${bullets(doneNow)}`);
+  if (d.updates.length) lines.push(`*Team updates*\n${d.updates.map((u) => `• ${m(u.text)} — ${m(u.by)}`).join("\n")}${d.updatesMore > 0 ? `\n• and ${d.updatesMore} more in the News Feed` : ""}`);
+  if (d.nextMilestone) lines.push(`*Coming up*\n${m(d.nextMilestone)}`);
+  // The same list the email calls "Waiting on you": reviews first, never the practice list once we hold it, and one line for the marketing plan.
+  const waiting = [...d.reviewRequests.map((x) => `Review: ${x}`), ...d.waitingOnCustomer.filter((x) => !(r && /^upload your practice list$/i.test(x.trim()))), ...(d.undecided.length ? ["Marketing plan: not decided yet. We will review it with you."] : [])];
+  if (waiting.length) lines.push(`*Waiting on you (${waiting.length})*\n${bullets(waiting, 3)}`);
+  if (!lines.length) lines.push("Nothing new to report this week.");
+  return {
+    text: `Weekly update: ${d.partnerName} × ${senderName}`,
+    blocks: [
+      { type: "header", text: { type: "plain_text", text: `Weekly update · ${d.partnerName} × ${senderName}`.slice(0, 150), emoji: true } },
+      { type: "section", text: { type: "mrkdwn", text: lines.join("\n\n").slice(0, 2900) } },
+      { type: "context", elements: [{ type: "mrkdwn", text: `<${roomUrl}|Open your Partner Workspace>` }] },
+    ],
+  };
+}
+
 /** Monday between 14:00 and 20:00 UTC (morning across US time zones). */
 export function isDigestWindow(now: Date): boolean {
   return now.getUTCDay() === 1 && now.getUTCHours() >= 14 && now.getUTCHours() < 20;

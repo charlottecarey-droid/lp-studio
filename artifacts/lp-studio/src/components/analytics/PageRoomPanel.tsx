@@ -46,7 +46,7 @@ interface RoomDetail {
   practices?: { total: number; byStage: Record<string, number>; regions: string[]; byWave?: { wave: string; total: number }[] };
   /** The waves the customer's hub is limited to; none = every practice. */
   customerWaves?: string[];
-  digest?: { enabled: boolean; recipients: string[]; lastSentAt: string | null };
+  digest?: { enabled: boolean; recipients: string[]; slackChannelId?: string | null; lastSentAt: string | null };
   sheet?: { id: string | null; tab: string | null; syncedAt: string | null; note: string | null; filterColumn?: string | null; filterValue?: string | null };
   revopsSlackMention?: string | null;
   /** Post to Slack when someone from the customer opens the hub. */
@@ -545,8 +545,10 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
   };
   const [digestOn, setDigestOn] = useState(false);
   const [digestTo, setDigestTo] = useState("");
+  // A Slack channel shared with the customer: it gets the customer's version of the digest, apart from the team's channel.
+  const [digestChannel, setDigestChannel] = useState("");
   const [lastShown, setLastShown] = useState(false);
-  const [preview, setPreview] = useState<{ subject: string; html: string; recipients: string[]; slackText: string; slackHeader?: string; slackContext?: string; empty: boolean } | null>(null);
+  const [preview, setPreview] = useState<{ subject: string; html: string; recipients: string[]; slackText: string; slackHeader?: string; slackContext?: string; customerSlackChannelId?: string | null; customerSlackText?: string; customerSlackHeader?: string; customerSlackContext?: string; empty: boolean } | null>(null);
   const [digestNote, setDigestNote] = useState("");
   const [compare, setCompare] = useState<{ uploadId: number; fileName: string; practices: { uploaded: number; inRoom: number; matched: number; missingFromRoom: string[]; notOnUpload: string[]; sheet: string } | null; doctors: { count: number; sheet: string } | null } | null>(null);
   const [revops, setRevops] = useState("");
@@ -580,6 +582,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
     take<"slack" | "email" | "both">("notifyVia", data.notify?.via ?? "slack", setNotifyVia);
     take("digestOn", !!data.digest?.enabled, setDigestOn);
     take("digestTo", (data.digest?.recipients ?? []).join(", "), setDigestTo);
+    take("digestChannel", data.digest?.slackChannelId ?? "", setDigestChannel);
   }, [data]);
 
   if (isLoading) return <Skeleton className="h-24 w-full" />;
@@ -707,7 +710,7 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
     domains !== data.settings.allowedDomains.join(", ") && "access",
     (channel !== (data.settings.slackChannelId ?? "") || notifyVia !== (data.notify?.via ?? "slack")) && "notify",
     (sfdcId !== (data.settings.sfdcAccountId ?? "") || asanaProject !== (data.settings.asanaProjectGid ?? "") || revopsMention !== (data.revopsSlackMention ?? "")) && "connections",
-    (digestOn !== !!data.digest?.enabled || digestTo !== (data.digest?.recipients ?? []).join(", ")) && "digest",
+    (digestOn !== !!data.digest?.enabled || digestTo !== (data.digest?.recipients ?? []).join(", ") || digestChannel !== (data.digest?.slackChannelId ?? "")) && "digest",
   ].filter(Boolean) as string[];
 
   // A setup step's button goes to where it is done: a tab, with the right Settings section opened and in view.
@@ -1777,24 +1780,39 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
             )}
 
             {data.isWorkspace && (
-              <Fold nav="digest" title="Weekly digest" about="Every Monday: an email to the customer and a Slack post for your team." hint={data.digest?.enabled ? `On${data.digest.lastSentAt ? ` · last sent ${fmtDate(data.digest.lastSentAt)}` : ""}` : "Off"}>
+              <Fold nav="digest" title="Weekly digest" about="Every Monday: an email to the customer and a Slack post for your team. The customer can get their own Slack post too." hint={data.digest?.enabled ? `On${data.digest.lastSentAt ? ` · last sent ${fmtDate(data.digest.lastSentAt)}` : ""}` : "Off"}>
                 {!isPage && <p className="text-xs text-muted-foreground">Every Monday: an email to the customer and a Slack post.</p>}
             <label className="flex items-center gap-2 text-sm">
               <CheckSwitch checked={digestOn} onChange={(e) => setDigestOn(e.target.checked)} />
               Send it for this workspace
             </label>
             <label className="block space-y-1 text-xs"><span className="font-medium text-muted-foreground">Customer emails</span><Input value={digestTo} onChange={(e) => setDigestTo(e.target.value)} /></label>
+            <label className="block max-w-sm space-y-1 text-xs">
+              <span className="font-medium text-muted-foreground">Customer Slack channel</span>
+              {slackChannels && slackChannels.length > 0 ? (
+                <select className="h-9 w-full rounded-md border bg-background px-2 text-sm" value={digestChannel} onChange={(e) => setDigestChannel(e.target.value)} data-room-digest-channel>
+                  <option value="">None</option>
+                  {digestChannel && !slackChannels.some((c) => c.id === digestChannel) && <option value={digestChannel}>{digestChannel}</option>}
+                  {slackChannels.filter((c) => c.id !== channel).map((c) => <option key={c.id} value={c.id}>#{c.name}</option>)}
+                </select>
+              ) : (
+                <Input value={digestChannel} onChange={(e) => setDigestChannel(e.target.value)} data-room-digest-channel />
+              )}
+            </label>
+            {digestChannel && slackChannels?.find((c) => c.id === digestChannel)?.isMember === false && (
+              <p className="max-w-xl text-xs text-amber-900" role="alert">LP Studio isn’t in #{slackChannels.find((c) => c.id === digestChannel)?.name} yet. In Slack, open the channel and send <code className="rounded bg-muted px-1 py-0.5 font-mono">/invite @LP Studio</code>.</p>
+            )}
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 size="sm"
                 variant="brand"
                 onClick={async () => {
                   setDigestNote("");
-                  const err = await send(`${base}/settings`, "PATCH", { digestEnabled: digestOn, digestRecipients: digestTo.split(/[\s,;]+/).map((e) => e.trim()).filter(Boolean) });
+                  const err = await send(`${base}/settings`, "PATCH", { digestEnabled: digestOn, digestRecipients: digestTo.split(/[\s,;]+/).map((e) => e.trim()).filter(Boolean), digestSlackChannelId: digestChannel.trim() });
                   setErrAt((cur) => ({ ...cur, digest: err ?? "" }));
                   if (!err) {
                     setDigestNote("Saved.");
-                    adopt({ digestOn, digestTo });
+                    adopt({ digestOn, digestTo, digestChannel });
                     await refresh();
                     flashSaved();
                   }
@@ -1812,9 +1830,9 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                 size="sm"
                 variant="outline"
                 onClick={async () => {
-                  if (!window.confirm("Send the digest now to the saved recipients and the Slack channel?")) return;
+                  if (!window.confirm(data.digest?.slackChannelId ? "Send the digest now to the saved recipients, your team’s Slack channel and the customer’s Slack channel?" : "Send the digest now to the saved recipients and the Slack channel?")) return;
                   const r = await post(`${base}/digest/send`);
-                  if (r.ok) setDigestNote(`Sent: ${String(r.json.emails ?? 0)} email${r.json.emails === 1 ? "" : "s"}${r.json.slack ? ", Slack posted" : ", Slack not posted"}.`);
+                  if (r.ok) setDigestNote(`Sent: ${String(r.json.emails ?? 0)} email${r.json.emails === 1 ? "" : "s"}${r.json.slack ? ", Slack posted" : ", Slack not posted"}${r.json.customerSlack === undefined ? "" : r.json.customerSlack ? ", customer channel posted" : ", customer channel not posted"}.`);
                   await refresh();
                 }}
               >
@@ -1841,6 +1859,12 @@ export function PageRoomPanel({ pageId, onKitAssets, onKitLink, onGoals, onPlan,
                 <iframe title="Digest email preview" sandbox="" srcDoc={preview.html} className="h-[420px] w-full rounded border bg-white" />
                 <p className="text-xs font-medium">Slack post, as your team will see it</p>
                 <RoomSlackPreview header={preview.slackHeader || "Weekly digest"} text={preview.slackText} context={preview.slackContext} channel={slackChannels?.find((c) => c.id === channel)?.name} />
+                {preview.customerSlackChannelId && (
+                  <div className="space-y-2" data-room-digest-customer-slack>
+                    <p className="text-xs font-medium">Slack post, as the customer will see it</p>
+                    <RoomSlackPreview header={preview.customerSlackHeader || "Weekly update"} text={preview.customerSlackText ?? ""} context={preview.customerSlackContext} channel={slackChannels?.find((c) => c.id === preview.customerSlackChannelId)?.name} />
+                  </div>
+                )}
               </div>
             )}
               </Fold>

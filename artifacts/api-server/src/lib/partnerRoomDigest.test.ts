@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { deflateRawSync } from "zlib";
-import { collectDigest, digestDay, digestIsEmpty, digestRolloutDay, isDigestWindow, renderDigestEmail, renderDigestSlack, type DigestPracticeRow, type DigestState } from "./partnerRoomDigest";
+import { collectDigest, digestDay, digestIsEmpty, digestRolloutDay, isDigestWindow, renderDigestCustomerSlack, renderDigestEmail, renderDigestSlack, type DigestPracticeRow, type DigestState } from "./partnerRoomDigest";
 import { readXlsx } from "./xlsxLite";
 import { doctorCountFromUpload, practiceNameKey, practiceNamesFromUpload, reconcilePractices } from "./partnerRoomReconcile";
 
@@ -174,6 +174,16 @@ describe("weekly digest", () => {
       expect(slack).toContain("7 orders so far this month (8 last month) · 2 practices ordering");
       expect(slack).toContain("Live but no order yet (1): Elm Dental");
       expect(slack).toContain("No order in 30+ days (1): Ash Dental");
+      // The customer's own Slack post says what the email says: progress, and nothing that is ours alone.
+      const shared = renderDigestCustomerSlack(r, "https://x.test/r", "Dandy");
+      const sharedText = JSON.stringify(shared.blocks);
+      expect(shared.text).toBe("Weekly update: Acme Group × Dandy");
+      expect(sharedText).toContain("*2 of 5* practices live (40%) (+1 this week)");
+      expect(sharedText).toContain("Went live this week: Oak Dental");
+      expect(sharedText).toContain("Open your Partner Workspace");
+      expect(sharedText).not.toMatch(/\borders?\b/i);
+      expect(sharedText).not.toContain("team only");
+      expect(sharedText).not.toContain("Blocking");
     });
 
     it("expansion: says so, leads with orders, and stops talking about a rollout", () => {

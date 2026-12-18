@@ -31,7 +31,7 @@ import { matchRoster, parseRoster, rosterTemplateCsv, type RosterResult } from "
 import { desc } from "drizzle-orm";
 import { waveKey } from "./partnerRoomStage";
 import { parsePracticeRow, resolveRoomBlocks, type RoomPracticeInput } from "./partnerRoom";
-import { collectDigest, digestIsEmpty, renderDigestEmail, renderDigestSlack, type DigestData } from "./partnerRoomDigest";
+import { collectDigest, digestIsEmpty, renderDigestCustomerSlack, renderDigestEmail, renderDigestSlack, type DigestData } from "./partnerRoomDigest";
 import { sendRoomDigestEmail } from "./notifications";
 import { slackService } from "./slack-service";
 
@@ -585,6 +585,9 @@ export interface RoomDigest {
   roomUrl: string;
   tenantId: number;
   slackChannelId: string | null;
+  /** The customer's version, and the shared channel it goes to. Null channel = no customer post. */
+  customerSlack: { text: string; blocks: unknown[] };
+  customerSlackChannelId: string | null;
   empty: boolean;
   /** The Slack post carries a RevOps item (so it goes out even in an otherwise quiet week; the customer email still skips). */
   hasRevops: boolean;
@@ -640,6 +643,8 @@ export async function buildRoomDigest(pageId: number, now: Date = new Date()): P
     roomUrl,
     tenantId,
     slackChannelId: settings?.slackChannelId ?? null,
+    customerSlack: renderDigestCustomerSlack(data, roomUrl, senderName),
+    customerSlackChannelId: settings?.digestSlackChannelId ?? null,
     empty: digestIsEmpty(data),
     hasRevops: revops.length > 0,
   };
@@ -651,7 +656,7 @@ export async function buildRoomDigest(pageId: number, now: Date = new Date()): P
  * update of last_digest_at), so two app instances can never both send, and
  * skip a week with nothing to say. A manual send always goes.
  */
-export async function sendRoomDigest(pageId: number, opts: { scheduled: boolean; now?: Date }): Promise<{ sent: boolean; emails: number; slack: boolean; reason?: string }> {
+export async function sendRoomDigest(pageId: number, opts: { scheduled: boolean; now?: Date }): Promise<{ sent: boolean; emails: number; slack: boolean; customerSlack?: boolean; reason?: string }> {
   if (opts.scheduled) {
     const claimed = await db
       .update(lpRoomSettingsTable)
@@ -664,15 +669,19 @@ export async function sendRoomDigest(pageId: number, opts: { scheduled: boolean;
   if (!digest) return { sent: false, emails: 0, slack: false, reason: "not a workspace" };
   if (opts.scheduled && digest.empty && !digest.hasRevops) return { sent: false, emails: 0, slack: false, reason: "nothing to report" };
   const slack = await slackService.postMessage(digest.tenantId, { ...digest.slack, channelId: digest.slackChannelId ?? undefined }).catch(() => false);
+  // A scheduled send in a quiet week only went ahead for the RevOps item: the team's Slack only, nothing to the customer.
+  const quiet = opts.scheduled && digest.empty;
+  // The customer's channel gets the customer's version. Never the team's post, so a channel that is also the team's is skipped.
+  const customerChannel = digest.customerSlackChannelId && digest.customerSlackChannelId !== digest.slackChannelId ? digest.customerSlackChannelId : null;
+  const customerSlack = customerChannel && !quiet ? await slackService.postMessage(digest.tenantId, { ...digest.customerSlack, channelId: customerChannel }).catch(() => false) : false;
   let emails = 0;
-  // A scheduled send in a quiet week only went ahead for the RevOps item: Slack only, no customer email.
-  for (const to of opts.scheduled && digest.empty ? [] : digest.recipients) {
+  for (const to of quiet ? [] : digest.recipients) {
     if (await sendRoomDigestEmail({ recipientEmail: to, subject: digest.email.subject, html: digest.email.html, tenantId: digest.tenantId })) emails++;
   }
   if (!opts.scheduled) await db.update(lpRoomSettingsTable).set({ lastDigestAt: sql`now()` }).where(eq(lpRoomSettingsTable.pageId, pageId));
   // Keep what went out, so the team can see what the customer was sent (only when an email actually went).
   if (emails > 0) await db.update(lpRoomSettingsTable).set({ lastDigestSubject: digest.email.subject.slice(0, 300), lastDigestHtml: digest.email.html }).where(eq(lpRoomSettingsTable.pageId, pageId)).catch(() => undefined);
-  return { sent: true, emails, slack: !!slack };
+  return { sent: true, emails, slack: !!slack, ...(customerChannel ? { customerSlack: !!customerSlack } : {}) };
 }
 
 /** Rooms due for a scheduled digest, and rooms with a connected sheet not read in the last 55 minutes. */
