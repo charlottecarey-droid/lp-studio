@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseGiftPilePatch, pileActive, readGiftPileSetting, sharedPile } from "./giftPile";
+import { parseGiftPilePatch, parseRestock, pileActive, readGiftPileSetting, sharedPile, stockRows } from "./giftPile";
 
 describe("shared gift pile", () => {
   const now = new Date("2026-12-19T15:00:00Z");
@@ -36,5 +36,24 @@ describe("shared gift pile", () => {
       { tier: "mid", ordered: 0, claimed: 0, left: 0 },
       { tier: "swag", ordered: 20, claimed: 1, left: 19 },
     ]);
+  });
+  it("lists the gifts an admin can restock, with where each Ordered cell is", () => {
+    const inv = [
+      ["Kit", "Gift name on the form (must match)", "Ordered", "Claimed", "Tier"],
+      ["AirPods kit", "Branded AirPods kit", "75", "0", "Premium"],
+      ["Hoodie", "Premium Zip Up Hoodie", "1,042", "0", "Swag"],
+      ["Total", "", "1117", "0", ""],
+      ["Swag budget (cap)", "$10,000", "", "", ""],
+    ];
+    expect(stockRows(inv)).toEqual({ orderedCol: 2, rows: [
+      { name: "Branded AirPods kit", tier: "premium", ordered: 75, row: 2 },
+      { name: "Premium Zip Up Hoodie", tier: "swag", ordered: 1042, row: 3 },
+    ] });
+    expect(stockRows([["Gift", "Qty"]])).toEqual({ orderedCol: -1, rows: [] });
+  });
+  it("validates a restock", () => {
+    expect(parseRestock({ gift: " Hoodie ", add: 20 })).toEqual({ gift: "Hoodie", add: 20 });
+    expect(parseRestock({ gift: "Hoodie", add: -5 })).toEqual({ gift: "Hoodie", add: -5 });
+    for (const bad of [{ gift: "Hoodie", add: 0 }, { gift: "Hoodie", add: 1.5 }, { gift: "", add: 5 }, { gift: "Hoodie", add: 99999 }]) expect(parseRestock(bad)).toHaveProperty("error");
   });
 });

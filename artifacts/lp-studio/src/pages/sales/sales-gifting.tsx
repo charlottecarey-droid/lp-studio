@@ -8,6 +8,7 @@ import { GiftAccountPicker } from "@/components/sales/GiftAccountPicker";
 import { GiftPagesTab } from "@/components/sales/GiftPagesTab";
 import { GiftSendHelp } from "@/components/sales/GiftSendHelp";
 import { GiftPileSettingCard, type GiftPileSetting } from "@/components/sales/GiftPileSettingCard";
+import { GiftStockCard } from "@/components/sales/GiftStockCard";
 import { GiftExchangeSection } from "@/components/sales/GiftExchangeSection";
 import { GiftLeaderboards } from "@/components/sales/GiftLeaderboards";
 import { Button } from "@/components/ui/button";
@@ -528,6 +529,7 @@ export default function SalesGifting() {
             <GiftPileSettingCard setting={pile} onSaved={(s) => { setPile(s); setGiftsVersion((v) => v + 1); }} />
             <GiftAllocationCard version={giftsVersion} />
             <GiftExchangeSection key={pile?.active ? "pile" : "trade"} onChange={() => setGiftsVersion((v) => v + 1)} />
+            <GiftStockCard show={!!pile?.canEdit} onChange={() => setGiftsVersion((v) => v + 1)} />
             <GiftLeaderboards version={giftsVersion} />
           </div>
         )}

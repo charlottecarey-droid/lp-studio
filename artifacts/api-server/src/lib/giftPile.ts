@@ -9,7 +9,7 @@
  * "gift_shared_pile" row of lp_integrations: `enabled` plus `startsAt`.
  * Pure functions here; lib/giftPileStore.ts reads and saves the setting.
  */
-import { GIFT_TIER_KEYS, type GiftSheetData, type GiftTierKey } from "./gift-sheet-status";
+import { GIFT_TIER_KEYS, tierKey, type GiftSheetData, type GiftTierKey } from "./gift-sheet-status";
 
 export const GIFT_PILE_PROVIDER = "gift_shared_pile";
 
@@ -66,4 +66,41 @@ export function sharedPile(data: Pick<GiftSheetData, "stock" | "claimed" | "tier
     }
     return { tier, ordered, claimed, left };
   });
+}
+
+export interface StockRow { name: string; tier: GiftTierKey; ordered: number; /** 1-based row on the Inventory tab. */ row: number }
+
+/**
+ * The Inventory tab as rows an admin can restock: each gift with a tier, its
+ * name as typed, its Ordered quantity and where that cell is. Rows without a
+ * tier (Total, notes) are left out. `orderedCol` is 0-based; -1 when the tab
+ * has no Ordered column.
+ */
+export function stockRows(values: string[][]): { orderedCol: number; rows: StockRow[] } {
+  const headerIdx = values.findIndex((r) => r.some((c) => /^ordered$/i.test(String(c).trim())));
+  if (headerIdx < 0) return { orderedCol: -1, rows: [] };
+  const header = values[headerIdx].map((c) => String(c).trim());
+  const nameCol = header.findIndex((h) => /^gift name/i.test(h));
+  const orderedCol = header.findIndex((h) => /^ordered$/i.test(h));
+  const tierCol = header.findIndex((h) => /^tier$/i.test(h));
+  if (nameCol < 0 || tierCol < 0) return { orderedCol, rows: [] };
+  const rows: StockRow[] = [];
+  values.forEach((r, i) => {
+    if (i <= headerIdx) return;
+    const name = String(r[nameCol] ?? "").trim();
+    const tier = tierKey(String(r[tierCol] ?? ""));
+    const ordered = Number(String(r[orderedCol] ?? "").replace(/[$,\s]/g, ""));
+    if (name && tier) rows.push({ name, tier, ordered: Number.isFinite(ordered) ? ordered : 0, row: i + 1 });
+  });
+  return { orderedCol, rows };
+}
+
+/** Validates a restock: { gift, add } where add is a whole number of gifts (negative takes some away). */
+export function parseRestock(body: unknown): { gift: string; add: number } | { error: string } {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const gift = typeof b.gift === "string" ? b.gift.trim() : "";
+  if (!gift) return { error: "Choose a gift." };
+  const add = Number(b.add);
+  if (!Number.isInteger(add) || add === 0 || Math.abs(add) > 10_000) return { error: "Enter a whole number of gifts to add, like 20." };
+  return { gift, add };
 }

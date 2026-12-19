@@ -11,6 +11,8 @@
 //   POST   /lp/gifts/exchange/thanks           → { giverEmail, message }: thank a rep for gifts they gave you
 //   GET    /lp/gifts/pile-setting              → the shared-pile setting (lib/giftPile.ts)
 //   PUT    /lp/gifts/pile-setting              → { enabled, startsAt? }: admins switch the shared pile on (now or from a date) or off
+//   GET    /lp/gifts/stock                     → admins: every gift with ordered / claimed / left
+//   POST   /lp/gifts/stock                     → admins: { gift, add } adds to a gift's Ordered quantity on the sheet's Inventory tab
 // While the shared pile is on there are no per-rep allocations: my-allocation
 // returns the pile, and posting, claiming, giving and dropping are refused.
 // Signed-in tenant users only; the acting rep is always the signed-in user.
@@ -27,11 +29,11 @@ import { claimAsLeadRow, claimsMissingFromTab, giftClaimsCsv, type GiftClaimRow 
 import { syncGiftPagesToSheet } from "../../lib/giftPagesSheet";
 import { lookupSfdcByEmails } from "../../lib/sales/sfdc-lookup";
 import { normEmail, sfSheetColumns } from "../../lib/sales/sfdc-match";
-import { appendLeadRows, appendRowToTab, readTabValues, writeToSheets } from "../../lib/google-sheets";
+import { appendLeadRows, appendRowToTab, readTabValues, writeCells, writeToSheets, type SheetsConfig } from "../../lib/google-sheets";
 import { describeSheetReadError, giftKey, ordersTabUsable, repGiftSummary, type GiftTierKey } from "../../lib/gift-sheet-status";
 import { buildGiftingDigest, runningLowGifts } from "../../lib/gifting-digest";
 import { availableToOffer, balancesWithTransfers, claimCountLeaderboard, claimLeaderboard, dropAllPlan, leaderNames, parsePostInput, planPileFill, parseSendInput, parseThanks, transferForAction, type TierBalance } from "../../lib/gift-exchange";
-import { parseGiftPilePatch, pileActive, sharedPile } from "../../lib/giftPile";
+import { parseGiftPilePatch, parseRestock, pileActive, sharedPile, stockRows } from "../../lib/giftPile";
 import { giftPileActive, loadGiftPileSetting, saveGiftPileSetting } from "../../lib/giftPileStore";
 import { giftSheetConfigs, giftSheetHealth, invalidateGiftSheetCache, giftSourceFormId, loadSheet } from "./gift-status";
 
@@ -557,6 +559,69 @@ router.put("/lp/gifts/pile-setting", limiter, async (req, res): Promise<void> =>
   } catch (err) {
     console.error("gift-exchange: pile setting save failed:", err);
     res.status(500).json({ error: "Couldn't save the shared pile setting." });
+  }
+});
+
+const INVENTORY_TAB = "Inventory";
+
+/**
+ * Stock per gift for admins, read fresh from the Inventory tab (the one place
+ * quantities live), with claims counted the way the gift pages count them.
+ */
+router.get("/lp/gifts/stock", limiter, async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  const me = signedIn(req, res);
+  if (!me) return;
+  if (!req.authUser?.isAdmin) { res.status(403).json({ error: "Only workspace admins can see gift stock." }); return; }
+  try {
+    const formId = await giftSourceFormId(me.tenantId);
+    const sheets = formId ? await giftSheetConfigs(me.tenantId, formId) : null;
+    if (!formId || !sheets) { res.json({ gifts: [], problem: "The gift form isn't connected to a Google Sheet, so there's no stock to show." }); return; }
+    const { rows, orderedCol } = stockRows(await readTabValues(sheets.main, INVENTORY_TAB));
+    const data = await loadSheet(me.tenantId, formId, true);
+    const gifts = rows.map((r) => {
+      const claimed = data?.claimed.get(giftKey(r.name)) ?? 0;
+      return { name: r.name, tier: r.tier, ordered: r.ordered, claimed, left: Math.max(0, r.ordered - claimed) };
+    });
+    res.json({ gifts, ...(orderedCol < 0 || !rows.length ? { problem: `The sheet's "${INVENTORY_TAB}" tab needs "Gift name", "Ordered" and "Tier" columns to list stock here.` } : {}) });
+  } catch (err) {
+    console.error("gift-exchange: stock failed:", err);
+    res.json({ gifts: [], problem: describeSheetReadError(err, INVENTORY_TAB) });
+  }
+});
+
+/** Set one gift's Ordered cell on a sheet's Inventory tab; false when the gift isn't on it. */
+async function writeOrdered(cfg: SheetsConfig, gift: string, ordered: number): Promise<boolean> {
+  const { rows, orderedCol } = stockRows(await readTabValues(cfg, INVENTORY_TAB));
+  const row = rows.find((r) => giftKey(r.name) === giftKey(gift));
+  if (!row || orderedCol < 0) return false;
+  await writeCells(cfg, INVENTORY_TAB, [{ row: row.row, col: orderedCol, value: ordered }]);
+  return true;
+}
+
+router.post("/lp/gifts/stock", limiter, async (req, res): Promise<void> => {
+  const me = signedIn(req, res);
+  if (!me) return;
+  if (!req.authUser?.isAdmin) { res.status(403).json({ error: "Only workspace admins can change gift stock." }); return; }
+  const input = parseRestock(req.body);
+  if ("error" in input) { res.status(400).json({ error: input.error }); return; }
+  try {
+    const formId = await giftSourceFormId(me.tenantId);
+    const sheets = formId ? await giftSheetConfigs(me.tenantId, formId) : null;
+    if (!sheets) { res.status(400).json({ error: "The gift form isn't connected to a Google Sheet." }); return; }
+    // Read the quantity right before writing, so the add lands on what the sheet says now.
+    const { rows } = stockRows(await readTabValues(sheets.main, INVENTORY_TAB));
+    const row = rows.find((r) => giftKey(r.name) === giftKey(input.gift));
+    if (!row) { res.status(404).json({ error: `"${input.gift}" isn't on the sheet's ${INVENTORY_TAB} tab.` }); return; }
+    const ordered = row.ordered + input.add;
+    if (ordered < 0) { res.status(400).json({ error: `That would take ${row.name} below zero (it has ${row.ordered}).` }); return; }
+    await writeToSheets(sheets.main, sheets.backup, async (cfg) => { await writeOrdered(cfg, row.name, ordered); }, "Inventory quantity");
+    invalidateGiftSheetCache(me.tenantId);
+    console.log(`gift-exchange: ${me.email} changed "${row.name}" ordered ${row.ordered} -> ${ordered} (tenant ${me.tenantId})`);
+    res.json({ ok: true, name: row.name, ordered });
+  } catch (err) {
+    console.error("gift-exchange: restock failed:", err);
+    res.status(502).json({ error: describeSheetReadError(err, INVENTORY_TAB) });
   }
 });
 

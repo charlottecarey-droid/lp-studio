@@ -359,10 +359,11 @@ export async function writeToSheets(main: SheetsConfig, backup: SheetsConfig | n
 
 /**
  * Write single cells on a tab people type into (0-based column, 1-based row).
- * Plain text only (never parsed as a formula). Adds columns on the right when
+ * Text is stored as plain text (never parsed as a formula); a number is stored
+ * as a number, so the sheet's own sums still count it. Adds columns on the right when
  * a cell falls outside the tab's grid. Touches nothing but the cells named.
  */
-export async function writeCells(config: SheetsConfig, tabName: string, cells: Array<{ row: number; col: number; value: string }>): Promise<void> {
+export async function writeCells(config: SheetsConfig, tabName: string, cells: Array<{ row: number; col: number; value: string | number }>): Promise<void> {
   if (!cells.length) return;
   const sheets = google.sheets({ version: "v4", auth: makeAuth(config) });
   const spreadsheetId = config.sheetId;
