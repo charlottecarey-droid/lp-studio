@@ -20,6 +20,7 @@ import { findTenantByHost } from "../../lib/tenantHosts";
 import { getIntegration } from "../../lib/lpIntegrationsStore";
 import { backupSheetConfig, readTabValues, type SheetsConfig } from "../../lib/google-sheets";
 import { GIFT_PAGES_TAB, datesForOrder, readPagesTabEdits } from "../../lib/giftPagesSheetRows";
+import { giftPileActive } from "../../lib/giftPileStore";
 import { decideGiftClaim, ordersTabUsable, giftPageAllowsManyClaims, describeSheetReadError, sheetContentProblems, fallbackNote, giftKey, orderStatusForSlug, pickFallback, parseAllocationsTab, parseInventoryTab, parseInventoryTiers, parseOrdersTab, soldOutGifts, type GiftSheetData, type GiftTierKey, type GiftTierSource } from "../../lib/gift-sheet-status";
 
 const router = Router();
@@ -242,6 +243,14 @@ async function giftSource(tenantId: number): Promise<{ formId: number | null; pa
 type BlockLike = { type?: string; props?: Record<string, unknown> };
 const blocksOf = (raw: unknown): BlockLike[] => (Array.isArray(raw) ? (raw as BlockLike[]) : []);
 
+/**
+ * The sheet as fallback gifts should see it. With the shared pile on, no swag
+ * is held for reps, so all swag still in stock is the fallback reserve.
+ */
+async function forFallback(tenantId: number, data: GiftSheetData): Promise<GiftSheetData> {
+  return (await giftPileActive(tenantId)) ? { ...data, allocations: undefined } : data;
+}
+
 /** The gift names a page offers: its picker's options, else its form's. */
 function pageGiftNames(rawBlocks: unknown): string[] {
   const blocks = blocksOf(rawBlocks);
@@ -278,7 +287,7 @@ router.get("/lp/gifts/fallback", limiter, async (req, res): Promise<void> => {
   try {
     const [page] = await db.select({ blocks: lpPagesTable.blocks }).from(lpPagesTable).where(and(eq(lpPagesTable.tenantId, tenantId), eq(lpPagesTable.id, pageId)));
     const data = page ? await loadSheet(tenantId, formId) : null;
-    const fb = data && page ? pickFallback(data, pageGiftNames(page.blocks), await giftTierSources(tenantId)) : null;
+    const fb = data && page ? pickFallback(await forFallback(tenantId, data), pageGiftNames(page.blocks), await giftTierSources(tenantId)) : null;
     res.json(fb ? { kind: fb.kind, tier: fb.tier, note: fallbackNote(fb), options: fb.options, sizeOptions: fb.sizeOptions } : none);
   } catch (err) {
     console.error("gift-status: fallback failed:", err);
@@ -315,7 +324,7 @@ export async function checkGiftClaim(args: { tenantId: number; blocks: unknown; 
     const own = pageGiftNames(args.blocks);
     delete args.fields.Fallback;
     if (own.length && !own.some((g) => giftKey(g) === giftKey(gift))) {
-      const fb = pickFallback(data, own, await giftTierSources(args.tenantId));
+      const fb = pickFallback(await forFallback(args.tenantId, data), own, await giftTierSources(args.tenantId));
       if (!fb || !fb.options.some((o) => giftKey(o.name) === giftKey(gift))) return { code: "gift_sold_out", gift };
       args.fields.Fallback = fb.kind;
     }

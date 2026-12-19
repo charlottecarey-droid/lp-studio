@@ -7,6 +7,7 @@ import { GiftAllocationCard } from "@/components/sales/GiftAllocationCard";
 import { GiftAccountPicker } from "@/components/sales/GiftAccountPicker";
 import { GiftPagesTab } from "@/components/sales/GiftPagesTab";
 import { GiftSendHelp } from "@/components/sales/GiftSendHelp";
+import { GiftPileSettingCard, type GiftPileSetting } from "@/components/sales/GiftPileSettingCard";
 import { GiftExchangeSection } from "@/components/sales/GiftExchangeSection";
 import { GiftLeaderboards } from "@/components/sales/GiftLeaderboards";
 import { Button } from "@/components/ui/button";
@@ -77,6 +78,11 @@ export default function SalesGifting() {
   const [repEmail, setRepEmail] = useState("");
   const [giftsVersion, setGiftsVersion] = useState(0);
   const [view, setView] = useState<"send" | "trade" | "pages">("send");
+  // Shared pile (admin setting): gifts aren't allocated per rep, so the trade tab becomes the pile.
+  const [pile, setPile] = useState<GiftPileSetting | null>(null);
+  useEffect(() => {
+    fetch("/api/lp/gifts/pile-setting").then(async (r) => { if (r.ok) setPile((await r.json()) as GiftPileSetting); }).catch(() => {});
+  }, []);
   const [mode, setMode] = useState<"one" | "upload">("one");
   const [one, setOne] = useState<Record<string, string>>({});
   const [uploaded, setUploaded] = useState<WizardRow[]>([]);
@@ -506,7 +512,7 @@ export default function SalesGifting() {
         </header>
         <div className="space-y-4">
           <div role="tablist" aria-label="Holiday gifting" className="mx-auto flex w-fit rounded-full border p-1 text-sm">
-            {([["send", "Send gifts"], ["pages", "My gift pages"], ["trade", "Trade gifts"]] as const).map(([id, label]) => (
+            {([["send", "Send gifts"], ["pages", "My gift pages"], ["trade", pile?.active ? "The pile" : "Trade gifts"]] as const).map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)}
                 className={cn("rounded-full px-4 py-1.5 transition-colors", view === id ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}>
                 {label}
@@ -519,8 +525,9 @@ export default function SalesGifting() {
 
         {view === "trade" && (
           <div className="space-y-4">
+            <GiftPileSettingCard setting={pile} onSaved={(s) => { setPile(s); setGiftsVersion((v) => v + 1); }} />
             <GiftAllocationCard version={giftsVersion} />
-            <GiftExchangeSection onChange={() => setGiftsVersion((v) => v + 1)} />
+            <GiftExchangeSection key={pile?.active ? "pile" : "trade"} onChange={() => setGiftsVersion((v) => v + 1)} />
             <GiftLeaderboards version={giftsVersion} />
           </div>
         )}
@@ -814,7 +821,7 @@ export default function SalesGifting() {
         </div>
 
         {/* Below the wizard so it doesn't pull focus from building pages. */}
-        <GiftAllocationCard version={giftsVersion} onTrade={() => setView("trade")} />
+        <GiftAllocationCard version={giftsVersion} onTrade={pile?.active ? undefined : () => setView("trade")} />
         </>)}
       </div>
     </SalesLayout>

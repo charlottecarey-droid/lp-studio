@@ -9,6 +9,10 @@
 //   GET    /lp/gifts/claims/export?since=   → CSV of every gift claim (forms_leads permission)
 //   GET    /lp/gifts/leaderboard           → most gifts claimed + best claim rate (LP Studio data)
 //   POST   /lp/gifts/exchange/thanks           → { giverEmail, message }: thank a rep for gifts they gave you
+//   GET    /lp/gifts/pile-setting              → the shared-pile setting (lib/giftPile.ts)
+//   PUT    /lp/gifts/pile-setting              → { enabled, startsAt? }: admins switch the shared pile on (now or from a date) or off
+// While the shared pile is on there are no per-rep allocations: my-allocation
+// returns the pile, and posting, claiming, giving and dropping are refused.
 // Signed-in tenant users only; the acting rep is always the signed-in user.
 // Allocation + recipient claims come from the gifting sheet (gift-status.ts);
 // rep-to-rep moves live in lp_gift_transfers and are mirrored, best effort, to
@@ -27,6 +31,8 @@ import { appendLeadRows, appendRowToTab, readTabValues, writeToSheets } from "..
 import { describeSheetReadError, giftKey, ordersTabUsable, repGiftSummary, type GiftTierKey } from "../../lib/gift-sheet-status";
 import { buildGiftingDigest, runningLowGifts } from "../../lib/gifting-digest";
 import { availableToOffer, balancesWithTransfers, claimCountLeaderboard, claimLeaderboard, dropAllPlan, leaderNames, parsePostInput, planPileFill, parseSendInput, parseThanks, transferForAction, type TierBalance } from "../../lib/gift-exchange";
+import { parseGiftPilePatch, pileActive, sharedPile } from "../../lib/giftPile";
+import { giftPileActive, loadGiftPileSetting, saveGiftPileSetting } from "../../lib/giftPileStore";
 import { giftSheetConfigs, giftSheetHealth, invalidateGiftSheetCache, giftSourceFormId, loadSheet } from "./gift-status";
 
 const router = Router();
@@ -44,6 +50,14 @@ function signedIn(req: Request, res: Response): { tenantId: number; email: strin
   const email = String(u?.email ?? "").trim().toLowerCase();
   if (!tenantId || !email) { res.status(401).json({ error: "Sign in to see gifts." }); return null; }
   return { tenantId, email };
+}
+
+const PILE_CLOSED = "Gifts are one shared pile now, first come, first served, so there's nothing to trade.";
+/** Trading is closed while the shared pile is on. */
+async function refuseIfShared(tenantId: number, res: Response): Promise<boolean> {
+  if (!(await giftPileActive(tenantId))) return false;
+  res.status(409).json({ error: PILE_CLOSED, shared: true });
+  return true;
 }
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -152,6 +166,14 @@ router.get("/lp/gifts/my-allocation", limiter, async (req, res): Promise<void> =
       .slice(0, 3)
       .map((t) => ({ from: nameFor(sheet?.allocations, t.toEmail.toLowerCase()), message: t.thanks, at: t.thankedAt }));
     const health = await giftSheetHealth(me.tenantId);
+    if (await giftPileActive(me.tenantId)) {
+      const pile = sheet ? sharedPile(sheet) : [];
+      res.json({
+        email, shared: true, configured: pile.some((t) => t.ordered > 0), sheetProblems: health.problems, sheetBackup: health.backup, linksSent: n,
+        name: summary.name, pile, mine: summary.tiers.map((t) => ({ tier: t.tier, claimed: t.redeemed })),
+      });
+      return;
+    }
     res.json({ email, configured, sheetProblems: health.problems, sheetBackup: health.backup, linksSent: n, allocated: summary.allocated, name: summary.name, tiers: balances, thanks: notes });
   } catch (err) {
     console.error("gift-exchange: allocation failed:", err);
@@ -285,6 +307,7 @@ router.get("/lp/gifts/exchange", limiter, async (req, res): Promise<void> => {
   const me = signedIn(req, res);
   if (!me) return;
   try {
+    if (await giftPileActive(me.tenantId)) { res.json({ me: me.email, shared: true, balances: [], reps: [], toThank: [], posts: [] }); return; }
     const posts = await db
       .select()
       .from(lpGiftPostsTable)
@@ -355,6 +378,7 @@ router.post("/lp/gifts/exchange/posts", limiter, async (req, res): Promise<void>
   if (!me) return;
   const input = parsePostInput(req.body);
   if ("error" in input) { res.status(400).json({ error: input.error }); return; }
+  if (await refuseIfShared(me.tenantId, res)) return;
   try {
     const out = await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(${LOCK_NS}, ${me.tenantId})`);
@@ -410,6 +434,7 @@ router.post("/lp/gifts/exchange/drop-all", limiter, async (req, res): Promise<vo
   const me = signedIn(req, res);
   if (!me) return;
   const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 280) : "";
+  if (await refuseIfShared(me.tenantId, res)) return;
   try {
     const dropped = await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(${LOCK_NS}, ${me.tenantId})`);
@@ -434,6 +459,7 @@ router.post("/lp/gifts/exchange/posts/:id/act", limiter, async (req, res): Promi
   if (!me) return;
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "Bad post id" }); return; }
+  if (await refuseIfShared(me.tenantId, res)) return;
   try {
     const done = await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(${LOCK_NS}, ${me.tenantId})`);
@@ -486,6 +512,7 @@ router.post("/lp/gifts/exchange/send", limiter, async (req, res): Promise<void> 
   if (!me) return;
   const input = parseSendInput(req.body, me.email);
   if ("error" in input) { res.status(400).json({ error: input.error }); return; }
+  if (await refuseIfShared(me.tenantId, res)) return;
   try {
     await db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(${LOCK_NS}, ${me.tenantId})`);
@@ -502,6 +529,34 @@ router.post("/lp/gifts/exchange/send", limiter, async (req, res): Promise<void> 
     if (err instanceof HttpError) { res.status(err.status).json({ error: err.message }); return; }
     console.error("gift-exchange: send failed:", err);
     res.status(500).json({ error: "Couldn't give those gifts." });
+  }
+});
+
+router.get("/lp/gifts/pile-setting", limiter, async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  const me = signedIn(req, res);
+  if (!me) return;
+  try {
+    const setting = await loadGiftPileSetting(me.tenantId);
+    res.json({ ...setting, active: pileActive(setting), canEdit: !!req.authUser?.isAdmin });
+  } catch (err) {
+    console.error("gift-exchange: pile setting failed:", err);
+    res.status(500).json({ error: "Couldn't load the shared pile setting." });
+  }
+});
+
+router.put("/lp/gifts/pile-setting", limiter, async (req, res): Promise<void> => {
+  const me = signedIn(req, res);
+  if (!me) return;
+  if (!req.authUser?.isAdmin) { res.status(403).json({ error: "Only workspace admins can change the shared pile." }); return; }
+  const patch = parseGiftPilePatch(req.body);
+  if ("error" in patch) { res.status(400).json({ error: patch.error }); return; }
+  try {
+    const setting = await saveGiftPileSetting(me.tenantId, patch, me.email);
+    res.json({ ...setting, active: pileActive(setting), canEdit: true });
+  } catch (err) {
+    console.error("gift-exchange: pile setting save failed:", err);
+    res.status(500).json({ error: "Couldn't save the shared pile setting." });
   }
 });
 
@@ -632,6 +687,8 @@ export async function giftingDigestFor(tenantId: number, opts: { now: Date; sinc
   const open = await db.select().from(lpGiftPostsTable)
     .where(and(eq(lpGiftPostsTable.tenantId, tenantId), eq(lpGiftPostsTable.status, "open")))
     .orderBy(asc(lpGiftPostsTable.createdAt));
+  // With one shared pile there are no posts to trade, so those lines are left out.
+  const shared = await giftPileActive(tenantId, opts.now);
   const asRow = (p: typeof open[number]) => ({ name: p.repName || nameFor(sheet.allocations, p.repEmail.toLowerCase()), tier: p.tier as GiftTierKey, remaining: p.remaining });
   const activity = await giftActivityByRep(tenantId, formId);
   const leaderNamesMap = leaderNames(activity.names, sheet.allocations);
@@ -641,8 +698,8 @@ export async function giftingDigestFor(tenantId: number, opts: { now: Date; sinc
     pagesInWindow: pages,
     exchangeActivity: moves + posts,
     totals,
-    offers: open.filter((p) => p.kind === "offer").map(asRow),
-    requests: open.filter((p) => p.kind === "request").map(asRow),
+    offers: shared ? [] : open.filter((p) => p.kind === "offer").map(asRow),
+    requests: shared ? [] : open.filter((p) => p.kind === "request").map(asRow),
     mostClaimed: claimCountLeaderboard(activity.pages, activity.claims, leaderNamesMap).slice(0, 3).map((r) => ({ name: r.name, claimed: r.claimed })),
     bestRate: claimLeaderboard(activity.pages, activity.claims, leaderNamesMap).slice(0, 3).map((r) => ({ name: r.name, rate: r.rate })),
     runningLow: runningLowGifts(gifts).map((g) => ({ ...g, name: display.get(g.name) ?? g.name })),

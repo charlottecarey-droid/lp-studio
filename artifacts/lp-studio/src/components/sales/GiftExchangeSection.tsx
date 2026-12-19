@@ -10,7 +10,7 @@ type Kind = "offer" | "request";
 interface Post { id: number; kind: Kind; repEmail: string; repName: string; tier: TierId; qty: number; remaining: number; note: string; createdAt: string; mine: boolean }
 interface Balance { tier: TierId; left: number }
 interface ToThank { giverEmail: string; giverName: string; gifts: Partial<Record<TierId, number>> }
-interface ExchangeData { me: string; balances: Balance[]; posts: Post[]; reps?: Array<{ email: string; name: string }>; toThank?: ToThank[] }
+interface ExchangeData { me: string; balances: Balance[]; posts: Post[]; reps?: Array<{ email: string; name: string }>; toThank?: ToThank[]; shared?: boolean }
 type FormKind = Kind | "give";
 
 const LABELS: Record<TierId, string> = { premium: "Premium", mid: "Mid-value", swag: "Swag" };
@@ -65,6 +65,8 @@ export function GiftExchangeSection({ onChange }: { onChange?: () => void }) {
   };
 
   if (!data) return loadError ? <Card className="p-4 text-sm text-red-700">{loadError} Try refreshing the page.</Card> : null;
+  // One shared pile: no allocations, so nothing to trade.
+  if (data.shared) return null;
   const left = (tier: TierId) => data.balances.find((b) => b.tier === tier)?.left ?? 0;
 
   const submit = async () => {
