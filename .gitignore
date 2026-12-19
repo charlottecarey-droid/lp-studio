@@ -62,3 +62,15 @@ artifacts/mockup-sandbox/src/.generated/
 
 # Content Hub files downloaded by hand for scripts/hub-attach-assets (never committed)
 hub-assets/
+
+# Planning and business documents: kept on local machines, not in the repo
+/LP-Studio-*.md
+/LP-Studio-*.docx
+/LP-Studio-*.pptx
+/LP_Studio_Investor_Overview.docx
+/PLAN-lpstudio-ai-multi-tenant.md
+/Sales-Console-*.docx
+/HANDOVER-open-items.md
+/launch-readiness-deep-review.md
+/SMART-TRAFFIC-PLAN.md
+/replit-prompt-*.md
