@@ -52,6 +52,27 @@ those counts in a separate "Residue report". It does NOT touch content
 that merely mentions another company by name (a page title, a layout
 default, a recipe description) — search the copy for those by hand.
 
+After a Dandy-only prune, also run this on the COPY (never on the shared
+database) to remove content left over from non-Dandy demo work. Ids are
+from the Dec 2026 practice run; re-check them against the copy first.
+
+```sql
+-- Demo event + its agenda page in the Testa workspace (tenant 67366)
+WITH ag AS (DELETE FROM sales_event_agendas WHERE event_id = 2 AND tenant_id = 67366 RETURNING lp_page_id),
+     ses AS (DELETE FROM sales_event_sessions WHERE event_id = 2 AND tenant_id = 67366),
+     ev AS (DELETE FROM sales_events WHERE id = 2 AND tenant_id = 67366)
+-- that page, plus two draft pages in the template library
+DELETE FROM lp_pages
+ WHERE id IN (69683, 69814, 70976)
+    OR id IN (SELECT lp_page_id FROM ag WHERE lp_page_id IS NOT NULL);
+-- shared one-pager layout default saved with another company's wording
+-- (Dandy and Dandy SMB have their own rows for this key)
+DELETE FROM sales_layout_defaults WHERE id = 1118 AND tenant_id IS NULL;
+```
+
+Then reword any recipe description that names another company, and
+confirm with a full-text search of the copy that nothing is left.
+
 ## 2. Create the second Replit app
 
 1. New Replit app importing the same GitHub repo (`staging` branch).
