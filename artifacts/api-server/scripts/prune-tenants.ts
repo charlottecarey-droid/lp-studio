@@ -27,9 +27,17 @@
 //   5. Verifies: re-counts every swept table and aborts (rollback) if any
 //      out-of-keep-list rows survive.
 //
-// The script never touches tables without a tenant_id column (plan config,
-// email shell templates, recipe overrides, etc. are platform-level and belong
-// on both instances).
+//   6. RESIDUE SWEEP: a few tables have no tenant_id column but still name
+//      tenants or their users, so step 3 can't see them. They are cleaned by
+//      the explicit rules in RESIDUE below (audit log entries about pruned
+//      tenants or by their users, login sessions, the brand-import cache,
+//      the trial-phone release log). Found Dec 2026 on a practice split: a
+//      "Dandy-only" copy still carried another customer's custom-domain
+//      audit entries, sessions and cached site scan.
+//
+// Every other table without a tenant_id column is left alone (plan config,
+// email shell templates, recipe overrides, block catalog, etc. are
+// platform-level and belong on both instances).
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
 
@@ -58,6 +66,51 @@ function parseArgs(argv: string[]): Args {
   }
   return { keep, apply, reassignGlobalTo };
 }
+
+type Sql = ReturnType<typeof sql>;
+
+/** `text` is a tenant id that is NOT on the keep-list. Non-numeric / NULL
+ *  values are never matched (CASE guards the cast; NULL NOT IN → not true). */
+function outsideKeep(text: Sql, keepList: Sql): Sql {
+  return sql`(CASE WHEN ${text} ~ '^[0-9]{1,15}$' THEN (${text})::bigint END) NOT IN (${keepList})`;
+}
+
+/**
+ * Tables with no tenant_id column that still carry tenant-identifying rows.
+ * `where` gets the keep-list and a subquery/table yielding the ids of the
+ * app_users this prune removes (their rows are gone by the time the residue
+ * sweep runs, so the ids are captured first).
+ */
+const RESIDUE: { table: string; why: string; where: (keepList: Sql, prunedUsers: Sql) => Sql }[] = [
+  {
+    table: "audit_log",
+    why: "entries about pruned tenants, or made by their users",
+    where: (keepList, prunedUsers) => sql`
+      ${outsideKeep(sql`metadata->>'tenantId'`, keepList)}
+      OR ${outsideKeep(sql`metadata->>'fromTenantId'`, keepList)}
+      OR ${outsideKeep(sql`metadata->>'toTenantId'`, keepList)}
+      OR (target_type = 'tenant' AND ${outsideKeep(sql`target_key`, keepList)})
+      OR actor_user_id IN (${prunedUsers})`,
+  },
+  {
+    table: "app_sessions",
+    why: "login sessions for pruned tenants or users, and expired ones",
+    where: (keepList, prunedUsers) => sql`
+      expire < now()
+      OR ${outsideKeep(sql`sess::jsonb->>'tenantId'`, keepList)}
+      OR (CASE WHEN sess::jsonb->>'userId' ~ '^[0-9]{1,15}$' THEN (sess::jsonb->>'userId')::bigint END) IN (${prunedUsers})`,
+  },
+  {
+    table: "lp_brand_import_cache",
+    why: "cached website scans (any tenant's; rebuilt on demand)",
+    where: () => sql`true`,
+  },
+  {
+    table: "trial_phone_release_log",
+    why: "names of pruned tenants",
+    where: (keepList) => sql`prior_tenant_id IS NOT NULL AND prior_tenant_id NOT IN (${keepList})`,
+  },
+];
 
 async function main(): Promise<void> {
   const { keep, apply, reassignGlobalTo } = parseArgs(process.argv.slice(2));
@@ -88,8 +141,8 @@ async function main(): Promise<void> {
   console.log(`KEEPING:  ${keep.map((id) => `${id} (${byId.get(id)?.slug ?? byId.get(id)?.name ?? "?"})`).join(", ")}`);
   console.log(`PRUNING:  ${pruned.length === 0 ? "(none)" : pruned.map((t) => `${t.id} (${t.slug ?? t.name ?? "?"})`).join(", ")}`);
   if (pruned.length === 0) {
-    console.log("Nothing to prune — exiting.");
-    return;
+    // Keep going: an already-pruned copy can still hold residue (step 6).
+    console.log("No tenants to prune — checking residue tables only.");
   }
 
   // ── 2. Global template guard ─────────────────────────────────────────────
@@ -132,6 +185,22 @@ async function main(): Promise<void> {
   console.log(`  ${"tenants".padEnd(40)} ${pruned.length}`);
   console.log(`Total rows to delete (before FK cascades): ${totalToDelete + pruned.length}`);
 
+  // Residue tables (no tenant_id column). Skip any that don't exist in this
+  // database so the script keeps working on older schemas.
+  const residue: typeof RESIDUE = [];
+  for (const r of RESIDUE) {
+    const exists = await db.execute<{ ok: boolean }>(sql`SELECT to_regclass(${"public." + r.table}) IS NOT NULL AS ok`);
+    if (exists.rows?.[0]?.ok) residue.push(r);
+  }
+  const prunedUsersLive = sql`SELECT id FROM app_users WHERE tenant_id IS NOT NULL AND tenant_id NOT IN (${keepList})`;
+  console.log(`\nResidue report (${residue.length} tables without a tenant_id column):`);
+  for (const r of residue) {
+    const res = await db.execute<{ count: string }>(
+      sql`SELECT count(*) AS count FROM ${sql.identifier(r.table)} WHERE ${r.where(keepList, prunedUsersLive)}`,
+    );
+    console.log(`  ${r.table.padEnd(40)} ${String(res.rows?.[0]?.count ?? 0).padEnd(8)} ${r.why}`);
+  }
+
   if (!apply) {
     console.log("\nDry run — nothing deleted. Re-run with --apply to execute.");
     return;
@@ -140,6 +209,13 @@ async function main(): Promise<void> {
   // ── 4. Apply, in one transaction ─────────────────────────────────────────
   console.log("\nApplying…");
   await db.transaction(async (tx) => {
+    // Capture the users this prune removes BEFORE they are deleted — the
+    // residue sweep needs their ids.
+    await tx.execute(
+      sql`CREATE TEMP TABLE _pruned_users ON COMMIT DROP AS
+          SELECT id FROM app_users WHERE tenant_id IS NOT NULL AND tenant_id NOT IN (${keepList})`,
+    );
+    const prunedUsers = sql`SELECT id FROM _pruned_users`;
     if (globalCount > 0 && reassignGlobalTo !== null) {
       await tx.execute(
         sql`UPDATE lp_pages SET tenant_id = ${reassignGlobalTo}
@@ -153,6 +229,9 @@ async function main(): Promise<void> {
       );
     }
     await tx.execute(sql`DELETE FROM tenants WHERE id NOT IN (${keepList})`);
+    for (const r of residue) {
+      await tx.execute(sql`DELETE FROM ${sql.identifier(r.table)} WHERE ${r.where(keepList, prunedUsers)}`);
+    }
 
     // ── 5. Verify inside the transaction — any survivor rolls back ────────
     for (const table of tables) {
@@ -162,6 +241,15 @@ async function main(): Promise<void> {
       const left = Number(res.rows?.[0]?.count ?? 0);
       if (left > 0) {
         throw new Error(`Verification failed: ${table} still has ${left} out-of-keep-list rows — rolled back.`);
+      }
+    }
+    for (const r of residue) {
+      const res = await tx.execute<{ count: string }>(
+        sql`SELECT count(*) AS count FROM ${sql.identifier(r.table)} WHERE ${r.where(keepList, prunedUsers)}`,
+      );
+      const left = Number(res.rows?.[0]?.count ?? 0);
+      if (left > 0) {
+        throw new Error(`Verification failed: ${r.table} still has ${left} residue rows — rolled back.`);
       }
     }
   });

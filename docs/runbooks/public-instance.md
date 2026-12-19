@@ -42,7 +42,15 @@ DATABASE_URL=<public-copy> ... --keep <publicTenantIds>,49151 --apply
 ```
 
 The same script later prunes a copy the OTHER way for a Dandy handoff
-(`--keep 1,5,49151`).
+(`--keep 1,5,67366,68450,49151` as of Dec 2026: Dandy, Dandy SMB, Testa,
+Dandy Sleep, and the template library).
+
+The script also clears "residue": tables with no `tenant_id` column that
+still name tenants or their users (audit log, login sessions, the
+brand-import cache, the trial-phone release log). The dry run reports
+those counts in a separate "Residue report". It does NOT touch content
+that merely mentions another company by name (a page title, a layout
+default, a recipe description) — search the copy for those by hand.
 
 ## 2. Create the second Replit app
 
