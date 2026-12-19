@@ -324,7 +324,7 @@ describe("wizard: the hero's big photo is one of the picked gifts", () => {
 });
 
 describe("non-Dandy tenants", () => {
-  const procore = giftBrandOf({ brandName: "Procore", isDandy: false });
+  const acme = giftBrandOf({ brandName: "Acme", isDandy: false });
   const dandyish = /dandy|dental|DSO|practice/i;
   const neutralSource = {
     "gift-hero": { headline: "Pick", secondaryImageUrl: "/their-box.webp" },
@@ -336,11 +336,11 @@ describe("non-Dandy tenants", () => {
   it("names the tenant, never Dandy, in every audience and layout", () => {
     for (const audience of ["prospect", "customer"] as const) {
       for (const layout of ["classic", "atelier"] as const) {
-        const composed = composeSource({ premium: { blocks: neutralSource } }, [{ key: "premium::A", tier: "premium", name: "A", caption: "", imageUrl: "", option: { name: "A" } }], "premium", procore);
-        const out = buildGiftProps(composed, { tier: "premium", audience, layout, envelope: true, brand: procore });
+        const composed = composeSource({ premium: { blocks: neutralSource } }, [{ key: "premium::A", tier: "premium", name: "A", caption: "", imageUrl: "", option: { name: "A" } }], "premium", acme);
+        const out = buildGiftProps(composed, { tier: "premium", audience, layout, envelope: true, brand: acme });
         expect(JSON.stringify(out)).not.toMatch(dandyish);
-        expect(out["gift-hero"].tagFrom).toBe("From {{rep_first_name|Procore}}");
-        expect(out["gift-note"].signature).toBe("{{rep_name|Your Procore rep}}");
+        expect(out["gift-hero"].tagFrom).toBe("From {{rep_first_name|Acme}}");
+        expect(out["gift-note"].signature).toBe("{{rep_name|Your Acme rep}}");
         expect(out["gift-hero"].secondaryImageUrl).toBe("/their-box.webp");
         if (layout === "atelier") expect(out["gift-hero"].logoUrlLight).toBe("");
       }
@@ -357,7 +357,7 @@ describe("non-Dandy tenants", () => {
   });
 
   it("tier cards and the upload template carry no Dandy or dental wording", () => {
-    expect(JSON.stringify(giftTiersFor(procore))).not.toMatch(dandyish);
+    expect(JSON.stringify(giftTiersFor(acme))).not.toMatch(dandyish);
     expect(giftTiersFor(giftBrandOf({ isDandy: true }))).toBe(GIFT_TIERS);
     expect(wizardCsvTemplate()).not.toMatch(dandyish);
   });

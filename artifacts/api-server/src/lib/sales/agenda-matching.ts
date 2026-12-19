@@ -14,7 +14,7 @@
  *   +2 when the account's ABM tier matches tags.tiers
  *   +1 when the account's segment/dsoSize matches a topic tag (weak signal)
  *
- * SEGMENTS ARE A PARTITION, NOT A TAG. For a conference like Procore's, every
+ * SEGMENTS ARE A PARTITION, NOT A TAG. For a single-industry conference, every
  * account is the same industry (construction) and the axis that actually
  * differentiates is the segment: general contractors / owners / subcontractors.
  * An account is in exactly ONE, and a session tagged for one is genuinely

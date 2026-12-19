@@ -1,7 +1,7 @@
 /**
  * ABM account-page toolkit — the shared palette, type and small pieces behind
  * the "abm-*" block family (Oct 2026): a brand-aware replica of the
- * enterprise 1:1 account page idiom (Procore-style): a white site nav over a
+ * enterprise 1:1 account page idiom: a white site nav over a
  * dark split hero, white / warm-stone alternating sections, a kicker with an
  * accent dot, square-cornered accent buttons, arrow text links, big count-up
  * stats, a dark pull-quote card, logo rows and a dark ratings close.
@@ -9,7 +9,7 @@
  * Every block resolves its surface through the shared background-preset
  * system (`backgroundStyle` dropdown + custom `bgColor`) and derives ALL inks
  * from the colour the section actually paints, so any brand — pale or dark —
- * stays legible. Nothing here is Procore-specific: the orange is the brand
+ * stays legible. Nothing here is specific to one brand: the orange is the brand
  * accent, the black is a preset, the fonts are the brand's.
  */
 import type { CSSProperties, ReactNode } from "react";

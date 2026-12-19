@@ -162,7 +162,7 @@ export function buildAgendaIcs(
   return lines.map(foldIcsLine).join("\r\n") + "\r\n";
 }
 
-/** Suggested download filename, e.g. "groundbreak-2026-agenda.ics". */
+/** Suggested download filename, e.g. "summit-2026-agenda.ics". */
 export function agendaIcsFilename(eventName?: string): string {
   return `${slugToken(eventName || "event")}-agenda.ics`;
 }

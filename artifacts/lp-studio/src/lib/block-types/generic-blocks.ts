@@ -373,7 +373,7 @@ export interface ValuePillarsOutlinedCardsBlockProps extends SectionBlockBase {
    * Layout variant. "cards" (default, legacy) = just the outlined pillar
    * cards. "showcase" adds a row of TWO large outlined feature cards below
    * the pillars — a big-image feature card and a customer-story card
-   * (Procore-style). Optional so legacy pages and AI output stay unchanged.
+   * (showcase row). Optional so legacy pages and AI output stay unchanged.
    */
   variant?: "cards" | "showcase";
   /** Showcase feature card — eyebrow (e.g. "Integrations"). */
@@ -4322,7 +4322,7 @@ export interface BenefitsBentoBlockProps extends BenefitsCtaConfig {
   headline: string;
   subheadline?: string;
   /** Layout variant. `bento` (default) = asymmetric showcase with a 2×2 hero
-   *  tile; `grid` = uniform hairline-divided columns (Procore-style) where
+   *  tile; `grid` = uniform hairline-divided columns where
    *  each tile can be a feature, big stat, or highlight (see tile `kind`). */
   variant?: "bento" | "grid";
   tiles: BenefitsBentoTile[];

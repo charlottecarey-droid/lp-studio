@@ -3,7 +3,7 @@
  *
  * Public conference agendas (RainFocus/Cvent/Swapcard widgets and bespoke
  * pages) are almost always client-rendered — a plain fetch returns an empty
- * shell (verified against procore.com/groundbreak/agenda: zero sessions in
+ * shell (verified against a customer's event agenda page: zero sessions in
  * the static HTML, 166 in the rendered DOM). So the pipeline is:
  *
  *   1. Firecrawl scrape with a JS-render wait → markdown of the RENDERED page

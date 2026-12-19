@@ -1651,7 +1651,7 @@ router.post("/agendas/:agendaId/publish", async (req, res): Promise<void> => {
       ...savedDefaultProps,
 
       // This event's style template — one page's look shared by every agenda
-      // of the event, so Groundbreak pages match while an executive event can
+      // of the event, so one event's pages match while an executive event can
       // run premium styling. Beats tenant governance, loses to account data.
       ...eventTemplateProps,
 

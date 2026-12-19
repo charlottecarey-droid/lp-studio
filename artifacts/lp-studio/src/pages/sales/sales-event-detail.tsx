@@ -744,7 +744,7 @@ function UrlImportDialog({
  * Which page styles this event's agendas.
  *
  * A rep styles ONE agenda in the builder, points the event at it here, and
- * every agenda published for the event inherits that look — Groundbreak pages
+ * every agenda published for the event inherits that look — one event's pages
  * all match; an executive event can run premium styling. Content stays
  * per-account; only styling and house copy carry over. Takes effect on the
  * next publish/republish of each agenda.

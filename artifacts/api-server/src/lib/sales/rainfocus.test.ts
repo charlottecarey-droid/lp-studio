@@ -1,6 +1,6 @@
 /**
- * The fixture below is shaped from a real Groundbreak 2026 catalog response
- * (field names, nesting and the Procore-style "WHO IT'S FOR / OVERVIEW"
+ * The fixture below is shaped from a real conference catalog response
+ * (field names, nesting and the labelled "WHO IT'S FOR / OVERVIEW"
  * abstract are verbatim); ids and copy are trimmed. NO credentials here — the
  * widget token is user-supplied config, never committed.
  */
@@ -42,8 +42,8 @@ const SESSION = {
     },
   ],
   participants: [
-    { firstName: "Michael", lastName: "Jandro", fullName: "Michael Jandro", jobTitle: "Strategic Product Consultant", companyName: "Procore" },
-    { firstName: "Nick", lastName: "Errigo", fullName: "", jobTitle: "", companyName: "" },
+    { firstName: "Michael", lastName: "Rivera", fullName: "Michael Rivera", jobTitle: "Strategic Product Consultant", companyName: "Acme" },
+    { firstName: "Nick", lastName: "Lee", fullName: "", jobTitle: "", companyName: "" },
   ],
   attributevalues: [
     { attribute_id: "Role", attribute: "Role", value: "Executive", displayorder: 1 },
@@ -157,13 +157,13 @@ describe("mapRainfocusSession", () => {
 
   it("folds job title and company into the one speaker title field", () => {
     expect(row.speakers?.[0]).toEqual({
-      name: "Michael Jandro",
-      title: "Strategic Product Consultant, Procore",
+      name: "Michael Rivera",
+      title: "Strategic Product Consultant, Acme",
     });
   });
 
   it("falls back to first+last when fullName is blank, and omits an empty title", () => {
-    expect(row.speakers?.[1]).toEqual({ name: "Nick Errigo" });
+    expect(row.speakers?.[1]).toEqual({ name: "Nick Lee" });
   });
 
   it("a session with no title is dropped rather than imported blank", () => {
@@ -276,7 +276,7 @@ describe("speakers", () => {
     fullName: "Tony Leopold", jobTitle: "CTO", companyName: "United Rentals",
     bio: "Leads technology.", photoURL: "https://x/tony.jpg", "Speaker-Photo-Published": "Published",
   };
-  const noPhoto = { firstName: "Nick", lastName: "Errigo", jobTitle: "Consultant", companyName: "Procore" };
+  const noPhoto = { firstName: "Nick", lastName: "Lee", jobTitle: "Consultant", companyName: "Acme" };
   const placeholder = {
     fullName: "Jane Doe", photoURL: "https://x/No%20Headshot-Stone%20Shovel.jpg",
     "Speaker-Photo-Published": "Published",
@@ -322,10 +322,10 @@ describe("sponsors", () => {
 describe("deriveEventDetails", () => {
   it("derives the name and the real date span from the sessions themselves", () => {
     const s = (date: string, room: string) => ({
-      eventName: "Groundbreak 2026", times: [{ date, daySort: date.replace(/-/g, ""), room }],
+      eventName: "Summit 2026", times: [{ date, daySort: date.replace(/-/g, ""), room }],
     });
     const out = deriveEventDetails([s("2026-10-21", "Room 4"), s("2026-10-20", "Room 4"), s("2026-10-22", "Hall")]);
-    expect(out).toMatchObject({ eventName: "Groundbreak 2026", startDate: "2026-10-20", endDate: "2026-10-22" });
+    expect(out).toMatchObject({ eventName: "Summit 2026", startDate: "2026-10-20", endDate: "2026-10-22" });
     expect(out.venues[0]).toBe("Room 4"); // most frequent first
   });
 
@@ -409,7 +409,7 @@ describe("mapRainfocusSessions — offering collisions", () => {
 /* ── test records ───────────────────────────────────────────────────────── */
 
 describe("testRecord filtering", () => {
-  it("drops test sponsors — verified live: Groundbreak's only 2 exhibitors are test rows", () => {
+  it("drops test sponsors — verified live: one event's only 2 exhibitors are test rows", () => {
     const out = mapRainfocusSponsors([
       { name: "Platinum Company Test", testRecord: true },
       { name: "Test Gold Sponsor", testRecord: "true" },

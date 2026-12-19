@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 /**
  * SSR smoke test for the outlined-cards pillar block's "showcase" variant
- * (Procore-style row of two large outlined feature cards below the pillars:
+ * (a row of two large outlined feature cards below the pillars:
  * a big-image feature card and a customer-story card). Legacy pages
  * with `variant` unset must render exactly the pillar cards and nothing else.
  */

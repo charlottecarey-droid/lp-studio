@@ -78,7 +78,7 @@ beforeAll(async () => {
   invalidateTenantHostCache();
 
   const a = await pool.query<{ id: number }>(
-    `INSERT INTO sales_accounts (tenant_id, name, industry) VALUES ($1, 'Procore Test Co', 'Construction') RETURNING id`,
+    `INSERT INTO sales_accounts (tenant_id, name, industry) VALUES ($1, 'Acme Test Co', 'Construction') RETURNING id`,
     [tenantId],
   );
   accountId = a.rows[0].id;
@@ -106,7 +106,7 @@ beforeAll(async () => {
   const eventRes = await inject(app, {
     method: "POST",
     url: "/events",
-    body: { name: "Groundbreak 2026", location: "Austin, TX", startDate: "2026-10-20", endDate: "2026-10-21" },
+    body: { name: "Summit 2026", location: "Austin, TX", startDate: "2026-10-20", endDate: "2026-10-21" },
   });
   expect(eventRes.status).toBe(200);
   eventId = (eventRes.json as { event: { id: number } }).event.id;
@@ -162,7 +162,7 @@ describe.skipIf(!dbAvailable)("agenda embed surface", () => {
   it("redirects into the published page with embed=1, forwarding only campaign params", async () => {
     const res = await inject(app, {
       method: "GET",
-      url: `/embed/agenda/${embedToken}?utm_source=procore&utm_campaign=groundbreak&gclid=g123&lpvh=900&evil=1&reviewToken=x`,
+      url: `/embed/agenda/${embedToken}?utm_source=acme&utm_campaign=summit&gclid=g123&lpvh=900&evil=1&reviewToken=x`,
       headers: { host: TENANT_DOMAIN },
     });
     expect(res.status).toBe(302);
@@ -170,8 +170,8 @@ describe.skipIf(!dbAvailable)("agenda embed surface", () => {
     const url = new URL(location, "https://placeholder.invalid");
     expect(url.pathname).toBe(`/lp/${pageSlug}`);
     expect(url.searchParams.get("embed")).toBe("1");
-    expect(url.searchParams.get("utm_source")).toBe("procore");
-    expect(url.searchParams.get("utm_campaign")).toBe("groundbreak");
+    expect(url.searchParams.get("utm_source")).toBe("acme");
+    expect(url.searchParams.get("utm_campaign")).toBe("summit");
     expect(url.searchParams.get("gclid")).toBe("g123");
     // lpvh rides the allowlist too: the viewer sizes 100vh against the HOST
     // page's height with it, and against the (growing) iframe without it.
@@ -283,7 +283,7 @@ describe.skipIf(!dbAvailable)("agenda embed surface", () => {
   it("embeds a regular published page by slug, forwarding ALL params for DTR", async () => {
     const res = await inject(app, {
       method: "GET",
-      url: `/embed/page/${pageSlug}?utm_source=procore&keyword=roofing&city=Austin`,
+      url: `/embed/page/${pageSlug}?utm_source=acme&keyword=roofing&city=Austin`,
       headers: { host: TENANT_DOMAIN },
     });
     expect(res.status).toBe(302);

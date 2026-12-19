@@ -8,7 +8,7 @@ import {
 
 const FACTS = {
   accountName: "Pacific Dental Alliance",
-  eventName: "Groundbreak 2026",
+  eventName: "Summit 2026",
   eventLocation: "Austin, TX",
   eventDates: "Oct 20–22, 2026",
 };
@@ -122,7 +122,7 @@ describe("personalizeAgendaProps", () => {
       FACTS,
     );
     expect(props.headline).toBe("Pacific Dental Alliance agenda");
-    expect(props.note).toBe("See you at Groundbreak 2026");
+    expect(props.note).toBe("See you at Summit 2026");
     expect(props.stray).toBe("{{keyword}}");
     expect(report.replaced).toBe(2);
     expect(report.unknown).toEqual(["keyword"]);

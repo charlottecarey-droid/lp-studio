@@ -4,7 +4,7 @@
 -- event page to pick which agenda to render. The default name is
 -- "lp_agenda", but event platforms already squat on obvious names —
 -- RainFocus uses ?agenda on the very pages this widget targets
--- (procore.com/groundbreak) — so the name must be per-site configurable,
+-- (a customer's event site) — so the name must be per-site configurable,
 -- and it lives on the EVENT because one customer website hosts all of an
 -- event's agendas: every copied link and the installed snippet's
 -- data-param have to agree.

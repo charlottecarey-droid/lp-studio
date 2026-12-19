@@ -1,7 +1,7 @@
 /**
- * Third-party embed surface for published event agendas (Groundbreak-style).
+ * Third-party embed surface for published event agendas (conference-style).
  *
- * A customer pastes ONE snippet into their own website (e.g. procore.com's
+ * A customer pastes ONE snippet into their own website (e.g. their
  * event page):
  *
  *   <div id="lp-agenda"></div>
@@ -15,7 +15,7 @@
  * shows something.
  *
  * PARAM NAME: `lp_agenda`, NOT `agenda` — RainFocus (which runs on the same
- * customer event pages this widget targets, e.g. procore.com/groundbreak)
+ * customer event pages this widget targets, e.g. a customer's conference site)
  * already uses `?agenda` for its own widget state, and colliding with it
  * would break both. `data-param` on the snippet overrides the name per site.
  *
@@ -382,7 +382,7 @@ router.get("/embed/page.js", embedLimiter, (_req: Request, res: Response): void 
 /**
  * Resolve + redirect for the generic page loader. Tenant comes from the
  * request host (slugs are unique only per tenant), so a snippet on
- * procore.com pointing at the tenant's own host can only ever reach that
+ * a customer's site pointing at the tenant's own host can only ever reach that
  * tenant's pages.
  */
 /**

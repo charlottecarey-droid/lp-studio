@@ -74,7 +74,7 @@ export const salesEventsTable = pgTable("sales_events", {
    *  Per-EVENT because one customer website hosts all of an event's
    *  agendas, and the name must match whatever data-param their installed
    *  snippet carries. Customisable because event platforms already squat on
-   *  the obvious names (RainFocus uses ?agenda on procore.com). */
+   *  the obvious names (RainFocus uses ?agenda on some customer sites). */
   embedParam: text("embed_param"),
   /** CSS selector of the site's OWN agenda widget (e.g. the RainFocus
    *  container) — emitted as the snippet's data-hide (migration 0137):

@@ -5,7 +5,7 @@
 -- place (the event's Embed dialog) and the copied snippet can't drift:
 --
 --   embed_hide_selector — CSS selector of the site's OWN agenda widget
---     (the RainFocus container on procore.com/groundbreak). Emitted as
+--     (the RainFocus container on the customer's event site). Emitted as
 --     data-hide: hidden while a tokenized agenda renders, restored when a
 --     token is dead, so stale links degrade to the site's normal agenda.
 --

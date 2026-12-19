@@ -1,7 +1,7 @@
 /**
  * Import a conference agenda straight from RainFocus.
  *
- * Most large events (Procore Groundbreak, Dreamforce, Cisco Live…) run their
+ * Most large events (Dreamforce, Cisco Live…) run their
  * catalog on RainFocus and embed it as a widget:
  *
  *   window.widget = new Rainfocus.Widget({
@@ -198,7 +198,7 @@ const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 /**
  * RainFocus flags placeholder rows with `testRecord` — "Platinum Company Test"
  * and friends, created while an event team sets the catalog up. Verified live
- * on Groundbreak: its only two exhibitors are both test records. They must
+ * on one live event: its only two exhibitors are both test records. They must
  * never reach a customer-facing page, so every mapper drops them.
  * (Sometimes a boolean, sometimes the string "true" — accept both.)
  */
@@ -226,7 +226,7 @@ export function htmlToText(html: string): string {
 }
 
 /**
- * Split a Procore-style abstract into its labelled sections.
+ * Split a multi-section abstract into its labelled sections.
  *
  * These abstracts are written as "WHO IT'S FOR: … OVERVIEW: …". The overview is
  * the description a reader wants; the who-it's-for line is audience metadata
@@ -271,7 +271,7 @@ function attrValues(item: Record<string, unknown>, attribute: string): string[] 
 /**
  * Strip a catalog's "repeat offering" bookkeeping off a session title.
  *
- * Procore's catalog runs the same workshop in several slots and appends
+ * One catalog we import runs the same workshop in several slots and appends
  * "OFFERING 2" / "OFFERING 3" to distinguish the rows. That's internal
  * scheduling detail — on a customer-facing agenda it reads like a typo.
  *
@@ -329,7 +329,7 @@ export function mapRainfocusSession(item: Record<string, unknown>): ImportedSess
     .filter((s): s is { name: string; title?: string } => s !== null);
 
   const roles = attrValues(item, "Role");
-  // RainFocus's "Audience" is the show's audience PARTITION — at a Procore-style
+  // RainFocus's "Audience" is the show's audience PARTITION — at a construction
   // conference that's General Contractors / Owners / Subcontractors. It lands
   // in both axes on purpose: `industries` keeps existing scoring and any tags a
   // rep already edited working, while `segments` is the axis the matcher is

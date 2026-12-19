@@ -145,7 +145,7 @@ export function BlockBenefitsBento({ props, brand, onFieldChange }: Props) {
 
         {/* ── Tiles: uniform hairline grid variant, or the tinted bento. ── */}
         {isGrid ? (
-          /* Uniform grid (Procore-style): shared 1px hairlines, flat cells.
+          /* Uniform grid: shared 1px hairlines, flat cells.
            * Each cell draws its own top+left hairline; the container closes
            * the right+bottom outer edge, so lines stay single-weight at any
            * column count and read over gradient section backgrounds. */

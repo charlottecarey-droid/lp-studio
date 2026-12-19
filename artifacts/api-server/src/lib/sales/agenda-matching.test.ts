@@ -246,7 +246,7 @@ describe("catalogRoleOptions — chips come from the catalog's own tags", () => 
   });
 });
 
-/* ── segment matching (the Procore case) ───────────────────────────────────
+/* ── segment matching (the single-industry case) ───────────────────────────────────
    Every account is construction; the axis that differentiates is general
    contractors vs owners vs subcontractors. */
 

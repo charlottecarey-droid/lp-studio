@@ -53,5 +53,5 @@ not a cache bug. The fix is an explicit fresh path, not loosening the guard.
 **How to apply:** an image-only fresh path should NOT write BrandConfig — merge
 results into the unsaved config client-side and let the user Save, so a failed
 scrape can't clobber good saved imagery. No guarantee of success: sites that block
-the scraper (procore.com hit this) may still return zero — the feature enables a
+the scraper (one customer site hit this) may still return zero — the feature enables a
 retry, it doesn't defeat anti-scraping.

@@ -21,7 +21,7 @@ const WARM_BG = "#F2E9E1";
  *  set: the brand's primary color when it's light enough to carry dark ink
  *  (many brands' primary IS their paper tone), otherwise a near-white tint
  *  of it — so the hero reads on-brand out of the box instead of the
- *  hardcoded Procore-style beige. Must resolve to a real hex (never a CSS
+ *  hardcoded beige. Must resolve to a real hex (never a CSS
  *  var) — the contrast/ink math in resolveSectionSurface parses it. */
 function brandSurface(brand: BrandConfig): string {
   const primary = (brand.primaryColor ?? "").trim();

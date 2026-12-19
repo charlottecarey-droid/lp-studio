@@ -62,7 +62,7 @@ function render(Component: (p: never) => ReactElement, props: Record<string, unk
   return renderToStaticMarkup(staticRender ? createElement(StaticRenderContext.Provider, { value: true }, el) : el);
 }
 
-const LEAK = /procore|mastec|skanska|meetdandy|#003a30|#c7e738|\bDandy\b|dental|dentist/i;
+const LEAK = /meetdandy|#003a30|#c7e738|\bDandy\b|dental|dentist/i;
 
 describe("ABM family — registry defaults render on the neutral brand", () => {
   it.each(FAMILY)("%s renders its default headline with no competitor / Dandy / dental leak, no broken <img>, nothing hidden", (type, Component) => {
