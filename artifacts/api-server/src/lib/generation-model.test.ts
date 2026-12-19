@@ -64,3 +64,39 @@ describe("temperature guard", () => {
     expect(resolveReasoningEffort({})).toBeNull();
   });
 });
+
+describe("withModelFallback", () => {
+  it("retries once on the default model when the provider rejects the configured one, then stops resolving to it", async () => {
+    const { withModelFallback, resolveGenerationModel, resetRejectedModels, DEFAULT_GENERATION_MODEL } =
+      await import("./generation-model");
+    resetRejectedModels();
+    const env = { GENERATION_MODEL: "gpt-5" };
+    const calls: string[] = [];
+    const out = await withModelFallback("gpt-5", async (m) => {
+      calls.push(m);
+      if (m === "gpt-5") throw Object.assign(new Error("GPT 5 is not supported"), { status: 400 });
+      return "ok";
+    });
+    expect(out).toBe("ok");
+    expect(calls).toEqual(["gpt-5", DEFAULT_GENERATION_MODEL]);
+    expect(resolveGenerationModel("GENERAL", env)).toBe(DEFAULT_GENERATION_MODEL);
+    resetRejectedModels();
+    expect(resolveGenerationModel("GENERAL", env)).toBe("gpt-5");
+  });
+
+  it("does not retry rate limits, aborts, or failures of the default model", async () => {
+    const { withModelFallback, resetRejectedModels } = await import("./generation-model");
+    resetRejectedModels();
+    let n = 0;
+    await expect(
+      withModelFallback("gpt-5", async () => { n++; throw Object.assign(new Error("Rate limit reached for model gpt-5"), { status: 429 }); }),
+    ).rejects.toThrow();
+    await expect(
+      withModelFallback("gpt-5", async () => { n++; throw Object.assign(new Error("Request was aborted."), { name: "APIUserAbortError" }); }),
+    ).rejects.toThrow();
+    await expect(
+      withModelFallback("gpt-4o", async () => { n++; throw Object.assign(new Error("model gpt-4o not found"), { status: 404 }); }),
+    ).rejects.toThrow();
+    expect(n).toBe(3);
+  });
+});

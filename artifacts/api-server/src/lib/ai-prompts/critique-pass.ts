@@ -35,7 +35,7 @@
 import type OpenAI from "openai";
 import { isQuoteField } from "./verbatim-quotes";
 import { rankBlocksByHits, findBannedPhrases, type BannedPhraseHit } from "./banned-phrase-validator";
-import { resolveGenerationModel, samplingParams } from "../generation-model";
+import { resolveGenerationModel, samplingParams, withModelFallback } from "../generation-model";
 
 /** Per-block summary of what the critique pass rewrote, surfaced in the editor. */
 export interface CritiqueAnnotation {
@@ -365,11 +365,11 @@ export async function critiqueAndRewriteBlocks(
       const completion = await limit(() => {
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), timeoutMs);
-        return openai.chat.completions
+        return withModelFallback(critiqueModel, (m) => openai.chat.completions
           .create(
             {
-              model: critiqueModel,
-              ...samplingParams(critiqueModel, 0.7),
+              model: m,
+              ...samplingParams(m, 0.7),
               max_completion_tokens: 4096,
               response_format: { type: "json_object" },
               messages: [
@@ -378,7 +378,7 @@ export async function critiqueAndRewriteBlocks(
               ],
             },
             { signal: controller.signal },
-          )
+          ))
           .finally(() => clearTimeout(timer));
       });
       const raw = completion.choices[0]?.message?.content?.trim() ?? "";

@@ -189,7 +189,7 @@ import type { GenerationDegradation } from "../lp/generate-page";
 import { approvedBrandStats } from "../lp/generate-page";
 import { fetchProofPoints, buildProofPointsSection, isQuoteProofPoint, type ProofPoint } from "../../lib/proof-points";
 import { collectKnownQuotes, restoreVerbatimQuotes } from "../../lib/ai-prompts/verbatim-quotes";
-import { resolveGenerationModel, samplingParams } from "../../lib/generation-model";
+import { resolveGenerationModel, samplingParams, withModelFallback } from "../../lib/generation-model";
 
 const router = Router();
 
@@ -4562,16 +4562,18 @@ export const generateMicrositeHandler = async (req: ExpressRequest, res: Express
       });
       raw = streamed.text.trim() || "{}";
     } else {
-      const completion = await openai.chat.completions.create(
-        {
-          model: micrositeModel,
-          ...samplingParams(micrositeModel, modelTemperature),
-          max_completion_tokens: GENERATION_MAX_TOKENS,
-          response_format: { type: "json_object" },
-          messages: modelMessages,
-        },
-        // A client disconnect aborts the in-flight request (frees the slot).
-        { signal: emitter.signal },
+      const completion = await withModelFallback(micrositeModel, (m) =>
+        openai.chat.completions.create(
+          {
+            model: m,
+            ...samplingParams(m, modelTemperature),
+            max_completion_tokens: GENERATION_MAX_TOKENS,
+            response_format: { type: "json_object" },
+            messages: modelMessages,
+          },
+          // A client disconnect aborts the in-flight request (frees the slot).
+          { signal: emitter.signal },
+        ),
       );
       raw = completion.choices?.[0]?.message?.content ?? "{}";
     }

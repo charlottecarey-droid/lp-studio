@@ -58,11 +58,56 @@ export function resolveGenerationModel(
   path: GenerationModelPath,
   env: Env = process.env,
 ): string {
-  return (
+  const configured =
     clean(env[`GENERATION_MODEL_${path}`]) ??
     clean(env["GENERATION_MODEL"]) ??
-    DEFAULT_GENERATION_MODEL
-  );
+    DEFAULT_GENERATION_MODEL;
+  return rejectedModels.has(configured.toLowerCase()) ? DEFAULT_GENERATION_MODEL : configured;
+}
+
+/** Models the provider refused in this process ("model X is not supported").
+ *  Once a model is here, every path resolves to the default instead, so one
+ *  bad GENERATION_MODEL* value costs a single retry rather than every page. */
+const rejectedModels = new Set<string>();
+
+/** For tests. */
+export function resetRejectedModels(): void {
+  rejectedModels.clear();
+}
+
+/** True when a provider error says the MODEL itself can't be used (unknown,
+ *  unsupported, no access) — as opposed to a rate limit, timeout or abort. */
+export function isModelRejectedError(err: unknown, model: string): boolean {
+  const e = err as { status?: number; code?: string; message?: string; name?: string } | null;
+  if (!e || e.name === "AbortError" || e.name === "APIUserAbortError") return false;
+  if (e.code === "model_not_found" || e.code === "unsupported_model") return true;
+  if (typeof e.status === "number" && ![400, 403, 404, 422].includes(e.status)) return false;
+  const msg = String(e.message ?? "").toLowerCase();
+  const namesModel =
+    msg.includes("model") || msg.includes(model.toLowerCase()) || /\bgpt[- ]?\d|\bo[1-9]\b/.test(msg);
+  const saysRejected =
+    /not supported|unsupported|not found|does not exist|doesn't exist|not available|unavailable|not allowed|invalid model|unknown model|do(es)? not have access/.test(msg);
+  return namesModel && saysRejected;
+}
+
+/** Run a model call; if the provider rejects the configured model, run it once
+ *  more on the default model. `run` receives the model to use and must build
+ *  its request from it (including `samplingParams(model, t)`). */
+export async function withModelFallback<T>(
+  model: string,
+  run: (model: string) => Promise<T>,
+): Promise<T> {
+  try {
+    return await run(model);
+  } catch (err) {
+    if (model === DEFAULT_GENERATION_MODEL || !isModelRejectedError(err, model)) throw err;
+    rejectedModels.add(model.toLowerCase());
+    console.warn(
+      `[generation-model] "${model}" was rejected by the AI provider (${(err as Error)?.message ?? err}); ` +
+        `falling back to "${DEFAULT_GENERATION_MODEL}". Fix or unset the GENERATION_MODEL* setting.`,
+    );
+    return run(DEFAULT_GENERATION_MODEL);
+  }
 }
 
 /** True for models that only accept the default temperature (gpt-5 family,

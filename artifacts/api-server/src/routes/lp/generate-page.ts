@@ -46,7 +46,7 @@ import {
 } from "../../lib/ai-prompts/about-team";
 import { collectKnownQuotes, restoreVerbatimQuotes, type KnownQuote } from "../../lib/ai-prompts/verbatim-quotes";
 import { applySafePhraseSwaps } from "../../lib/ai-prompts/banned-phrase-validator";
-import { resolveGenerationModel, samplingParams } from "../../lib/generation-model";
+import { resolveGenerationModel, samplingParams, withModelFallback } from "../../lib/generation-model";
 import {
   pickRecipe,
   resolveRecipeSkeletonSlots,
@@ -175,20 +175,23 @@ export async function runStreamedChatCompletion(opts: {
   temperature?: number;
   maxCompletionTokens?: number;
 }): Promise<{ text: string; finishReason: string | null }> {
-  const streamModel = opts.model ?? resolveGenerationModel("GENERAL");
-  const stream = await opts.client.chat.completions.create(
-    {
-      model: streamModel,
-      ...samplingParams(streamModel, opts.temperature ?? GENERATION_TEMPERATURE),
-      max_completion_tokens: opts.maxCompletionTokens ?? 12288,
-      // The page-generation contract is a single JSON object; json_object mode
-      // stops the model from wrapping it in prose / markdown fences so the
-      // parse below can't trip over stray text (see parsePageCompletion).
-      response_format: { type: "json_object" },
-      messages: opts.messages,
-      stream: true,
-    },
-    opts.signal ? { signal: opts.signal } : undefined,
+  // A rejected model fails at `create`, before any delta, so the fallback
+  // retry never double-emits.
+  const stream = await withModelFallback(opts.model ?? resolveGenerationModel("GENERAL"), (streamModel) =>
+    opts.client.chat.completions.create(
+      {
+        model: streamModel,
+        ...samplingParams(streamModel, opts.temperature ?? GENERATION_TEMPERATURE),
+        max_completion_tokens: opts.maxCompletionTokens ?? 12288,
+        // The page-generation contract is a single JSON object; json_object mode
+        // stops the model from wrapping it in prose / markdown fences so the
+        // parse below can't trip over stray text (see parsePageCompletion).
+        response_format: { type: "json_object" },
+        messages: opts.messages,
+        stream: true,
+      },
+      opts.signal ? { signal: opts.signal } : undefined,
+    ),
   );
   let text = "";
   let finishReason: string | null = null;
@@ -9165,13 +9168,15 @@ export const generatePageHandler = async (req: Request, res: Response): Promise<
         modelFinishReason = streamed.finishReason;
       } else {
         const completion = await generateOpenAISemaphore.run(() =>
-          openai!.chat.completions.create({
-            model: templateModel,
-            ...samplingParams(templateModel, GENERATION_TEMPERATURE),
-            max_completion_tokens: 12288,
-            response_format: { type: "json_object" },
-            messages: templateMessages,
-          }),
+          withModelFallback(templateModel, (m) =>
+            openai!.chat.completions.create({
+              model: m,
+              ...samplingParams(m, GENERATION_TEMPERATURE),
+              max_completion_tokens: 12288,
+              response_format: { type: "json_object" },
+              messages: templateMessages,
+            }),
+          ),
         );
         raw = completion.choices[0]?.message?.content?.trim() ?? "{}";
         modelFinishReason = completion.choices[0]?.finish_reason ?? null;
@@ -10385,13 +10390,15 @@ export const generatePageHandler = async (req: Request, res: Response): Promise<
       ];
       const plannerModel = resolveGenerationModel("PLANNER");
       const planCompletion = await generateOpenAISemaphore.run(() =>
-        openai!.chat.completions.create({
-          model: plannerModel,
-          ...samplingParams(plannerModel, 0.3),
-          max_completion_tokens: 700,
-          response_format: { type: "json_object" },
-          messages: planMessages,
-        }),
+        withModelFallback(plannerModel, (m) =>
+          openai!.chat.completions.create({
+            model: m,
+            ...samplingParams(m, 0.3),
+            max_completion_tokens: 700,
+            response_format: { type: "json_object" },
+            messages: planMessages,
+          }),
+        ),
       );
       const plan = JSON.parse(planCompletion.choices?.[0]?.message?.content ?? "{}") as {
         blocks?: unknown;
@@ -10523,13 +10530,15 @@ export const generatePageHandler = async (req: Request, res: Response): Promise<
       modelFinishReason = streamed.finishReason;
     } else {
       const completion = await generateOpenAISemaphore.run(() =>
-        openai!.chat.completions.create({
-          model: generationModel,
-          ...samplingParams(generationModel, GENERATION_TEMPERATURE),
-          max_completion_tokens: 12288,
-          response_format: { type: "json_object" },
-          messages: baseMessages,
-        }),
+        withModelFallback(generationModel, (m) =>
+          openai!.chat.completions.create({
+            model: m,
+            ...samplingParams(m, GENERATION_TEMPERATURE),
+            max_completion_tokens: 12288,
+            response_format: { type: "json_object" },
+            messages: baseMessages,
+          }),
+        ),
       );
       raw = completion.choices[0]?.message?.content?.trim() ?? "{}";
       modelFinishReason = completion.choices[0]?.finish_reason ?? null;
@@ -10600,13 +10609,15 @@ export const generatePageHandler = async (req: Request, res: Response): Promise<
           retryFinishReason = retryStreamed.finishReason;
         } else {
           const retryCompletion = await generateOpenAISemaphore.run(() =>
-            openai!.chat.completions.create({
-              model: generationModel,
-              ...samplingParams(generationModel, GENERATION_TEMPERATURE),
-              max_completion_tokens: 12288,
-              response_format: { type: "json_object" },
-              messages: retryMessages,
-            }),
+            withModelFallback(generationModel, (m) =>
+              openai!.chat.completions.create({
+                model: m,
+                ...samplingParams(m, GENERATION_TEMPERATURE),
+                max_completion_tokens: 12288,
+                response_format: { type: "json_object" },
+                messages: retryMessages,
+              }),
+            ),
           );
           retryRaw = retryCompletion.choices[0]?.message?.content?.trim() ?? "";
           retryFinishReason = retryCompletion.choices[0]?.finish_reason ?? null;
